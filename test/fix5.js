@@ -53,7 +53,7 @@ const sp=__dirname+'/';
   await p.screenshot({path:sp+'fix5-order.png'});
   await p.waitForTimeout(1500);
   const o=(await q("select id,no,st,token from orders order by created_at desc limit 1")).rows[0];
-  await q("update procs set start_date=current_date+1 where order_id=$1",[o.id]);
+  await q("update procs set start_date=current_date where order_id=$1",[o.id]);   // 今日にする（明日だと、日曜に流したとき「今週」から外れる）
   // 3) 業者ページ：下書きの間は工程に出ない。送付済になると承諾のリンク
   const v=await b.newPage({viewport:{width:390,height:800},deviceScaleFactor:2}); v.on('pageerror',e=>errs.push('me:'+e.message));
   await v.goto('http://localhost:8787/me.html?t='+VT); await v.waitForTimeout(1200); await v.click('[data-m="sched"]'); await v.waitForTimeout(1000);
