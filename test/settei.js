@@ -45,6 +45,15 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('DB：管理者でない人は利用者を変えられず、一覧も空', !!a1.err&&Array.isArray(a2)&&JSON.stringify(a2[0].u)==='[]', {a1,a2});
   const a3=await asUser('00000000-0000-0000-0000-0000000000aa',"select staff_user_save('hq@example.com','','staff',false)");
   ok('DB：自分の役割は下げられない（管理者がいなくなるのを防ぐ）', !!a3.err, a3);
+  // 通知（メールの準備・テスト送信）
+  await p.click('[data-mtab2="通知"]'); await p.waitForTimeout(900); t=await T('#main');
+  ok('設定 → 通知：メールの鍵が無いあいだは「まだ使えない」と出て、テスト送信は出ない', t.includes('携帯の通知')&&t.includes('メール')&&t.includes('まだ使えない')&&t.includes('鍵がまだ入っていない')&&!(await p.$('#ntSend')), t.slice(0,200));
+  await q("insert into app_secrets(name,value) values ('RESEND_API_KEY','dummy'),('MAIL_FROM','hacchu@example.com')");
+  await p.click('#ntReload'); await p.waitForTimeout(900); t=await T('#main');
+  ok('鍵と差出人が入ると「使える」になり、差出人が出る', t.includes('差出人 hacchu@example.com')&&!!(await p.$('#ntSend')));
+  await p.fill('#ntTo','test@example.com'); await p.click('#ntSend'); await p.waitForTimeout(1200);
+  ok('テスト送信ができる', (await T('#toast')).includes('test@example.com にテストのメールを送った')&&(await q("select 1 from notify_log where detail='test:test@example.com'")).length===1, await T('#toast').catch(()=>''));
+  await p.screenshot({path:__dirname+'/settei3.png'});
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();

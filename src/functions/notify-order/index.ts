@@ -15,12 +15,25 @@ Deno.serve(async (req) => {
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
     const auth = req.headers.get("Authorization") || "";
-    const { order_id, proc_id } = await req.json();
-    if (!order_id && !proc_id) return json({ ok: false, reason: "no_order" }, 400);
+    const { order_id, proc_id, status, test_mail } = await req.json();
+    if (!order_id && !proc_id && !status && !test_mail) return json({ ok: false, reason: "no_order" }, 400);
     // 呼んだ人として読む（読めない発注・役割の無い人は断る）
     const me = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const { data: role } = await me.rpc("my_role");
     if (role !== "hq" && role !== "staff") return json({ ok: false, reason: "forbidden" }, 403);
+    const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const sec = async (n: string) => Deno.env.get(n) || ((await db.from("app_secrets").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) || "";
+    // 設定の画面から：メールの準備ができているか、テスト送信（管理者だけ）
+    if (status || test_mail) {
+      if (role !== "hq") return json({ ok: false, reason: "forbidden" }, 403);
+      const key = await sec("RESEND_API_KEY"), from = await sec("MAIL_FROM");
+      if (!test_mail) return json({ ok: true, mail_ready: !!(key && from), has_key: !!key, from, push_ready: !!((await sec("VAPID_PUBLIC_KEY")) && (await sec("VAPID_PRIVATE_KEY"))) });
+      if (!key || !from) return json({ ok: false, reason: "not_set", has_key: !!key, from });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(test_mail))) return json({ ok: false, reason: "bad_address" });
+      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [String(test_mail)], subject: "【ワークス台帳】メールのテスト送信", text: "このメールは、ワークス台帳の設定から送ったテストです。\n届いていれば、業者への発注・日程の相談のメールも送れます。" }) });
+      return json({ ok: r.ok, reason: r.ok ? "" : "failed", detail: r.ok ? "" : ("HTTP " + r.status + " " + (await r.text()).slice(0, 200)) });
+    }
     // 発注（orders）か、日程の打診（procs。打診中のものだけ）か
     let o: { id: string; org: string; no: string; who: string; case_id: string; start_date: string | null; end_date: string | null; token?: string; kind?: string };
     const isAsk = !order_id;
@@ -35,8 +48,6 @@ Deno.serve(async (req) => {
       o = od;
     }
 
-    const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-    const sec = async (n: string) => Deno.env.get(n) || ((await db.from("app_secrets").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) || "";
     const { data: v } = await db.from("vendors").select("id,name,full_name,email,active,token").eq("org", o.org).eq("name", o.who).maybeSingle();
     if (!v || v.active === false) return json({ ok: false, reason: "no_vendor" });
     const { data: c } = await db.from("cases").select("prop").eq("id", o.case_id).maybeSingle();

@@ -3227,7 +3227,7 @@ function convertAll(){
 function mBar(oldN){
   const list=mTab==='顧客'||mTab==='単価';
   return `<div class="bar"><h2>設定</h2>
-    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['単価','発注単価']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
+    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['通知','通知'],['単価','発注単価']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
     <button class="btn small" data-gotab="vendor" title="発注先（業者・職人）は、左のメニューの「協力業者」に移した">発注先は「協力業者」へ →</button><button class="btn small" data-gotab="client" title="顧客は、左のメニューの「顧客」に移した">顧客は「顧客」へ →</button>
     ${list?`<input type="search" id="mQ" placeholder="名前で探す" value="${esc(mQ)}" style="min-width:160px">
     <button class="btn small" id="addRow">＋ 行を足す</button>`:''}
@@ -3246,6 +3246,24 @@ function vCo(){
     <p class="note" style="margin:0 0 10px">ここに入れた内容が、請求書に載る。全員の画面に反映される。${ed?'':'<b>変えられるのは管理者だけ。</b>'}</p>
     <div class="fg cpform" style="grid-template-columns:1fr">${CO_F.map(([k,l,ph,ta])=>`<div class="full"><label class="fl">${l}</label>${ta?`<textarea id="co_${k}" ${ed?'':'disabled'} style="width:100%;height:58px;font-family:inherit;font-size:13px" placeholder="${ph}">${esc(co[k]||'')}</textarea>`:`<input type="text" id="co_${k}" ${ed?'':'disabled'} value="${esc(co[k]||'')}" placeholder="${ph}">`}</div>`).join('')}</div>
     <div class="askbtn" style="margin-top:12px">${coBack?`<button class="btn small" data-gotab="${coBack}">← ${coBack==='bill'?'請求':'戻る'}</button>`:''}${ed?'<button class="btn small primary" id="coSave">保存する</button>':''}</div></div>`;
+}
+/* ---- 設定：通知（業者への知らせ方：携帯の通知・メール）。メールの準備ができているかを確かめ、テスト送信できる。管理者だけ ---- */
+let ntSt=null;
+function notifyStatusLoad(){ if(!sb||!sb.functions)return; sb.functions.invoke('notify-order',{body:{status:1}}).then(x=>{ ntSt=(x&&x.data)||{ok:false}; if(tab==='master'&&mTab==='通知')render(); },()=>{ ntSt={ok:false}; if(tab==='master'&&mTab==='通知')render(); }); }
+function vNotify(){
+  if(!(ME&&ME.role==='hq'))return '<p class="note">通知の設定は、管理者だけが見られる。</p>';
+  if(ntSt===null){ notifyStatusLoad(); return '<p class="note">確かめています…</p>'; }
+  const st=(ok,t)=>`<span class="vst ${ok?'use':'non'}"><i></i>${t}</span>`;
+  const nMail=DB.vendors.filter(v=>v.active!==false&&v.email).length, nPush=DB.vendors.filter(v=>v.active!==false&&v.id&&(DB.pushN||{})[v.id]).length, nAll=DB.vendors.filter(v=>v.active!==false).length;
+  return `<div class="vgrid"><div class="card"><h3 class="cph">携帯の通知</h3>
+      <p style="margin:0 0 8px">${st(!!ntSt.push_ready,ntSt.push_ready?'使える':'まだ使えない')}</p>
+      <p class="note" style="margin:0">業者が業者ページで「通知を受け取る」を押すと、その携帯に届く。いま設定している業者：<b>${nPush}社</b>／${nAll}社。</p></div>
+    <div class="card"><h3 class="cph">メール</h3>
+      <p style="margin:0 0 8px">${st(!!ntSt.mail_ready,ntSt.mail_ready?'使える':'まだ使えない')}${ntSt.from?`　<span class="note" style="margin:0">差出人 ${esc(ntSt.from)}</span>`:''}</p>
+      ${ntSt.mail_ready?`<div class="bar" style="margin:0 0 8px;gap:6px"><input type="text" id="ntTo" placeholder="送り先のメールアドレス" value="${esc((ME&&ME.email)||'')}" style="flex:1;min-width:200px"><button class="btn small primary" id="ntSend">テスト送信</button></div>`
+        :`<p class="note" style="margin:0 0 8px;color:var(--warn)">${ntSt.has_key?'':'メールを送るための鍵がまだ入っていない。'}${ntSt.from?'':'差出人のアドレスがまだ決まっていない。'}</p>`}
+      <p class="note" style="margin:0">「発注」や「打診する」を押したとき、協力業者のページに登録したメールアドレスへ自動で送る。アドレスを登録している業者：<b>${nMail}社</b>／${nAll}社。</p></div></div>
+    <p class="note">携帯の通知とメールの両方を設定している業者には、両方で知らせる。どちらも無い業者には、「リンクをコピー」で知らせる。<button class="btn small" id="ntReload" style="margin-left:8px">もう一度確かめる</button></p>`;
 }
 /* ---- 設定：利用者（誰が台帳を使えるか・役割・振込先を見られるか）。管理者だけ。DB の関数 staff_users / staff_user_save を使う ---- */
 let uList=null, uErr='';
@@ -3502,6 +3520,7 @@ function vMaster0(){
   const oldN=DB.procs.filter(p=>p.kind&&PKINDS.indexOf(p.kind)<0).length;
   if(mTab==='事業者情報')return mBar(oldN)+vCo();
   if(mTab==='利用者')return mBar(oldN)+vUsers();
+  if(mTab==='通知')return mBar(oldN)+vNotify();
   if(mTab==='単価')return vPrice();
   if(mTab==='発注先')mTab='顧客';   /* 発注先は「協力業者」メニューへ移した */
   if(false){
@@ -5179,10 +5198,13 @@ document.addEventListener('click',e=>{
     if((x=c('[data-pview]'))){ pView=x.dataset.pview; render(); return; }
     if(!c('button')&&(x=c('tr[data-pwho]'))){ pWho=x.dataset.pwho; pView='proc'; render(); return; } }
   if(e.target.id==='bCo'){ coBack=tab==='bill'?'bill':''; tab='master'; mTab='事業者情報'; render(); window.scrollTo(0,0); return; }
+  if(e.target.id==='ntReload'){ ntSt=null; render(); return; }
+  if(e.target.id==='ntSend'){ const to=document.getElementById('ntTo').value.trim(); if(!to){ toast('送り先のメールアドレスを入れてください'); return; } e.target.disabled=true;
+    sb.functions.invoke('notify-order',{body:{test_mail:to}}).then(x=>{ const r=(x&&x.data)||{}; toast(r.ok?`${to} にテストのメールを送った。届いているか確かめてください`:`送れなかった（${r.reason==='bad_address'?'メールアドレスの形が正しくない':r.detail||r.reason||'原因不明'}）`); if(tab==='master'&&mTab==='通知')render(); },()=>{ toast('送れなかった（通信の失敗）'); render(); }); return; }
   if(e.target.id==='coSave'){ const o={}; CO_F.forEach(([k])=>{ o[k]=document.getElementById('co_'+k).value.trim(); }); DB.co=o; save(); render(); toast('事業者情報を保存した'); return; }
   if(e.target.id==='uAdd'){ const em=document.getElementById('uEmail').value.trim(); if(!em||em.indexOf('@')<0){ toast('メールアドレスを入れてください'); return; }
     userSave(em,document.getElementById('uName').value.trim(),document.getElementById('uRole').value,document.getElementById('uFin').checked,em+' を登録した'); return; }
-  { const mt=e.target.closest&&e.target.closest('[data-mtab2]'); if(mt){ mTab=mt.dataset.mtab2; mQ=''; if(mTab!=='事業者情報')coBack=''; if(mTab==='利用者')uList=null; render(); return; } }
+  { const mt=e.target.closest&&e.target.closest('[data-mtab2]'); if(mt){ mTab=mt.dataset.mtab2; mQ=''; if(mTab!=='事業者情報')coBack=''; if(mTab==='利用者')uList=null; if(mTab==='通知')ntSt=null; render(); return; } }
   if(e.target.id==='bBack'){ bOpen=''; render(); return; }
   if(tab==='bill'){ const t=e.target, c=q=>t.closest&&t.closest(q); let x;
     if((x=c('[data-bmode]'))){ bMode=x.dataset.bmode; bOpen=''; if(bMode==='range'&&bView==='year')bView='client'; render(); return; }
