@@ -3574,7 +3574,7 @@ function vVendorPage(v){
   if(vpTab==='基本情報'){
     body=`<div class="vgrid">
       <div class="card"><h3 class="cph">基本情報</h3><div class="fg cpform">
-        ${F('名前（台帳での呼び名）',`<div class="vname"><b>${esc(nm)}</b><button class="btn small" id="vRename" title="工程・発注・完了報告・請求書・支払の記録も、新しい名前に一緒に変わる">名前を変える</button></div>`,1)}
+        ${F('名前（台帳での呼び名）',`<div class="vname"><b>${esc(nm)}</b><button class="btn small" id="vRename" title="工程・発注・完了報告・請求書・支払の記録も、新しい名前に一緒に変わる">名前を変える</button>${ME&&(ME.role==='hq'||ME.role==='staff')&&DB.vendors.length>1?`<button class="btn small" id="vMerge" title="同じ業者が2つ登録されているとき、この業者の記録をもう一方に移して、1つにする">ほかの業者にまとめる</button>`:''}</div>`,1)}
         ${F('正式名称（発注書・請求書に出る）',T('full'),1)}
         ${F('区分',`<select data-vf="type">${opts(VTYPES,vType(v))}</select>`)}${F('職種（既定の工程区分）',`<select data-vf="defKind">${opts(PKINDS,v.defKind||'内装')}</select>`)}
         ${F('検査もする',isInsp(v.defKind)?'<div class="note" style="margin:6px 0 0">検査担当</div>':`<label class="chk"><input type="checkbox" data-vf="insp"${canInspect(v)?' checked':''}> AW検査も頼む</label>`)}${F('担当者',T('contact'))}
@@ -3667,6 +3667,40 @@ function vRenameAsk(v){
   const nw=(prompt(`「${v.name}」の新しい名前を入れてください。\n工程・発注・完了報告・請求書・支払の記録も、新しい名前に一緒に変わります。`,v.name)||'').trim();
   if(!nw||nw===v.name)return; if(DB.vendors.some(x=>x!==v&&x.name===nw)){ toast(`「${nw}」は既にある`); return; }
   const old=v.name; snap(); v.name=nw; renameVendor(old,nw); save(); render(); toast(`名前を「${nw}」に変えた（${old} から）`,undo);
+}
+/* 同じ業者が2つ登録されているとき、1つにまとめる。この業者（v）の記録を、選んだ業者に移して、v を消す。
+   データベースの中で1回でやる（vendor_merge）。元に戻せないので、何が移るかを見せて確かめる */
+const vKey=s=>String(s||'').toLowerCase().replace(/株式会社|有限会社|合同会社|\(株\)|（株）|㈱/g,'').replace(/[\s　・\-‐－ー（）()様]/g,'');
+function vMergeAsk(v){
+  const cnt=nm=>({工程:DB.procs.filter(p=>p.who===nm).length,明細:(DB.lines||[]).filter(l=>l.who===nm).length,発注:(DB.orders||[]).filter(o=>o.who===nm).length,
+    完了報告:(DB.reports||[]).filter(r=>r.who===nm).length,請求書:(DB.invoices||[]).filter(i=>i.who===nm).length});
+  const txt=o=>Object.keys(o).filter(k=>o[k]).map(k=>`${k} ${o[k]}件`).join('・')||'記録なし';
+  const k0=vKey(v.name), near=x=>{ const k=vKey(x.name); return !!k&&!!k0&&(k===k0||k.indexOf(k0)>=0||k0.indexOf(k)>=0); };
+  const others=DB.vendors.filter(x=>x.id!==v.id&&x.id).sort((a,b)=>(near(b)-near(a))||String(a.name).localeCompare(String(b.name),'ja'));
+  const el=document.createElement('div'); el.className='ask';
+  el.innerHTML=`<div class="dlg" style="max-width:520px;width:94vw"><h4>「${esc(v.name)}」を、ほかの業者にまとめる</h4>
+    <p class="note" style="margin:0 0 10px">同じ業者が2つ登録されているときに使う。「${esc(v.name)}」の記録を下で選んだ業者に移し、「${esc(v.name)}」は一覧から消える。</p>
+    <label class="fl">まとめる先（残す業者）</label>
+    <select id="vmTo" style="width:100%"><option value="">選んでください</option>${others.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}${near(x)?'　← 名前が近い':''}</option>`).join('')}</select>
+    <div id="vmInfo" class="note" style="margin:10px 0 0"></div>
+    <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes" disabled>まとめる</button></div></div>`;
+  const info=()=>{ const t=DB.vendors.find(x=>x.id===el.querySelector('#vmTo').value), box=el.querySelector('#vmInfo'); el.querySelector('#askYes').disabled=!t;
+    if(!t){ box.innerHTML=''; return; }
+    box.innerHTML=`<b>移るもの</b>：${esc(txt(cnt(v.name)))}（ほかに、単価・支払済みの記録・休み・写真も移る）<br><b>${esc(t.name)} にいまある記録</b>：${esc(txt(cnt(t.name)))}<br>
+      連絡先・登録番号などは「${esc(t.name)}」のものを残し、空いている欄だけ「${esc(v.name)}」の中身で埋める。
+      ${(v.invitedAt||(DB.pushN||{})[v.id])?`<br><span style="color:var(--warn)">「${esc(v.name)}」に送った業者ページのリンクと、携帯の通知の設定は使えなくなる。まとめたあと、「${esc(t.name)}」のページから招待し直す。</span>`:''}
+      <br><span style="color:var(--warn)">まとめたあとは、元に戻せない。</span>`; };
+  el.addEventListener('change',e=>{ if(e.target.id==='vmTo')info(); });
+  el.addEventListener('click',async e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
+    const t=DB.vendors.find(x=>x.id===el.querySelector('#vmTo').value); if(!t)return;
+    if(!confirm(`「${v.name}」の記録を「${t.name}」に移し、「${v.name}」を消します。元に戻せません。よろしいですか？`))return;
+    e.target.disabled=true; e.target.textContent='まとめています…';
+    try{ if(typeof dbSaveNow==='function')await dbSaveNow();
+      const {error}=await sb.rpc('vendor_merge',{p_from:v.id,p_to:t.id}); if(error)throw error;
+      try{ sessionStorage.setItem('aw-toast',`「${v.name}」を「${t.name}」にまとめた`); }catch(_){ }
+      vpId=t.id; vpTab='基本情報'; keepView(); location.reload();
+    }catch(err){ e.target.disabled=false; e.target.textContent='まとめる'; toast('まとめられなかった：'+((err&&err.message)||err)); } });
+  document.body.appendChild(el);
 }
 
 /* ================= 請求 ================= */
@@ -4019,6 +4053,8 @@ let klId='', klTab='基本情報', klQ='';   /* 顧客のメニュー：開い�
 (()=>{ try{ const v=JSON.parse(sessionStorage.getItem('aw-view')||'null'); if(!v)return;
   if(typeof v.tab==='string')tab=v.tab; selCase=v.selCase||null; pCase=v.pCase||null; oCase=v.oCase||null;
   if(v.oView)oView=v.oView; cpCase=v.cpCase||null; if(v.cpBack)cpBack=v.cpBack; if(v.cpTab)cpTab=v.cpTab; if(v.vpId)vpId=v.vpId; if(v.vpTab)vpTab=v.vpTab; if(v.klId)klId=v.klId; if(v.klTab)klTab=v.klTab; }catch(e){} })();
+/* 読み込み直す前に残した一言（業者をまとめた など）を、読み込んだあとに出す */
+(()=>{ try{ const m=sessionStorage.getItem('aw-toast'); if(!m)return; sessionStorage.removeItem('aw-toast'); setTimeout(()=>{ try{ toast(m); }catch(e){} },1600); }catch(e){} })();
 function keepView(){ try{ sessionStorage.setItem('aw-view',JSON.stringify({tab,selCase,pCase,oCase,oView,cpCase,cpBack,cpTab,vpId,vpTab,klId,klTab})); }catch(e){} }
 function openCasePage(id,t){ if(tab!=='case')cpBack=tab; if(cpCase!==id||t)cpTab=t||'概要'; cpCase=id; oSel={}; tab='case'; render(); window.scrollTo(0,0); }
 const RST={'報告済':['確認待ち','wip'],'承認':['承認済み','done'],'差し戻し':['差し戻し','']};
@@ -5153,6 +5189,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='vAdd'){ vAddDialog(); return; }
   if(e.target.id==='vpBack'){ vpId=''; render(); return; }
   if(e.target.id==='vRename'){ const v=DB.vendors.find(x=>x.id===vpId); if(v)vRenameAsk(v); return; }
+  if(e.target.id==='vMerge'){ const v=DB.vendors.find(x=>x.id===vpId); if(v)vMergeAsk(v); return; }
   { const t=e.target, vi=t.closest&&t.closest('[data-vinvite]'); if(vi){ vInvite(vi.dataset.vinvite); return; }
     const vt=t.closest&&t.closest('[data-vptab]'); if(vt){ vpTab=vt.dataset.vptab; render(); return; }
     const va=t.closest&&t.closest('[data-vactive]'); if(va){ const v=DB.vendors.find(x=>x.id===vpId); if(v){ const on=va.dataset.vactive==='1';
