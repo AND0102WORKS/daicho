@@ -954,7 +954,8 @@ const vendorRefs=nm=>DB.procs.filter(p=>p.who===nm).length+(DB.lines||[]).filter
 const clientRefs=nm=>DB.cases.filter(c=>c.client===nm).length+(DB.prices||[]).filter(x=>x.client===nm).length;
 const isClient=nm=>!!clientOf(nm);
 const isVendor=nm=>!!vendorOf(nm);
-const VTYPES=['専属','外注','経費'];
+const VTYPES=['外注','経費'];   /* 「専属」の括りは無くした。予定を管理する人は v.sched（予定を管理する）の印で分ける */
+const vType=v=>(v&&v.type==='経費')?'経費':'外注';
 const SEN=M.senzoku;
 const STATUS=M.status;
 const stCls=s=>s==='完工'||s==='報告済'?'done':(s==='新規案件'||s==='受付'||s==='現調済'||s==='見積提出'?'new':'wip');
@@ -1031,7 +1032,7 @@ function toast(msg,fn,label){
   document.body.appendChild(el); clearTimeout(toastT); toastT=setTimeout(()=>el.remove(),6000);
 }
 const vendorSel=v=>{
-  const g={}; DB.vendors.forEach(x=>{(g[x.type||'外注']=g[x.type||'外注']||[]).push(x.name);});
+  const g={}; DB.vendors.forEach(x=>{(g[vType(x)]=g[vType(x)]||[]).push(x.name);});
   return `<option value="" data-vs="1"${v?'':' selected'}>（未定）</option>`+
     VTYPES.filter(t=>g[t]&&g[t].length).map(t=>`<optgroup label="${t}">`+
       g[t].map(n=>`<option value="${esc(n)}"${n===v?' selected':''}>${esc(n)}</option>`).join('')+'</optgroup>').join('')+
@@ -1060,7 +1061,7 @@ function vpkOpen(sel){
   let kind=(ksel&&kinds.indexOf(ksel.value)>=0)?ksel.value:'', q='';
   const el=document.createElement('div'); el.className='vpk';
   el.innerHTML='<input type="search" class="vpk-q" placeholder="発注先を検索（名前・正式名）" autocomplete="off"><div class="vpk-k"></div><div class="vpk-l"></div>';
-  const item=v=>`<button type="button" class="vpk-i${v.name===cur?' cur':''}" data-v="${esc(v.name)}"><span>${esc(v.name)}</span><small>${esc(v.type||'外注')}</small></button>`;
+  const item=v=>`<button type="button" class="vpk-i${v.name===cur?' cur':''}" data-v="${esc(v.name)}"><span>${esc(v.name)}</span><small>${esc(vType(v))}</small></button>`;
   const group=(label,vs)=>vs.length?`<div class="vpk-g">${esc(label)}<span>${vs.length}</span></div>`+vs.map(item).join(''):'';
   const draw=()=>{
     el.querySelector('.vpk-k').innerHTML=[''].concat(kinds).map(k=>
@@ -2784,7 +2785,7 @@ function availRows(c,ps,m,D,y,mo){
     <span class="avhelp${avSel?' pick':''}">${avSel?`${esc(avSel.who)} さん ${md(avSel.ds)} から。終わりの日を押してください（同じ日をもう一度押すと1日だけ）。やり直しは Esc`:AVHELP}</span></div>`,
     rows:(people.length?'':`<tr class="avrow"><th class="nm"></th><td colspan="${D}" class="note" style="padding:8px 10px;text-align:left">${qk?'その名前の業者・職人はいません':'この区分の業者は発注先マスタにいません'}</td></tr>`)+
     people.map(n=>{ const v=vendorOf(n), off=offDays(n,m), kd=[v.defKind,canInspect(v)&&!isInsp(v.defKind)?'検査も':''].filter(Boolean).join('・');
-      return `<tr class="avrow"><th class="nm" data-tw="${esc(n)}|${m}">${esc(n)}<small>${v.type==='専属'?`<button class="lnk" data-avoff="${esc(n)}|${m}" title="この月の休みを入れる">休み${off.length}日 ✎</button>`:esc(kd||'外注')}</small></th>${days.map(d=>cell(n,d)).join('')}</tr>`; }).join('')};
+      return `<tr class="avrow"><th class="nm" data-tw="${esc(n)}|${m}">${esc(n)}<small>${v.sched?`<button class="lnk" data-avoff="${esc(n)}|${m}" title="この月の休みを入れる">休み${off.length}日 ✎</button>`:esc(kd||'外注')}</small></th>${days.map(d=>cell(n,d)).join('')}</tr>`; }).join('')};
 }
 function procPanel(c){
   const ps=procsOf(c.id).slice().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
@@ -3544,9 +3545,9 @@ function vVendors(){
     <div class="tw" style="max-height:calc(100vh - 230px)"><table><thead><tr><th>名前</th><th>区分</th><th>職種</th><th class="r">手配中</th><th class="r">今月の発注（税抜）</th><th>課税</th><th>登録番号</th><th>業者ページ</th><th></th></tr></thead><tbody>
     ${list.map(v=>{ const n=vOpenProcs(v.name,L).length, a=vMonthAmt(v.name,m), k=vState(v), note=vStateNote(v);
       return `<tr class="vrow" data-vp="${esc(v.id||'')}" data-vn="${esc(v.name)}"><td class="nm"><b>${esc(v.name)}</b>${v.full&&v.full!==v.name?`<small>${esc(v.full)}</small>`:''}</td>
-        <td><span class="st">${esc(v.type||'外注')}</span>${v.active===false?' <span class="flag">使用停止</span>':''}</td><td>${vKindsHtml(v)}</td>
-        <td class="r">${n?n+'件':'—'}</td><td class="r">${a?yen(a):'—'}</td><td>${v.type==='専属'?'—':v.taxable===false?'免税':'課税'}</td>
-        <td style="font-size:12px;color:var(--sub)">${v.inv?esc(v.inv):(v.type==='専属'||v.taxable===false?'—':'<span class="miss">未入力</span>')}</td>
+        <td><span class="st">${esc(vType(v))}</span>${v.sched?' <span class="st" title="手配ボードにいつも出る・休みを入れられる">予定管理</span>':''}${v.active===false?' <span class="flag">使用停止</span>':''}</td><td>${vKindsHtml(v)}</td>
+        <td class="r">${n?n+'件':'—'}</td><td class="r">${a?yen(a):'—'}</td><td>${v.taxable===false?'免税':'課税'}</td>
+        <td style="font-size:12px;color:var(--sub)">${v.inv?esc(v.inv):(v.taxable===false?'—':'<span class="miss">未入力</span>')}</td>
         <td>${vStateChip(v)}${note?`<small class="vnote">${note}</small>`:''}</td>
         <td>${v.active===false?'':k==='non'?`<button class="btn small primary" data-vinvite="${esc(v.name)}">招待する</button>`:k==='inv'?`<button class="btn small" data-vinvite="${esc(v.name)}">もう一度送る</button>`:''}</td></tr>`; }).join('')
       ||`<tr><td colspan="9" class="note" style="padding:14px">当てはまる協力業者はいない。</td></tr>`}</tbody></table></div>
@@ -3557,12 +3558,12 @@ function vVendorPage(v){
   const nm=v.name, open=vOpenProcs(nm,vLive()).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')), B=byId(), reps=(DB.reports||[]).filter(r=>r.who===nm);
   const F=(l,h,full)=>`<div${full?' class="full"':''}><label class="fl">${l}</label>${h}</div>`, T=(f,ph,ty)=>`<input type="${ty||'text'}" data-vf="${f}" value="${esc(v[f]==null?'':v[f])}" placeholder="${ph||''}">`;
   const head=`<div class="cphead">
-      <a id="vpBack" class="cpback" title="協力業者の一覧にもどる">← 協力業者</a><h2>${esc(nm)}</h2><span class="st">${esc(v.type||'外注')}</span>${vKindsHtml(v)} ${v.active===false?'<span class="flag">使用停止</span>':vStateChip(v)}
+      <a id="vpBack" class="cpback" title="協力業者の一覧にもどる">← 協力業者</a><h2>${esc(nm)}</h2><span class="st">${esc(vType(v))}</span>${v.sched?'<span class="st">予定管理</span>':''}${vKindsHtml(v)} ${v.active===false?'<span class="flag">使用停止</span>':vStateChip(v)}
       <span class="vpact">${v.token?`<a class="btn small" href="${esc(vendorLink(v))}&s=1" target="_blank" rel="noopener" title="この業者に見えている画面を確かめる（開いても「利用中」にはならない）">業者ページを見る</a>
         <button class="btn small" data-vreset="${esc(nm)}" title="リンクが他の人に渡ってしまったとき。今のリンクは使えなくなる">リンクを作り直す</button>
         <button class="btn small ${vState(v)==='non'?'primary':''}" data-vinvite="${esc(nm)}">${vState(v)==='non'?'招待する':'案内をもう一度送る'}</button>`:'<span class="note" style="margin:0">保存中…（少し待つとリンクができる）</span>'}</span>
       <div class="cpsub">${[v.full&&v.full!==nm?esc(v.full):'',v.addr?esc(v.addr):'',v.phone?esc(v.phone):'',vStateNote(v)].filter(Boolean).join('　／　')||'&nbsp;'}</div>
-      <div class="cptabs">${VPTABS.filter(t=>t!=='休み'||v.type==='専属').map(t=>`<button class="${t===vpTab?'on':''}" data-vptab="${t}">${t}${t==='手配中の現場'&&open.length?`<i>${open.length}</i>`:''}</button>`).join('')}</div></div>`;
+      <div class="cptabs">${VPTABS.filter(t=>t!=='休み'||v.sched).map(t=>`<button class="${t===vpTab?'on':''}" data-vptab="${t}">${t}${t==='手配中の現場'&&open.length?`<i>${open.length}</i>`:''}</button>`).join('')}</div></div>`;
   let body='';
   const jobs=(ps,empty)=>ps.length?`<div class="tw" style="max-height:none"><table><thead><tr><th>物件</th><th>区分</th><th>期間</th><th class="r">発注金額（税抜）</th><th>発注</th><th>完了報告</th></tr></thead><tbody>
       ${ps.map(p=>{ const c=B[p.case]||{}, o=p.order?DB.orders.find(x=>x.id===p.order):null, r=reps.find(x=>x.proc===p.id), [rl,rc]=r?RST[r.st]||[r.st,'']:['',''];
@@ -3575,14 +3576,15 @@ function vVendorPage(v){
       <div class="card"><h3 class="cph">基本情報</h3><div class="fg cpform">
         ${F('名前（台帳での呼び名）',`<div class="vname"><b>${esc(nm)}</b><button class="btn small" id="vRename" title="工程・発注・完了報告・請求書・支払の記録も、新しい名前に一緒に変わる">名前を変える</button></div>`,1)}
         ${F('正式名称（発注書・請求書に出る）',T('full'),1)}
-        ${F('区分',`<select data-vf="type">${opts(VTYPES,v.type||'外注')}</select>`)}${F('職種（既定の工程区分）',`<select data-vf="defKind">${opts(PKINDS,v.defKind||'内装')}</select>`)}
+        ${F('区分',`<select data-vf="type">${opts(VTYPES,vType(v))}</select>`)}${F('職種（既定の工程区分）',`<select data-vf="defKind">${opts(PKINDS,v.defKind||'内装')}</select>`)}
         ${F('検査もする',isInsp(v.defKind)?'<div class="note" style="margin:6px 0 0">検査担当</div>':`<label class="chk"><input type="checkbox" data-vf="insp"${canInspect(v)?' checked':''}> AW検査も頼む</label>`)}${F('担当者',T('contact'))}
+        ${F('予定を管理する',`<label class="chk"><input type="checkbox" data-vf="sched"${v.sched?' checked':''}> 手配ボードにいつも出す・休みを入れられるようにする</label>`,1)}
         ${F('電話',T('phone'))}${F('メール（発注書の送り先）',T('email','未登録'))}
         ${F('住所',T('addr'),1)}
         <div class="full note" style="margin:0">発注したときの知らせ方：${vReachLabel(v)}。携帯の通知は、業者が業者ページで「通知を受け取る」を押すと設定される。メールはここのアドレスに届く。</div></div></div>
       <div class="card"><h3 class="cph">取引条件</h3><div class="fg cpform">
         ${F('消費税',`<select data-vf="taxable"${v.taxable===false?' style="border-color:var(--warn)"':''}><option value="1"${v.taxable!==false?' selected':''}>課税（発注書に10%を足す）</option><option value="0"${v.taxable===false?' selected':''}>免税（消費税なし）</option></select>`,1)}
-        ${F('登録番号（インボイス）'+(v.inv||v.taxable===false||v.type==='専属'?'':' <span style="color:var(--warn)">未入力</span>'),T('inv','T＋13桁'),1)}
+        ${F('登録番号（インボイス）'+(v.inv||v.taxable===false?'':' <span style="color:var(--warn)">未入力</span>'),T('inv','T＋13桁'),1)}
         ${F('締日（月末は31）',`<input type="number" data-vf="close" value="${v.close||30}" min="1" max="31">`)}${F('支払日',`<span style="display:flex;gap:6px;align-items:center"><select data-vf="payM" style="flex:1">${[['0','当月'],['1','翌月'],['2','翌々月'],['3','3か月後']].map(([a,b])=>`<option value="${a}"${String(vPayTerm(v.name).m)===a?' selected':''}>${b}</option>`).join('')}</select><input type="number" data-vf="payD" value="${vPayTerm(v.name).d}" min="1" max="31" style="width:70px" title="何日に払うか（月末は31）"><small style="white-space:nowrap;color:var(--sub)">日（月末は31）</small></span>`)}
         ${F('振込先'+(ME&&ME.fin?'':' <span class="note" style="margin:0;font-weight:400">経理の担当だけが見られる</span>'),
           ME&&ME.fin?`<input type="text" id="vBank" value="${esc((DB.bank||{})[v.id]||'')}" placeholder="銀行・支店・種別・口座番号・名義">`
@@ -3599,7 +3601,7 @@ function vVendorPage(v){
       <div class="card" style="margin-top:12px"><h3 class="cph">終わった現場（新しい順・30件まで）</h3>${jobs(done,'終わった現場はまだ無い。')}</div>`;
   } else if(vpTab==='支払'){
     const ms={}; DB.procs.filter(p=>p.who===nm&&p.date).forEach(p=>{ const m=ym(p.date); (ms[m]=ms[m]||{a:0,n:0}); ms[m].a+=(+p.amt||0); ms[m].n++; });
-    const keys=Object.keys(ms).sort().reverse().slice(0,12), tx=v.taxable!==false&&v.type!=='専属', invs=(DB.invoices||[]).filter(i=>i.who===nm);
+    const keys=Object.keys(ms).sort().reverse().slice(0,12), tx=v.taxable!==false, invs=(DB.invoices||[]).filter(i=>i.who===nm);
     body=`<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">月ごとの発注金額</h3><span class="note" style="margin:0">工程の日付の月で集計（新しい順・12か月まで）。${tx?'税込は10%を足した額。':'免税・専属は消費税なし。'}</span></div>
       ${keys.length?`<div class="tw" style="max-height:none"><table><thead><tr><th>月</th><th class="r">件数</th><th class="r">発注金額（税抜）</th><th class="r">税込</th><th class="r">支払済みの記録</th></tr></thead><tbody>
         ${keys.map(m=>`<tr><td>${m.slice(0,4)}年${+m.slice(5,7)}月</td><td class="r">${ms[m].n}</td><td class="r">${yen(ms[m].a)}</td><td class="r">${tx?yen(inc(ms[m].a)):yen(ms[m].a)}</td>
@@ -5493,6 +5495,7 @@ document.addEventListener('change',e=>{
     if(f==='close'||f==='site')v[f]=+el.value||30; else if(f==='taxable')v[f]=el.value!=='0';
     else if(f==='payM'||f==='payD'){ const t=vPayTerm(v.name); v.payM=f==='payM'?+el.value:t.m; v.payD=f==='payD'?Math.min(31,Math.max(1,+el.value||31)):t.d; }
     else if(f==='insp'){ const ks=String(v.kinds||'').split(/[,、\s]+/).filter(k=>k&&!isInsp(k)); if(el.checked)ks.push('AW検査'); v.kinds=ks.join(','); }
+    else if(f==='sched'){ v.sched=!!el.checked; if(!v.sched&&vpTab==='休み')vpTab=VPTABS[0]; senRefresh(); }
     else v[f]=String(el.value).trim();
     save(); renderSoon(); return; }
   if(el.classList.contains('mv')){

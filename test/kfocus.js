@@ -4,6 +4,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
 (async()=>{
   const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect();
   await c.query("insert into vendors(id,name,full_name,type,def_kind) values ('V3','國吉','國吉','専属','清掃'),('V4','検査B','検査B','専属','AW検査') on conflict do nothing");
+  await c.query("update vendors set sched=true where type='専属'");
   await c.query("insert into procs(id,case_id,kind,who) values ('P2','C1302','AW検査','') on conflict do nothing");
   await c.query("update cases set memo='清掃 AW検査' where id='C1302'"); await c.end();
   const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));

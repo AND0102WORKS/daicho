@@ -6,6 +6,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const VT='insp00000000000000000001';
   const d=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.toISOString().slice(0,10);};
   await q("update vendors set token=$1, active=true, type='専属', def_kind='清掃', kinds='清掃,AW検査' where id='V1'",[VT]);
+  await q("update vendors set sched=true where type='専属'");
   await q("insert into vendors(id,name,full_name,type,def_kind) values ('V5','三永内装','三永内装','外注','内装') on conflict do nothing");
   await q("update cases set madori='1LDK', addr='東京都江東区豊洲5-1' where id='C1302'");
   await q("insert into cases(id,client,prop,kind,st,live,ord,sales,memo,addr) values ('C2','クレアスレント','コンシェリア恵比寿 102','清掃','受注',true,'未',50000,'ﾙｰﾑｸﾘｰﾆﾝｸﾞ（1K）','東京都渋谷区恵比寿1-1'),('C3','クレアスレント','パレステュディオ神楽坂 307','清掃','受注',true,'未',80000,'2LDK','東京都新宿区神楽坂2-2') on conflict do nothing");

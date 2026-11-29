@@ -46,7 +46,7 @@ create table if not exists vendors (            -- 発注先（職人・業者�
   org text not null default 'hq' references orgs(id),
   name text not null unique,
   full_name text default '',
-  type text default '外注',        -- 専属／外注／経費
+  type text default '外注',        -- 外注／経費（昔の「専属」は外注として扱う。予定を管理する人は sched の印）
   def_kind text default '',       -- 既定の工程区分
   inv text default '',            -- インボイス登録番号
   bank text default '',
@@ -1145,3 +1145,8 @@ language sql security definer stable as $$
         and l.kind = case when p.kind in ('AW検査','検査') then '自社施工' else p.kind end)
   from procs p join vendors v on v.name=p.who
   where v.token=p_token and v.active and p.ask='打診中' $$;
+
+-- 2026-11-29 「専属」の括りを無くし、「予定を管理する」の印に置き換える。追加のみ（区分 type の列・中身はそのまま残す）
+--  sched＝true の人は、手配ボードにいつも出る・休みを入れられる。いま区分が「専属」の人には、最初から印を付ける
+alter table vendors add column if not exists sched boolean default false;
+update vendors set sched=true where type='専属' and sched is distinct from true;

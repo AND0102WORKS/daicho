@@ -4,6 +4,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect(); const q=(s,p)=>c.query(s,p);
   await q("update vendors set type='専属', def_kind='清掃', kinds='AW検査' where id='V1'");
   await q("insert into vendors(id,name,full_name,type,def_kind,kinds,token,active) values ('V3','國吉','國吉','専属','清掃','','tokkuniyoshi0000000001',true),('V4','検査B','検査B','専属','AW検査','','tokkensab000000000001',true) on conflict do nothing");
+  await q("update vendors set sched=true where type='専属'");
   await q(`update procs set start_date=null, who='' where id='P1'`);
   await q("insert into lines(id,case_id,no,name,spec,qty,unit,sell,price,kind) values ('LA1','C1302',1,'ルームクリーニング','全室',1,'式',30000,20000,'清掃'),('LA2','C1302',2,'エアコン洗浄','洋室',2,'台',8000,5000,'清掃') on conflict do nothing");
   await q(`insert into procs(id,case_id,kind,who) values ('P2','C1302','AW検査','') on conflict do nothing`);

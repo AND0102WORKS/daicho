@@ -338,7 +338,7 @@ function drawAll(){
   const n=k=>ALL.filter(x=>x.k===k).length, today=fmt(new Date()), tmr=(d=>{ d.setDate(d.getDate()+1); return fmt(d); })(new Date());
   const ans=n('ask')+n('wait'), repN=n('due')+n('back'), okd=ALL.filter(x=>x.k==='okd'), okSum=okd.reduce((a,x)=>a+(+((x.p.rep||{}).base)||+x.p.amt||0),0);
   const badge=(id,v)=>{ const el=document.getElementById(id); if(el){ el.hidden=!v; el.textContent=v||''; } };
-  badge('nbHome',ans+repN); badge('nbCases',ans+repN); badge('nbBill',ME&&ME.type!=='専属'?okd.length:0);
+  badge('nbHome',ans+repN); badge('nbCases',ans+repN); badge('nbBill',okd.length);
   /* ---- ホーム ---- */
   const hv=document.getElementById('homeView');
   if(!hv.hidden){
@@ -349,7 +349,7 @@ function drawAll(){
       +todo(n('wait'),'c-red','発注書を見て承諾する',esc(first('wait').prop||'')+more('wait',n('wait')),'data-ctab="ans"')
       +todo(n('back'),'c-red','差し戻された報告を直す',esc(first('back').prop||'')+more('back',n('back')),'data-ctab="rep"')
       +todo(n('due'),'c-amb','完了報告を出す',esc(first('due').prop||'')+(first('due').e?'（'+md(first('due').e)+' に作業）':'')+more('due',n('due')),'data-ctab="rep"')
-      +(ME&&ME.type!=='専属'&&okd.length?`<button type="button" class="todo" data-m="bill"><span class="n c-grn">¥</span><span class="t">請求できます<small>${okd.length}件　${yen(okSum)}（税抜）</small></span><span class="go">›</span></button>`:'');
+      +(okd.length?`<button type="button" class="todo" data-m="bill"><span class="n c-grn">¥</span><span class="t">請求できます<small>${okd.length}件　${yen(okSum)}（税抜）</small></span><span class="go">›</span></button>`:'');
     const near=ALL.filter(x=>['now','soon','wait','tent'].indexOf(x.k)>=0&&x.p.s&&x.p.s<=tmr&&x.p.e>=today).sort((a,b)=>a.p.s.localeCompare(b.p.s));
     const next=near.length?[]:ALL.filter(x=>['soon','wait'].indexOf(x.k)>=0&&x.p.s&&x.p.s>tmr).sort((a,b)=>a.p.s.localeCompare(b.p.s)).slice(0,2);
     hv.innerHTML=`<div class="hh">いま、やること</div>${asks.length?`<div class="sec" style="margin-top:0">日程の相談（${asks.length}件）　お返事ください</div>`+asks.slice(0,3).map(jcard).join(''):''}${tds||(asks.length?'':'<div class="job" style="text-align:center;color:var(--sub);font-size:14.5px">いま、やることはありません</div>')}

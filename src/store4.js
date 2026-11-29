@@ -7,7 +7,7 @@
 const M={seed:'db',cases:[],procs:[],clients:[],vendors:[],off:{},
   kensa:'',          /* AW検査の担当：発注先マスタで既定の工程区分が AW検査 の人（読み込み時に入る） */
   status:["受付","現調済","見積提出","受注","発注書送付","施工中","清掃済","完工","報告済","請求済"],
-  senzoku:[],        /* 専属職人：発注先マスタの区分が 専属 の人（読み込み時に入る。配列は同じものを使い回す） */
+  senzoku:[],        /* 予定を管理する人：協力業者で「予定を管理する」に印のある人（手配ボードにいつも出る・休みを入れられる）。配列は同じものを使い回す */
   termNote:{},asof:'Supabase'};
 const SB_URL='__SB_URL__', SB_KEY='__SB_KEY__';
 let sb=null, SESSION=null, ME=null, ORG='hq';
@@ -29,8 +29,8 @@ const TABLES={
   orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token'],
           map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
-  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d'],
-          map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d'}, dates:[], bools:['active','taxable'], ts:['invited_at']},
+  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched'],
+          map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d'}, dates:[], bools:['active','taxable','sched'], ts:['invited_at']},
   clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls'],
           map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d'}, dates:[], bools:[]},
   prices:{cols:['id','org','name','alias','kind','unit','price','who','client','memo'], map:{}, dates:[], bools:[]},
@@ -132,7 +132,7 @@ async function dbLoad(){
   DB.seq=mx(DB.cases,/^[CRN](\d+)/); DB.pseq=mx(DB.procs,/^[PQ](\d+)/); DB.lseq=mx(DB.lines,/^L(\d+)/); DB.prseq=mx(DB.prices,/^PR(\d+)/);
   migrate(); rememberAll();
   if(typeof undoStack!=='undefined')undoStack.length=0; remoteLog.length=0;   /* 読み直す前の控えに戻すと、その間の他の人の変更を消してしまう */
-  M.senzoku.length=0; DB.vendors.filter(v=>v.type==='専属').forEach(v=>M.senzoku.push(v.name));
+  senRefresh();
   M.kensa=(DB.vendors.find(v=>v.defKind==='AW検査')||{}).name||'';
   dbState='読み込んだ '+new Date().toTimeString().slice(0,5);
   alog('load','cases='+DB.cases.length+' procs='+DB.procs.length+' lines='+DB.lines.length+' orders='+DB.orders.length);
@@ -147,6 +147,7 @@ function reset(){ toast('v4 では「元データに戻す」は無い（デー�
 function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
 
 /* ---- 保存：変わった行だけ ---- */
+function senRefresh(){ M.senzoku.length=0; DB.vendors.filter(v=>v.sched===true).forEach(v=>M.senzoku.push(v.name)); }
 function save(){ if(typeof syncOrdersFromProcs==='function'){ try{ syncOrdersFromProcs(); }catch(e){} } dbSaveSoon(); }
 function dbSaveSoon(){ dbDirty=true; clearTimeout(dbSaveTimer); dbSaveTimer=setTimeout(dbSaveNow,400); }
 async function dbSaveNow(){
@@ -278,7 +279,7 @@ async function dbResync(why){
         if(!r.id||seen.has(r.id)||recLast[k]===undefined||sig(r)!==recLast[k])continue;
         logRemote({t,del:r.id}); arr.splice(i,1); delete recLast[k]; n++; } });
     alog('resync',why+' '+n);
-    if(n){ M.senzoku.length=0; DB.vendors.filter(v=>v.type==='専属').forEach(v=>M.senzoku.push(v.name)); renderIdle(); }
+    if(n){ senRefresh(); renderIdle(); }
   }catch(e){ alog('resync ERR',(e&&e.message)||e); }
   finally{ resyncBusy=false; }
 }

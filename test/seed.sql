@@ -8,3 +8,4 @@ insert into inbox(key,case_no,client,prop,net,po_lines) values ('K1','AW-2611-00
 insert into role_presets(email,name,org,role) values ('hq@example.com','','hq','hq') on conflict do nothing;   -- 登録の無いメールは利用者にならない
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000aa','hq@example.com') on conflict do nothing;
 update profiles set role='hq' where id='00000000-0000-0000-0000-0000000000aa';
+update vendors set sched=true where type='専属';

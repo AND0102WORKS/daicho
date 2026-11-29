@@ -17,7 +17,7 @@ const VT='aa11bb22cc33dd44ee55ff66';
   ok('左のメニューに「協力業者」がある', !!(await p.$('#tabs [data-t="vendor"]')));
   await p.click('#tabs [data-t="vendor"]'); await p.waitForTimeout(400);
   let t=await T('#main');
-  ok('一覧：名前・区分・職種・手配中・今月の発注・業者ページの状態', t.includes('長沼俊介')&&t.includes('専属')&&t.includes('1件')&&t.includes('22,000')&&t.includes('未招待'), t.slice(0,160));
+  ok('一覧：名前・区分・職種・手配中・今月の発注・業者ページの状態', t.includes('長沼俊介')&&t.includes('予定管理')&&!t.includes('専属')&&t.includes('1件')&&t.includes('22,000')&&t.includes('未招待'), t.slice(0,160));
   ok('一覧に入力欄は無い（ここでは書き換えない）', (await p.$$('#main table input, #main table select')).length===0);
   await p.screenshot({path:__dirname+'/vendor1.png'});
   // 招待
@@ -63,7 +63,13 @@ const VT='aa11bb22cc33dd44ee55ff66';
   await p.click('[data-vptab="支払"]'); await p.waitForTimeout(300); t=await T('.cpbody');
   ok('支払のタブ：月ごとの発注金額と完了報告', t.includes('22,000')&&t.includes('完了報告（1件）')&&t.includes('承認済み'), t.slice(0,160));
   await p.click('[data-vptab="休み"]'); await p.waitForTimeout(300);
-  ok('専属の職人には休みのタブがある', (await T('.cpbody')).includes('休みを入れる'));
+  ok('予定を管理する人には休みのタブがある', (await T('.cpbody')).includes('休みを入れる'));
+  await p.click('[data-vptab="基本情報"]'); await p.waitForTimeout(300);
+  ok('基本情報に「予定を管理する」の印があり、区分に「専属」は無い', await p.$eval('[data-vf="sched"]',x=>x.checked)&&!(await p.$$eval('[data-vf="type"] option',a=>a.map(o=>o.value))).includes('専属'));
+  await p.uncheck('[data-vf="sched"]'); await p.waitForTimeout(1900);
+  ok('印を外すと、休みのタブが消え、手配ボードの「いつも出る人」から外れる', !(await p.$('[data-vptab="休み"]'))&&(await q("select sched from vendors where id='V1'"))[0].sched===false&&await p.evaluate(()=>SEN.indexOf('長沼俊介')<0));
+  await p.check('[data-vf="sched"]'); await p.waitForTimeout(1900);
+  ok('印を付け直すと、休みのタブが戻る', !!(await p.$('[data-vptab="休み"]'))&&(await q("select sched from vendors where id='V1'"))[0].sched===true&&await p.evaluate(()=>SEN.indexOf('長沼俊介')>=0));
   // 記録のある業者は消せない → 使用停止
   await p.click('[data-vptab="基本情報"]'); await p.waitForTimeout(300);
   ok('工程・完了報告のある業者には「削除」が出ない', !(await p.$('[data-delv]'))&&!!(await p.$('[data-vactive="0"]')));
