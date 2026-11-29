@@ -549,8 +549,8 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 
 /* ---- 表と JS 項目の対応 ---- */
 const TABLES={
-  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file'],
-          map:{add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file'}, dates:['kisan','want','plan','done','est_date'], bools:['live','plan_manual']},
+  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add'],
+          map:{add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add'}, dates:['kisan','want','plan','done','est_date'], bools:['live','plan_manual']},
   procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at'],
           map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
   lines: {cols:['id','org','case_id','no','name','spec','qty','unit','sell','price','kind','who','memo','cut','src','order_id','cost_qty','cost_unit'],
@@ -1227,7 +1227,7 @@ function issues(){
     if(sales>0&&!c.bill) out.push({k:'請求月なし',c:c.id,t:`${c.prop}`,d:`売上 ${yen(sales)} が請求一覧に出てこない`});
     if(!c.done&&(c.bill||salesOf(c)>0)) out.push({k:'完工日なし',c:c.id,t:`${c.prop}`,
       d:'完工基準にしたので、完工日が入らないと売上がどの月にも乗らない'});
-    if(c.recv&&DB.cases.some(x=>x!==c&&x.recv===c.recv)) out.push({k:'発注書の重複',c:c.id,t:`${c.prop}`,d:`同じ依頼元の発注書（${c.caseNo||c.recv}）が、2つの案件に付いている。片方を消すか、発注書を付け直す`});
+    if(recvKeys(c).some(k=>DB.cases.some(x=>x!==c&&recvKeys(x).indexOf(k)>=0))) out.push({k:'発注書の重複',c:c.id,t:`${c.prop}`,d:`同じ依頼元の発注書（${c.caseNo||c.recv}）が、2つの案件に付いている。片方を消すか、発注書を付け直す`});
     { const b=(DB.bills||[]).find(x=>x.st!=='取消'&&(x.items||[]).some(i=>i.case_id===c.id)), it=b&&b.items.find(i=>i.case_id===c.id);
       if(it&&(+it.amt||0)!==salesEx(c)) out.push({k:'請求書と金額が違う',c:c.id,t:`${c.prop}`,d:`請求書 ${b.no} は ${yen(it.amt)} で出してあるが、いまの受注額は ${yen(salesEx(c))}。請求書を取り消して作り直すか、受注額を確かめる`}); }
     if(c.client&&!isClient(c.client)) out.push({k:'顧客マスタ外',c:c.id,t:`${c.prop}`,d:`「${c.client}」は顧客マスタに無い`});
@@ -1310,14 +1310,18 @@ function inboxKind(t){
   if(/清掃|クリーニング|洗浄/.test(s))return '清掃のみ';
   return 'その他';
 }
+/* 案件に付いている依頼元の発注書：最初の1枚（recv＝受注額を決める）と、追加の発注書（recvAdd＝, 区切り。金額は追加受注に足す） */
+const recvAdds=c=>String((c&&c.recvAdd)||'').split(',').filter(Boolean);
+const recvKeys=c=>[c&&c.recv,...recvAdds(c)].filter(Boolean);
+const caseOfRecv=key=>DB.cases.find(c=>recvKeys(c).indexOf(key)>=0);
 function pendingInbox(){
   if(!INBOX)return [];
-  return INBOX.filter(r=>r.key&&!(DB.skip&&DB.skip[r.key])&&!DB.cases.some(c=>c.recv===r.key));
+  return INBOX.filter(r=>r.key&&!(DB.skip&&DB.skip[r.key])&&!caseOfRecv(r.key));
 }
 /* 見送り＝取り込んだ案件を削除した受注受付。未取り込みに数えない。「戻す」で未取り込みに戻る */
 function skippedInbox(){
   if(!INBOX||!DB.skip)return [];
-  return INBOX.filter(r=>r.key&&DB.skip[r.key]&&!DB.cases.some(c=>c.recv===r.key));
+  return INBOX.filter(r=>r.key&&DB.skip[r.key]&&!caseOfRecv(r.key));
 }
 function unskipInbox(){
   const n=skippedInbox().length; if(!n)return;
@@ -1356,9 +1360,28 @@ function mergeInboxRow(r,c){
   if(memo&&(c.memo||'').indexOf(memo)<0)c.memo=[c.memo||'',memo].filter(Boolean).join(' / ');
   c.items=r.items||c.items||'';
 }
+/* 追加の発注書：もう発注書が付いている案件に、2枚目以降をくっつける。受注額（最初の発注書）は変えず、金額を追加受注に足す */
+function mergeInboxAdd(r,c){
+  const memo=inboxMemo(r);
+  c.recvAdd=[...recvAdds(c),r.key].join(','); c.add=(+c.add||0)+(+r.net||0);
+  if(/鍵交換/.test(memo))c.keyx='有';
+  if(/設備保証/.test(memo))c.warr='有';
+  const note='追加の発注書'+(r.caseNo?' '+r.caseNo:'')+(+r.net?' '+yen(r.net):'')+(memo?'：'+memo:'');
+  if((c.memo||'').indexOf(note)<0)c.memo=[c.memo||'',note].filter(Boolean).join(' / ');
+  if(r.items&&(c.items||'').indexOf(r.items)<0)c.items=[c.items||'',r.items].filter(Boolean).join(' / ');
+}
+/* もう発注書が付いている、進行中の案件のうち、物件名が同じ・近いもの（追加の発注書の候補） */
+function inboxAddCands(r){
+  const key=nkey(inboxProp(r))||nkey(r.prop); if(!key)return [];
+  const cl=r.client||'';
+  return DB.cases.filter(x=>x.live&&!x.done&&x.recv).map(x=>{ const k=nkey(x.prop); if(!k)return null;
+    const sameCl=!cl||!x.client||x.client===cl;
+    const sc=k===key?3:(k.length>=4&&key.length>=4&&(k.indexOf(key)>=0||key.indexOf(k)>=0)&&sameCl?2:0);
+    return sc&&sameCl?{c:x,sc}:null; }).filter(Boolean).sort((a,b)=>b.sc-a.sc);
+}
 /* 合流先の候補。過去の完工済みには合流させない（同じ部屋の2回目が前回に吸われるのを防ぐ） */
 function inboxMatch(r,exactOnly){
-  const byRecv=DB.cases.find(x=>x.recv===r.key); if(byRecv)return byRecv;
+  const byRecv=caseOfRecv(r.key); if(byRecv)return byRecv;
   const key=nkey(inboxProp(r))||nkey(r.prop); if(!key)return null;
   const cand=DB.cases.filter(x=>x.live&&!x.done&&!x.recv);
   return cand.find(x=>nkey(x.prop)===key)
@@ -1415,39 +1438,44 @@ function inboxSheet(){
   const el=document.createElement('div'); el.className='ask';
   const live=DB.cases.filter(x=>x.live&&!x.done&&!x.recv);
   const lab=x=>`${x.prop||'（物件未入力）'}（${[x.client,x.st,x.want?'希望 '+md(x.want):''].filter(Boolean).join('・')}）`;
-  const card=(r,i)=>{ const cs=inboxCands(r), top=cs[0], ids=cs.map(x=>x.c.id);
+  const card=(r,i)=>{ const cs=inboxCands(r), top=cs[0], ids=cs.map(x=>x.c.id), as=inboxAddCands(r);
     const others=live.filter(x=>ids.indexOf(x.id)<0&&(!r.client||!x.client||x.client===r.client)).sort((a,b)=>String(a.prop).localeCompare(String(b.prop),'ja')).slice(0,60);
     const tag=top?(top.sc===3&&top.sameCl?'<span class="vst use"><i></i>同じ物件の案件がある</span>':top.sc===3?'<span class="vst inv"><i></i>物件名は同じだが、顧客が違う。確かめてください</span>':'<span class="vst inv"><i></i>名前が近い案件がある。確かめてください</span>')
+      :as.length?'<span class="vst inv"><i></i>同じ物件に、もう発注書が付いている。追加の発注書か確かめてください</span>'
       :'<span class="vst late"><i></i>台帳に同じ物件が見つからない</span>';
     return `<div class="ibx" data-i="${i}"><div class="ibh"><b>${esc(inboxProp(r)||'（物件未入力）')}</b><span class="note" style="margin:0">${esc(r.client||'顧客なし')}${+r.net?'　受注額 '+yen(r.net)+'（税抜）':''}${r.plan?'　希望 '+md(r.plan):''}${(r.poLines||[]).length?'　明細 '+r.poLines.length+'行':''}</span><span class="grow"></span>${tag}</div>
       ${r.items||r.memo?`<div class="note" style="margin:2px 0 6px">${esc([r.items,r.memo].filter(Boolean).join(' / ')).slice(0,160)}</div>`:''}
-      <select class="ibsel">${top&&!(top.sc===3&&top.sameCl)?'<option value="" selected>― 確かめて、選んでください ―</option>':''}${cs.map(x=>`<option value="m:${esc(x.c.id)}" data-sales="${+x.c.sales||0}">この案件の発注書：${esc(lab(x.c))}${x.sc===3?'':'　※名前が近い'}</option>`).join('')}
-        <option value="new"${top?'':' selected'}>新しい案件として作る${top?'':'（立会依頼や一覧表から、まだ案件を立てていない物件）'}</option>
+      <select class="ibsel">${(top&&!(top.sc===3&&top.sameCl))||(!top&&as.length)?'<option value="" selected>― 確かめて、選んでください ―</option>':''}${cs.map(x=>`<option value="m:${esc(x.c.id)}" data-sales="${+x.c.sales||0}">この案件の発注書：${esc(lab(x.c))}${x.sc===3?'':'　※名前が近い'}</option>`).join('')}
+        ${as.map(x=>`<option value="a:${esc(x.c.id)}" data-sales="${+x.c.sales||0}" data-add="${+x.c.add||0}">この案件の追加の発注書：${esc(lab(x.c))}${x.sc===3?'':'　※名前が近い'}</option>`).join('')}
+        <option value="new"${top||as.length?'':' selected'}>新しい案件として作る${top||as.length?'':'（立会依頼や一覧表から、まだ案件を立てていない物件）'}</option>
         <option value="later">あとで（今回は取り込まない）</option>
         ${others.length?`<optgroup label="ほかの案件から選ぶ（${esc(r.client||'すべての顧客')}の進行中）">${others.map(x=>`<option value="m:${esc(x.id)}" data-sales="${+x.sales||0}">${esc(lab(x))}</option>`).join('')}</optgroup>`:''}</select><div class="ibw note" data-net="${+r.net||0}" style="margin:4px 0 0;color:var(--warn)"></div></div>`; };
   el.innerHTML=`<div class="dlg" style="max-width:860px;width:95vw;max-height:90vh;overflow:auto"><h4>届いた発注書を、案件にくっつける（${rows.length}件）</h4>
     <p class="note" style="margin:0 0 10px">依頼元の発注書は、<b>いまある案件に金額と明細を確定させるもの</b>です。発注書ごとに、どの案件のものかを確かめてください。同じ物件の案件が台帳にあれば、最初からそれを選んであります。くっつけると、その案件に受注額・希望日・明細が入り、状態が「受注」に進みます。</p>
     ${rows.map(card).join('')}
     <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><span class="grow"></span><span class="note" id="ibsum" style="margin:0 8px 0 0"></span><button class="btn primary" id="askYes">この内容で取り込む</button></div></div>`;
-  const sum=()=>{ const v=[...el.querySelectorAll('.ibsel')].map(x=>x.value), m=v.filter(x=>x.startsWith('m:')).length, n=v.filter(x=>x==='new').length, l=v.filter(x=>x==='later').length;
+  const sum=()=>{ const v=[...el.querySelectorAll('.ibsel')].map(x=>x.value), m=v.filter(x=>x.startsWith('m:')).length, ax=v.filter(x=>x.startsWith('a:')).length, n=v.filter(x=>x==='new').length, l=v.filter(x=>x==='later').length;
     const dup=v.filter(x=>x.startsWith('m:')).some((x,i,a)=>a.indexOf(x)!==i);
     const un=v.filter(x=>x==='').length;
     el.querySelectorAll('.ibx').forEach(bx=>{ const sl=bx.querySelector('.ibsel'), o=sl.options[sl.selectedIndex], wn=bx.querySelector('.ibw'), net=+wn.dataset.net, old=o&&o.dataset?+o.dataset.sales||0:0;
-      wn.textContent=sl.value.startsWith('m:')&&net&&old&&old!==net?`この案件の受注額は ${yen(old)} で入っています。取り込むと、発注書の ${yen(net)} に変わります。`:''; });
-    el.querySelector('#ibsum').innerHTML=`くっつける ${m}件・新しい案件 ${n}件${l?'・あとで '+l+'件':''}${un?'　<b style="color:var(--warn)">まだ選んでいないものが '+un+'件</b>':''}${dup?'　<b style="color:var(--warn)">同じ案件を2回選んでいます</b>':''}`; el.querySelector('#askYes').disabled=dup||!!un||!(m+n); };
+      const ad=o&&o.dataset?+o.dataset.add||0:0;
+      wn.textContent=sl.value.startsWith('a:')?`追加の発注書として、この案件にくっつけます。受注額 ${yen(old)} はそのままで、追加受注が ${yen(ad)} → ${yen(ad+net)} になります（合計 ${yen(old+ad+net)}）。`
+        :sl.value.startsWith('m:')&&net&&old&&old!==net?`この案件の受注額は ${yen(old)} で入っています。取り込むと、発注書の ${yen(net)} に変わります。`:''; });
+    el.querySelector('#ibsum').innerHTML=`くっつける ${m}件${ax?'・追加の発注書 '+ax+'件':''}・新しい案件 ${n}件${l?'・あとで '+l+'件':''}${un?'　<b style="color:var(--warn)">まだ選んでいないものが '+un+'件</b>':''}${dup?'　<b style="color:var(--warn)">同じ案件を2回選んでいます</b>':''}`; el.querySelector('#askYes').disabled=dup||!!un||!(m+n+ax); };
   el.addEventListener('change',e=>{ if(e.target.classList.contains('ibsel'))sum(); });
   el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
-    const picks=[...el.querySelectorAll('.ibsel')].map(x=>x.value); let add=0, mrg=0, adv=0;
+    const picks=[...el.querySelectorAll('.ibsel')].map(x=>x.value); let add=0, mrg=0, adv=0, ext=0;
     snap();
     let gone=0;
     rows.forEach((r,i)=>{ const v=picks[i]; if(v==='later'||v==='')return;
-      if(DB.cases.some(x=>x.recv===r.key)){ gone++; return; }   /* もう誰かが取り込んだ */
+      if(caseOfRecv(r.key)){ gone++; return; }   /* もう誰かが取り込んだ */
       if(v==='new'){ inboxNewCase(r); add++; return; }
+      if(v.startsWith('a:')){ const c=DB.cases.find(x=>x.id===v.slice(2)); if(!c||!c.recv){ gone++; return; } mergeInboxAdd(r,c); ext++; return; }
       const c=DB.cases.find(x=>x.id===v.slice(2)); if(!c||c.recv){ gone++; return; }
       mergeInboxRow(r,c); mrg++;
       if(stIdx(c.st)<stIdx('受注')){ c.st='受注'; adv++; } });   /* 発注書が付いたら「受注」に進める（人が選び直さなくてよい） */
     el.remove(); save(); render();
-    toast(`発注書を取り込んだ：いまある案件にくっつけた ${mrg}件${adv?`（うち ${adv}件を「受注」に進めた）`:''}・新しい案件 ${add}件${gone?`（${gone}件は、ほかの人が先に取り込んでいた）`:''}`, undo); });
+    toast(`発注書を取り込んだ：いまある案件にくっつけた ${mrg}件${adv?`（うち ${adv}件を「受注」に進めた）`:''}${ext?`・追加の発注書 ${ext}件`:''}・新しい案件 ${add}件${gone?`（${gone}件は、ほかの人が先に取り込んでいた）`:''}`, undo); });
   document.body.appendChild(el); sum();
 }
 function inboxBanner(){
@@ -1788,8 +1816,7 @@ function pdfConfirm(cid,fname,lines,warn,meta){
 /* 依頼元の発注書（kintoneの見積テーブル／ANDPADの発注書）の明細を入れる。販売価格として入る */
 function poRowsOf(cid){
   const c=DB.cases.find(x=>x.id===cid); if(!c||!c.recv||!INBOX)return [];
-  const d=INBOX.find(r=>r.key===c.recv);
-  return (d&&Array.isArray(d.poLines))?d.poLines:[];
+  return recvKeys(c).reduce((a,k)=>{ const d=INBOX.find(r=>r.key===k); return a.concat((d&&Array.isArray(d.poLines))?d.poLines:[]); },[]);   /* 最初の発注書＋追加の発注書 */
 }
 /* 依頼元に落とされた行。cut フラグが本命。古いデータ用に数量0も拾う */
 const isCut=r=>!!r.cut||!(+r.qty>0);
@@ -5422,7 +5449,7 @@ document.addEventListener('click',e=>{
     return;}
   if(e.target.id==='delCase'&&selCase){
     const c=DB.cases.find(x=>x.id===selCase); snap();
-    const skipped=!!(c&&c.recv&&DB.skip); if(skipped)DB.skip[c.recv]=1;   /* 受注受付から作った案件：消したら見送りにする */
+    const skipped=!!(c&&c.recv&&DB.skip); if(skipped)recvKeys(c).forEach(k=>{ DB.skip[k]=1; });   /* 受注受付から作った案件：消したら見送りにする */
     DB.cases=DB.cases.filter(x=>x.id!==selCase); DB.procs=DB.procs.filter(p=>p.case!==selCase);
     DB.lines=(DB.lines||[]).filter(l=>l.case!==selCase); DB.orders=(DB.orders||[]).filter(o=>o.case!==selCase);
     selCase=null; save(); render(); toast(`${(c||{}).prop||'案件'} を削除した${skipped?'（受注受付は見送りにした）':''}`,undo); return;}
