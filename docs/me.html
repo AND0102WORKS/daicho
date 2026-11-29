@@ -386,7 +386,9 @@ function span(){
   const t=new Date(); t.setHours(0,0,0,0);
   if(range==='month'){ const a=new Date(t.getFullYear(),t.getMonth(),1), b=new Date(t.getFullYear(),t.getMonth()+1,0); return [fmt(a),fmt(b)]; }
   const dow=(t.getDay()+6)%7; const mon=new Date(t); mon.setDate(t.getDate()-dow+(range==='next'?7:range==='prev'?-7:0));
-  const sun=new Date(mon); sun.setDate(mon.getDate()+6); return [fmt(mon),fmt(sun)];
+  const sun=new Date(mon); sun.setDate(mon.getDate()+6);
+  if(range==='week'){ const tm=new Date(t); tm.setDate(t.getDate()+1); if(tm>sun)sun.setTime(tm.getTime()); }   /* 日曜に見たときは、明日（月曜）の現場も「今週」に出す */
+  return [fmt(mon),fmt(sun)];
 }
 async function load(){
   const list=document.getElementById('list');
@@ -817,6 +819,25 @@ document.addEventListener('change',e=>{ if(e.target.id==='pFiles'&&PS){
 /* 画面に戻ってきたら最新にする（朝に開きっぱなしのまま、予定が変わっていることがある） */
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!busy&&ME&&document.getElementById('rm').hidden){ loadOrders(); load(); if(mode==='bill')loadBill(); } });
 start();
+/* ---- 新しい版のお知らせ：このページのファイルが置き換わったら（＝新しい版が出たら）、上に「新しい版があります［更新する］」と出す。
+   5分ごとと、画面に戻ってきたときに、このページの印（ETag など）だけを取りに行って比べる。中身は取りに行かない ---- */
+(function(){
+  let base=null, shown=false;
+  async function tag(){ try{ const r=await fetch(location.pathname+'?_='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r.ok)return null;
+    return r.headers.get('etag')||r.headers.get('last-modified')||r.headers.get('content-length'); }catch(e){ return null; } }
+  function show(){
+    const d=document.createElement('div'); d.id='newver';
+    d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;background:#7A4B00;color:#fff;font-size:14px;font-weight:700;padding:9px 14px;display:flex;gap:12px;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.25)';
+    d.innerHTML='<span>新しい版があります。「更新する」を押すと、新しい画面になります。</span><button type="button" style="border:0;border-radius:8px;background:#fff;color:#7A4B00;font-weight:800;font-size:14px;padding:6px 16px;cursor:pointer;font-family:inherit">更新する</button>';
+    d.querySelector('button').onclick=async()=>{ try{ if(typeof dbSaveNow==='function')await dbSaveNow(); }catch(e){} location.reload(); };
+    document.body.appendChild(d);
+  }
+  async function chk(){ if(shown)return; const t=await tag(); if(!t)return; if(base===null){ base=t; return; } if(t!==base){ shown=true; show(); } }
+  window.__verCheck=chk;
+  chk(); setInterval(chk,5*60*1000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden)chk(); });
+  window.addEventListener('focus',chk);
+})();
 </script>
 </body>
 </html>

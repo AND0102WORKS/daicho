@@ -53,6 +53,8 @@ const SCHEMA=process.env.FAKESB_SCHEMA||'', DOCS=__dirname+'/../docs/'+(SCHEMA?S
 pg.connect().then(()=>pg.query("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000aa',false)"))
   .then(()=>SCHEMA?pg.query('set search_path = '+ident(SCHEMA).replace(/"/g,'')+', public, extensions'):null).then(()=>{   // 本部ユーザーとして
   http.createServer((req,res)=>{
+    if(req.method==='HEAD'){ let v=''; try{ v=fs.readFileSync(path.join(require('os').tmpdir(),'fakesb-ver'),'utf8'); }catch(e){}   // 新しい版のお知らせ用：ページの印
+      res.setHeader('ETag','"v'+v+'"'); res.end(); return; }
     if(req.method==='GET'&&req.url.startsWith('/functions/v1/case-photos')){   // 画像そのもの（Edge Function の GET のまね）
       const u=new URL(req.url,'http://x'), g=k=>u.searchParams.get(k)||'';
       q('select f.path from vendors v join procs p on p.who=v.name join photos f on f.case_id=p.case_id where v.token=$1 and v.active and p.id=$2 and f.id=$3',[g('t'),g('p'),g('i')]).then(r=>{
