@@ -1236,7 +1236,7 @@ revoke execute on function my_kinds(text) from public;
 grant execute on function my_kinds(text) to anon, authenticated;
 create or replace function my_ask_items(p_token text)
 returns table(proc_id text, items jsonb)
-language sql security definer stable as $$
+language sql security definer stable set search_path = public as $$
   select p.id,
     (select coalesce(jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit)) order by l.no, l.id),'[]'::jsonb)
        from lines l where l.case_id=p.case_id and not l.cut and l.qty>0 and btrim(coalesce(l.name,'')||coalesce(l.spec,''))<>''
@@ -1244,7 +1244,7 @@ language sql security definer stable as $$
   from public.procs p join public.vendors v on v.name=p.who
   where v.token=p_token and v.active and p.ask='打診中' $$;
 create or replace function my_case_info(p_token text, p_proc text) returns jsonb
-language sql security definer stable as $$
+language sql security definer stable set search_path = public as $$
   select jsonb_build_object('prop',c.prop,'addr',c.addr,'client',c.client,
     'madori',coalesce(nullif(c.madori,''), substring(coalesce(c.memo,'')||' '||coalesce(c.items,'')||' '||coalesce(c.prop,'') from '([1-4](?:SLDK|LDK|DK|K|R))')),
     'plan',c.plan,'kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'ask',p.ask,
@@ -1258,7 +1258,7 @@ language sql security definer stable as $$
   where v.token=p_token and v.active and p.id=p_proc $$;
 create or replace function my_inspections(p_token text, p_from date, p_to date)
 returns table(proc_id text, madori text, madori_guess boolean, self_lines int, works jsonb, photos int, cfg jsonb)
-language sql security definer stable as $$
+language sql security definer stable set search_path = public as $$
   select p.id,
     coalesce(nullif(c.madori,''), substring(coalesce(c.memo,'')||' '||coalesce(c.items,'')||' '||coalesce(c.prop,'')||' '||
       coalesce((select string_agg(l.name,' ') from public.lines l where l.case_id=c.id),'') from '([1-4](?:SLDK|LDK|DK|K|R))')),
