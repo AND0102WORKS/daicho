@@ -1072,6 +1072,7 @@ function needKinds(c){
 const isInsp=k=>!!k&&(k===KK.insp||k==='検査');                        // 清掃より後
 /* 社内の人が行く工程（現地調査・AW検査）：発注しない・1日に何件あってもよい */
 const isStaffJob=k=>isInsp(k)||k===KK.survey||k===KK.own;
+const canOrderKind=k=>!isStaffJob(k)||isInsp(k);   /* 検査は外注することがある：明細に金額を入れて、ふつうの発注もできる */
 
 /* ---- 締日サイクル ---- */
 const eom=(y,m)=>new Date(y,m,0).getDate();
@@ -1951,8 +1952,9 @@ function groupHead(c,g,ncol){
       ${k?`<span class="cl" style="background:${kcol(k)};font-size:12.5px">${esc(k)}</span>`:`<b style="color:var(--warn)">区分なし</b><span class="note" style="margin:0">行をチェックして下の「区分をつける」で分ける</span>`}
       <span class="note" style="margin:0">${g.rows.length}行　販売 ${yen(gs)}　原価 ${gc?yen(gc):'—'}　粗利 ${gs?yen(gs-gc):'—'}${free.length&&done.length?`　未発注 ${free.length}行 ${yen(amt)}`:''}</span>
       ${ocol?`<span class="ocol">${ocol}</span>`:''}
-      ${k&&free.length&&isStaffJob(k)?`<span class="note" style="margin:0 0 0 auto">自社で行う（発注しない）。自社施工は検査のボリュームに入る</span>`:''}
-      ${k&&free.length&&!isStaffJob(k)&&oMode==='発注'?`<span class="grow"></span>
+      ${k&&free.length&&!canOrderKind(k)?`<span class="note" style="margin:0 0 0 auto">自社で行う（発注しない）。自社施工は検査のボリュームに入る</span>`:''}
+      ${k&&free.length&&isInsp(k)&&oMode==='発注'?`<span class="note" style="margin:0" title="社内の人が検査するときは、下の帯の「${esc(k)}の発注書を作る」で、金額なしの発注書を作る">検査を外注するときは、原価を入れてここから発注する</span>`:''}
+      ${k&&free.length&&canOrderKind(k)&&oMode==='発注'?`<span class="grow"></span>
         <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px">発注先
           <select class="gwho" style="height:26px;font-size:12px">${vendorSel(whos.length===1?whos[0]:'')}</select></label>
         <button class="btn small primary" data-gord="${esc(k)}">この区分で発注を作る（${free.length}行）</button>`:''}
@@ -2239,7 +2241,7 @@ function askOrder(cid,who0){
   const kinds=[...new Set(sel.map(l=>l.kind))];
   const base=c.plan||c.done||'';
   /* 「工程を組む」で決めた工程（まだ発注に紐づいていないもの）。区分が合うものを最初から選んでおく */
-  const freeP=procsOf(cid).filter(p=>!p.order&&!isStaffJob(p.kind));
+  const freeP=procsOf(cid).filter(p=>!p.order&&canOrderKind(p.kind));
   const whos=[...new Set(sel.map(l=>l.who).filter(Boolean))];
   const who1=who0||(whos.length===1?whos[0]:'');
   const k1=kinds.filter(Boolean)[0]||'';
@@ -2304,7 +2306,7 @@ function askInspOrder(cid,pid){
   const n=linesOf(cid).filter(l=>!l.cut&&+l.qty>0).length;
   if(!confirm(`${p.who} さんに、${p.kind}の発注書を作りますか？\n\n・金額は載りません\n・この現場の全体の工事（明細 ${n}行）と工程表が載ります\n・日付：${p.date?spanLabel(p):'未定'}`))return;
   createOrder(cid,[],{who:p.who,kind:p.kind,start:p.date||'',end:p.end&&p.end>p.date?p.end:'',due:p.date?addDays(p.date,-1):'',
-    naiyo:`${p.kind}（この現場の全体の工事は、下の一覧のとおり）`,memo:tplDefault(cid,p.kind),proc:p.id});
+    naiyo:p.kind,memo:tplDefault(cid,p.kind),proc:p.id});   /* 工事内容は区分の名前だけ（ほかの業者の発注書の工程表にも出るので、短く） */
 }
 async function createOrder(cid,ids,f,quiet){
   const c=DB.cases.find(x=>x.id===cid);
@@ -2414,8 +2416,9 @@ function payTerm(v){
 function orderSheet(oid){
   const o=DB.orders.find(x=>x.id===oid); if(!o)return;
   const c=DB.cases.find(x=>x.id===o.case)||{};
-  const NP=isInsp(o.kind);   /* 検査の発注書：金額は載せず、この現場の全体の工事を並べる */
-  const ls=NP?linesOf(o.case).filter(l=>!l.cut&&+l.qty>0&&String((l.name||'')+(l.spec||'')).trim()):orderLines(oid), amt=NP?0:ls.reduce((a,l)=>a+lineAmt(l),0);
+  const INS=isInsp(o.kind), ls=orderLines(oid), amt=ls.reduce((a,l)=>a+lineAmt(l),0);
+  const NP=INS&&!ls.length;   /* 検査で、金額の明細が付いていない発注書（社内の検査）：金額は載せない */
+  const allw=INS?linesOf(o.case).filter(l=>l.order!==oid&&!l.cut&&+l.qty>0&&String((l.name||'')+(l.spec||'')).trim()):[];   /* 検査の発注書には、この現場の全体の工事を並べる（金額なし） */
   const v=vendorOf(o.who)||{};
   const el=document.createElement('div'); el.className='ask';
   el.addEventListener('click',e=>{ if(e.target.id!=='osMemoSave')return; snap(); o.memo=el.querySelector('#osMemo').value.trim(); save(); el.remove(); orderSheet(oid); toast('備考を保存した'); });   /* 下書きのあいだは備考を直せる */
@@ -2430,21 +2433,19 @@ function orderSheet(oid){
       <b>工事内容</b><span>${esc(o.naiyo||'—')}</span>
       <b>伝達事項</b><span style="white-space:pre-wrap">${esc(o.memo||'—')}</span>
       <b>回答期限</b><span>${esc(o.due||'—')}</span></div>
-    ${NP?`<table><thead><tr><th style="width:30px">No</th><th style="width:92px">区分</th><th>この現場の全体の工事（金額は載せない）</th><th class="r">数量</th><th>単位</th><th>備考</th></tr></thead><tbody>
-      ${ls.map((l,i)=>`<tr><td>${i+1}</td><td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:''}</td><td>${esc(l.name)}${l.spec?'<br><small>'+esc(l.spec)+'</small>':''}</td>
-        <td class="r">${+l.qty||0}</td><td>${esc(l.unit||'式')}</td><td>${esc(l.memo||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="note">この案件に明細がまだ無い。業者の発注書には、工程表だけが載る</td></tr>'}
-    </tbody></table>
-    <p class="amt" style="font-weight:400;font-size:13px">この発注書に、金額は載りません（${esc(o.kind)}）。業者の画面には、この一覧と、全体の工程表が出ます。</p>
-    <p class="note">アンドワークス株式会社</p>`
-    :`<table><thead><tr><th style="width:30px">No</th><th>明細名</th><th class="r">数量</th><th>単位</th>
+    ${NP?'':`<table><thead><tr><th style="width:30px">No</th><th>明細名</th><th class="r">数量</th><th>単位</th>
       <th class="r">単価</th><th class="r">金額</th><th>備考</th></tr></thead><tbody>
       ${ls.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.name)}${l.spec?'<br><small>'+esc(l.spec)+'</small>':''}</td>
         <td class="r">${costQty(l)}</td><td>${esc(costUnit(l))}</td><td class="r">${yen(l.price)}</td>
         <td class="r">${yen(lineAmt(l))}</td><td>${esc(l.memo||'')}</td></tr>`).join('')}
     </tbody></table>
     <p class="amt">${orderTaxable(o)?`小計 ${yen(amt)}　消費税 ${yen(Math.round(amt*0.1))}　合計 ${yen(inc(amt))}`
-      :`合計 ${yen(amt)}　<small style="font-weight:400">（発注先が免税事業者のため消費税なし）</small>`}</p>
-    <p class="note">支払条件：${esc(payTerm(v))}<br>アンドワークス株式会社</p>`}
+      :`合計 ${yen(amt)}　<small style="font-weight:400">（発注先が免税事業者のため消費税なし）</small>`}</p>`}
+    ${INS?`<table class="osall"><thead><tr><th style="width:30px">No</th><th style="width:92px">区分</th><th style="width:120px">業者</th><th>この現場の全体の工事（金額は載せない）</th><th class="r">数量</th><th>単位</th><th>備考</th></tr></thead><tbody>
+      ${allw.map((l,i)=>`<tr><td>${i+1}</td><td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:''}</td><td>${esc(l.who||[...new Set(procsOf(o.case).filter(p=>p.kind===l.kind&&l.kind&&p.who).map(p=>p.who))].join('・'))}</td><td>${esc(l.name)}${l.spec?'<br><small>'+esc(l.spec)+'</small>':''}</td>
+        <td class="r">${+l.qty||0}</td><td>${esc(l.unit||'式')}</td><td>${esc(l.memo||'')}</td></tr>`).join('')||'<tr><td colspan="7" class="note">この案件に、ほかの明細がまだ無い。業者の発注書には、工程表が載る</td></tr>'}
+    </tbody></table>${NP?`<p class="amt" style="font-weight:400;font-size:13px">この発注書に、金額は載りません（${esc(o.kind)}）。業者の画面には、この一覧と、全体の工程表が出ます。</p>`:''}`:''}
+    <p class="note">${NP?'':`支払条件：${esc(payTerm(v))}<br>`}アンドワークス株式会社</p>
     ${o.st==='下書き'?`<div class="osmemo">${memoBox(o.case,o.memo||'','osMemo',o.kind)}<div class="askbtn" style="margin-top:6px"><span class="note" style="margin:0">下書きのあいだは、備考を直せる</span><button class="btn small primary" id="osMemoSave">備考を保存</button></div></div>`:''}
     <div class="askbtn" style="margin-top:14px"><button class="btn small" id="askNo">閉じる</button></div></div>`;
   document.body.appendChild(el);
@@ -3291,7 +3292,6 @@ function vBoard(){
 /* ================= 完工予定 ================= */
 function vKanko(){
   const m=kMonth, D=daysIn(m), y=+m.slice(0,4), mo=+m.slice(5,7);
-  const KEN=M.kensa||'藤森正則';
   const all=DB.cases.filter(c=>ym(planOf(c))===m);
   const insp=c=>procsOf(c.id).filter(p=>isInsp(p.kind));
   const noArr=c=>{const ps=procsOf(c.id);
@@ -3303,39 +3303,41 @@ function vKanko(){
     kView==='未完工'?!c.done:true);
   const byDay={}; list.forEach(c=>{const d=planOf(c); (byDay[d]=byDay[d]||[]).push(c);});
   const days=Object.keys(byDay).sort();
-  // 藤森の検査予定（この月）
+  // 検査の予定（この月。検査の担当の全員ぶん）
   const kenDays={};
   DB.procs.filter(p=>isInsp(p.kind)&&ym(p.date)===m).forEach(p=>{
     (kenDays[p.date]=kenDays[p.date]||[]).push(p);});
   const kenN=Object.values(kenDays).reduce((a,x)=>a+x.length,0);
+  const kenWho={}; Object.values(kenDays).forEach(a=>a.forEach(p=>{ const w=p.who||'担当未定'; kenWho[w]=(kenWho[w]||0)+1; }));
+  const kenWhoT=Object.keys(kenWho).sort((a,b)=>(a==='担当未定')-(b==='担当未定')||kenWho[b]-kenWho[a]).map(w=>`${esc(w)} ${kenWho[w]}件`).join('・');
   const B=byId();
   return `<div class="bar"><h2>完工予定</h2>
       <select id="kMonth" title="表示する月">${MONTHS.map(m=>`<option value="${m}"${m===kMonth?' selected':''}>${mlab(m)}の完工予定</option>`).join('')}</select>
       <select id="kView" title="絞り込み">${optsL(['すべて','検査が未手配','手配が未完了','未完工'],kView,
         {'すべて':'絞り込み：なし'})}</select>
-      <span class="note" style="margin:0">工事管理（${esc(KEN)}）の日程表としても使う</span></div>
+      <span class="note" style="margin:0">工事管理・検査の日程表としても使う</span></div>
     <div class="kpi">
       <div class="k"><small>この月の完工予定</small><b>${all.length}件</b></div>
       <div class="k"><small>完工済</small><b>${all.filter(c=>c.done).length}件</b></div>
       <div class="k"><small>${esc(KK.insp)}あり</small><b>${all.filter(c=>insp(c).length).length}件</b></div>
       <div class="k"><small>${esc(KK.insp)}なし</small><b style="color:var(--warn)">${all.filter(c=>!insp(c).length).length}件</b></div>
       <div class="k"><small>手配が未完了</small><b style="color:var(--warn)">${all.filter(noArr).length}件</b></div>
-      <div class="k"><small>${esc(KEN)}の検査予定</small><b>${kenN}件</b></div>
+      <div class="k"><small>検査の予定</small><b>${kenN}件</b></div>
     </div>
     ${kenN?`<div class="card" style="margin-bottom:12px">
-      <h3 style="font-size:14px;margin-bottom:7px">${esc(KEN)}の${mo}月の検査予定</h3>
+      <h3 style="font-size:14px;margin-bottom:7px">${mo}月の検査の予定　<span class="note" style="margin:0;font-weight:400">担当ごと：${kenWhoT}</span></h3>
       <div class="kenrow">${Array.from({length:D},(_,i)=>{
         const d=i+1, ds=iso(y,mo,d), w=new Date(y,mo-1,d).getDay(), ks=kenDays[ds]||[];
-        return `<div class="kd ${ks.length?'has':''} ${w===0||w===6?'we':''}" title="${esc(ks.map(p=>(B[p.case]||{}).prop||'').join(' / '))}">
+        return `<div class="kd ${ks.length?'has':''} ${w===0||w===6?'we':''}" title="${esc(ks.map(p=>((B[p.case]||{}).prop||'')+'（'+(p.who||'担当未定')+'）').join(' / '))}">
           <b>${d}</b><small>${WD[w]}</small><span>${ks.length||''}</span></div>`;}).join('')}</div>
-      <p class="note">数字はその日の検査件数。いまは検査が工程として入っている案件だけが出る。</p></div>`:
+      <p class="note">数字はその日の検査件数（担当の全員ぶん）。マスに乗せると、物件と担当が出る。検査が工程として入っている案件だけが出る。</p></div>`:
       `<div class="card" style="margin-bottom:12px"><p class="note" style="margin:0">
-      この月は${esc(KEN)}の${esc(KK.insp)}が1件も工程に入っていないので、日程表が作れない。
-      下の「${esc(KK.insp)}を足す」を押すと、その現場の清掃日に${esc(KEN)}の${esc(KK.insp)}が入る。</p></div>`}
+      この月は${esc(KK.insp)}が1件も工程に入っていないので、日程表が作れない。
+      下の「${esc(KK.insp)}を足す」を押すと、その現場の清掃日に${esc(KK.insp)}の工程が入る。担当は「工程を組む」で決める。</p></div>`}
     ${days.length?days.map(d=>{
       const ks=(kenDays[d]||[]).length;
       return `<div class="day"><h4>${md(d)}（${wdOf(d)}）　${byDay[d].length}件${
-        ks?`　<span class="st">${esc(KEN)}の検査 ${ks}件</span>`:''}</h4>
+        ks?`　<span class="st">検査 ${ks}件</span>`:''}</h4>
       ${byDay[d].map(c=>{const ps=procsOf(c.id), iv=insp(c);
         return `<div class="it">
           <span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span>
@@ -3348,7 +3350,7 @@ function vKanko(){
           <button class="btn small ${c.done?'':'primary'}" data-done="${c.id}">${c.done?'完工 '+md(c.done):'完工にする'}</button>
           <button class="btn small" data-pcopen="${c.id}">工程</button></div>`;}).join('')}
       </div>`;}).join(''):'<div class="card">この条件に当てはまる案件はない。</div>'}
-    <p class="note">完工予定日は案件の最後の工程の日。「${esc(KK.insp)}を足す」は清掃日と同じ日に${esc(KEN)}の検査を入れる（日付は工程タブで動かせる）。
+    <p class="note">完工予定日は案件の最後の工程の日。「${esc(KK.insp)}を足す」は清掃日と同じ日に検査の工程を入れる（担当と日付は「工程を組む」で決める）。
       「工程」を押すとその案件の工程タブへ飛ぶ。</p>`;
 }
 
@@ -4779,7 +4781,7 @@ const vPayLabel=who=>{ const t=vPayTerm(who); return `${t.close>=28?'月末':t.c
 function payItems(){
   const Rp={}; (DB.reports||[]).forEach(r=>{ Rp[r.proc]=r; }); const Iv={}; (DB.invoices||[]).forEach(v=>{ Iv[v.id]=v; });
   const today=fmtD(new Date()), B=byId(), O={}; DB.orders.forEach(o=>{ O[o.id]=o; });
-  return DB.procs.filter(p=>p.who&&!isStaffJob(p.kind)).map(p=>{ const r=Rp[p.id], d=(r&&r.done)||p.end||p.date||''; if(!d)return null;
+  return DB.procs.filter(p=>p.who&&(!isStaffJob(p.kind)||(isInsp(p.kind)&&+p.amt>0))).map(p=>{ const r=Rp[p.id], d=(r&&r.done)||p.end||p.date||''; if(!d)return null;
     const amt=r&&r.st==='承認'?(+r.base||0)+(+r.extra||0):(+p.amt||0); if(!amt&&!r)return null;
     const iv=r&&r.invoiceId?Iv[r.invoiceId]:null, m=iv?iv.month:closeMonthOf(d,vPayTerm(p.who).close), due=vPayDue(p.who,m);
     const st=iv?(iv.st==='支払済'?'use':(due&&due<today?'late':'wait')):(r&&r.st==='承認'?'doc':(r&&r.st==='報告済'?'chk':'non'));
@@ -5187,11 +5189,12 @@ function addInspection(cid){
   const base=ps.filter(p=>p.kind===KK.clean&&p.date).map(endOf).sort().pop()
     ||lastDayOf(ps)||c.done||c.plan||'';
   snap(); DB.pseq++;
-  DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:KK.insp,who:M.kensa||'藤森正則',
+  const insWho=(a=>a.length===1?a[0].name:'')(DB.vendors.filter(v=>v.active!==false&&canInspect(v)));   /* 検査のできる人が1人だけのときだけ、その人を入れる */
+  DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:KK.insp,who:insWho,
     date:base,amt:0,month:'',prog:''});
   recalcPlan(c);
   save(); render();
-  toast(`${c.prop||'現場'} に ${esc(KK.insp)}（${M.kensa||'藤森正則'}${base?' '+md(base):''}）を入れた`, undo);
+  toast(`${c.prop||'現場'} に ${KK.insp}（${insWho||'担当未定'}${base?' '+md(base):''}）を入れた${insWho?'':'。担当は「工程を組む」で決める'}`, undo);
 }
 /* 手配ボード：職人の休みをその月ぶん入れる */
 function askOff(who,m){

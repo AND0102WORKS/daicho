@@ -144,7 +144,7 @@ function orderMessage(o,c,v){
   const body=[`${v.full||o.who||''} 様`,'','いつもお世話になっております。アンドワークスです。',
     '下記の工事を発注いたします。リンク先で内容をご確認のうえ、「承諾」を押してください。','',
     `発注No：${o.no}`,`現場：${c.prop||''}`,`工期：${o.start?spanLabel({date:o.start,end:o.end}):'未定'}`,
-    ...(isInsp(o.kind)?[]:[orderTaxable(o)?`金額：${yen(inc(amt))}（税込）`:`金額：${yen(amt)}（消費税なし）`]), ...(o.due?[`回答期限：${o.due}`]:[]),'',
+    ...(isInsp(o.kind)&&!amt?[]:[orderTaxable(o)?`金額：${yen(inc(amt))}（税込）`:`金額：${yen(amt)}（消費税なし）`]), ...(o.due?[`回答期限：${o.due}`]:[]),'',
     `発注書：${orderLink(o)}`, ...(v.token?['',`これまでの発注の一覧（承諾待ち・工程）：${vendorLink(v)}`]:[]),'','アンドワークス株式会社'].join('\\n');
   return {subject,body};
 }
@@ -171,7 +171,6 @@ src2=src2.replace('''        <td class="r">${old?`<b style="color:var(--warn)">$
 src2=src2.replace('''  const osh=e.target.closest('[data-osheet]'); if(osh){orderSheet(osh.dataset.osheet);return;}''','''  const osh=e.target.closest('[data-osheet]'); if(osh){orderSheet(osh.dataset.osheet);return;}
   const vl=e.target.closest('[data-vlink]'); if(vl){ const v=vendorOf(vl.dataset.vlink); copyText(vendorLink(v),`${v.name} さんの業者ページのリンクをコピーした`); return; }
   const vr=e.target.closest('[data-vreset]'); if(vr){ resetVendorLink(vr.dataset.vreset); return; }''')
-src2=src2.replace("M.kensa||'藤森正則'","M.kensa||'検査担当'").replace("// 藤森の検査予定（この月）","// 検査担当の検査予定（この月）")
 assert '藤森' not in src2 and '長沼' not in src2, '個人名がコードに残っている'
 assert '統合台帳' not in src2, '旧名称（統合台帳）が画面に残っている'
 open(os.path.join(HERE,'app4.src.html'),'w',encoding='utf-8').write(src2)

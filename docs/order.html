@@ -178,7 +178,7 @@ let O=null;
 // 2ページ目：同じ現場の全工程（区分と日付だけ。他社名・金額は出さない）。order_view が procs を返さない間は何も出さない
 const GANTT_MAX=45;   // これより長い期間は横棒をやめて一覧だけにする
 function schedule(O){
-  const ps=(O.procs||[]).map(p=>({kind:p.kind||'（区分なし）',s:(p.start_date||'').slice(0,10),e:(p.end_date||p.start_date||'').slice(0,10),prog:p.prog||'',mine:!!p.mine,naiyo:(p.naiyo||'').trim(),items:(p.items||[]).filter(Boolean)}));
+  const ps=(O.procs||[]).map(p=>({kind:p.kind||'（区分なし）',s:(p.start_date||'').slice(0,10),e:(p.end_date||p.start_date||'').slice(0,10),prog:p.prog||'',who:(p.who||'').trim(),mine:!!p.mine,naiyo:(p.naiyo||'').trim(),items:(p.items||[]).filter(Boolean)}));
   if(!ps.length) return '';
   // 区分ごとの工事内容：発注の「内容」＋同じ区分の明細の名称（多いときは先頭だけ）
   const ITEM_MAX=14;
@@ -195,7 +195,7 @@ function schedule(O){
     if(days.length<=GANTT_MAX){
       const cls=x=>'d'+(x.w===0||x.w===6?' we':'')+(x.k===plan?' plan':'');
       gantt=`<div class="gwrap"><table class="gantt"><thead><tr><th class="kc">工程</th><th class="nc">工事内容</th>${days.map((x,i)=>`<th class="${cls(x)}">${i===0||x.d===1?x.m+'/':''}${x.d}<br>${WD[x.w]}</th>`).join('')}</tr></thead><tbody>
-        ${ps.map(p=>`<tr class="${p.mine?'mine':''}"><td class="kc">${esc(p.kind)}${p.mine?' ★':''}<small>${p.s?(p.s===p.e?sd(p.s):nd(p.s)+'〜'+nd(p.e)):'日程未定'}${p.prog?'・'+esc(p.prog):''}</small></td><td class="nc">${cont(p)}</td>${days.map(x=>`<td class="${cls(x)}${p.s&&x.k>=p.s&&x.k<=p.e?' on':''}"></td>`).join('')}</tr>`).join('')}
+        ${ps.map(p=>`<tr class="${p.mine?'mine':''}"><td class="kc">${esc(p.kind)}${p.mine?' ★':''}${p.who?`<small style="font-weight:700">${esc(p.who)}</small>`:''}<small>${p.s?(p.s===p.e?sd(p.s):nd(p.s)+'〜'+nd(p.e)):'日程未定'}${p.prog?'・'+esc(p.prog):''}</small></td><td class="nc">${cont(p)}</td>${days.map(x=>`<td class="${cls(x)}${p.s&&x.k>=p.s&&x.k<=p.e?' on':''}"></td>`).join('')}</tr>`).join('')}
       </tbody></table></div>
       <div class="legend"><span><i class="m"></i>今回の発注（★）</span><span><i></i>ほかの工程</span>${plan?'<span><i class="p"></i>完了予定日</span>':''}</div>`;
     }
@@ -204,7 +204,7 @@ function schedule(O){
     <div class="hd2"><h2>工程表</h2><div class="meta">${esc(O.prop||'')}　／　発注No. ${esc(O.order_no||'—')}</div></div>
     <div class="lead2">この現場の全体の工程です。★が今回お願いする工程です。${plan?`完了予定日：<b>${md(plan)}</b>`:''}</div>
     ${gantt||`<table class="plist"><thead><tr><th>工程</th><th>工事内容</th><th>開始</th><th>終了</th><th class="c">日数</th><th>状況</th></tr></thead><tbody>
-      ${ps.map(p=>`<tr class="${p.mine?'mine':''}"><td>${esc(p.kind)}${p.mine?' ★':''}</td><td style="font-weight:400">${cont(p)}</td><td>${p.s?sd(p.s):'未定'}</td><td>${p.s?sd(p.e):''}</td>
+      ${ps.map(p=>`<tr class="${p.mine?'mine':''}"><td>${esc(p.kind)}${p.mine?' ★':''}${p.who?'<br><small>'+esc(p.who)+'</small>':''}</td><td style="font-weight:400">${cont(p)}</td><td>${p.s?sd(p.s):'未定'}</td><td>${p.s?sd(p.e):''}</td>
         <td class="c">${p.s?Math.round((new Date(p.e)-new Date(p.s))/864e5)+1:''}</td><td>${esc(p.prog)}</td></tr>`).join('')}
     </tbody></table>`}</div>`;
 }
@@ -213,8 +213,12 @@ async function load(){
   if(!token){ el.innerHTML='<div class="err">このページは発注元から送られた専用のリンクで開いてください。</div>'; return; }
   const {data,error}=await sb.rpc('order_view',{p_token:token});
   if(error||!data||!data.length){ el.innerHTML='<div class="err">発注書が見つかりません。リンクを確認してください。</div>'; return; }
-  O=data[0]; const ls=O.lines||[];
-  const NP=ls.length>0&&ls.every(l=>l.np)||(!ls.length&&/検査/.test(O.kind||''));   /* 金額を載せない発注書（検査）：その現場の全体の工事を、金額なしで並べる */
+  O=data[0]; const all=O.lines||[], ls=all.filter(l=>!l.np), others=all.filter(l=>l.np);   /* ls＝この発注の明細（金額あり）／others＝この現場のほかの工事（検査の発注書に、金額なしで載る） */
+  const NP=!ls.length&&(others.length>0||/検査/.test(O.kind||''));   /* 金額を載せない発注書（社内の検査） */
+  /* この現場の全体の工事（検査の発注書に載せる。金額なし・業者の名前つき） */
+  const worksTable=()=>`<table class="lines"><thead><tr><th>区分</th><th>業者</th><th>場所</th><th>内容（この現場の全体の工事）</th><th class="r">数量</th><th class="c">単位</th></tr></thead><tbody>
+      ${others.map(l=>`<tr><td>${esc(l.kind||'')}</td><td>${esc(l.who||'')}</td><td>${esc(l.spec||'')}</td><td>${esc(l.name)}${l.memo?`<div class="sub">${esc(l.memo)}</div>`:''}</td><td class="r">${+l.qty||0}</td><td class="c">${esc(l.unit||'式')}</td></tr>`).join('')||'<tr><td colspan="6">（明細はまだありません。工程表をご覧ください）</td></tr>'}
+    </tbody></table>`;
   const amt=l=>Math.round((+l.qty||0)*(+l.price||0));
   const taxable=O.taxable!==false;   // 発注先が免税事業者なら消費税を足さない
   const sub=ls.reduce((a,l)=>a+amt(l),0), tax=taxable?Math.round(sub*0.1):0;
@@ -225,7 +229,7 @@ async function load(){
   document.title=['発注書',O.order_no,O.prop].filter(Boolean).join('_');   // PDF 保存時のファイル名になる
   el.innerHTML=`<div class="top"><h1>発注書</h1><div class="no"><span class="k">発注No.</span><b>${esc(O.order_no||'—')}</b></div></div>
     <div class="party">
-      <div><div class="to">${esc(O.who)} 様</div><div class="lead">${NP?'下記の現場の検査をお願いいたします。この現場の全体の工事は、下の一覧のとおりです。':'下記のとおり発注いたします。'}</div></div>
+      <div><div class="to">${esc(O.who)} 様</div><div class="lead">${NP?'下記の現場の検査をお願いいたします。この現場の全体の工事は、下の一覧のとおりです。':'下記のとおり発注いたします。'+(others.length?'この現場の全体の工事は、下の一覧のとおりです。':'')}</div></div>
       <div class="from"><div class="k">発注元</div><b>アンドワークス株式会社</b><br>東京都江戸川区</div>
     </div>
     <div class="band">
@@ -233,12 +237,11 @@ async function load(){
       <div class="info">${info.map(r=>`<div class="kv${r[0]==='鍵情報'?' wide':''}"><div class="k">${r[0]}</div><div class="v">${esc(r[1])}</div></div>`).join('')}</div>
     </div>
     ${O.naiyo||O.memo?`<div class="notes">${O.naiyo?`<div class="box"><div class="k">工事内容</div><div class="memo">${esc(O.naiyo)}</div></div>`:''}${O.memo?`<div class="box"><div class="k">備考</div><div class="memo">${esc(O.memo)}</div></div>`:''}</div>`:''}
-    ${NP?`<table class="lines"><thead><tr><th>区分</th><th>場所</th><th>内容（この現場の全体の工事）</th><th class="r">数量</th><th class="c">単位</th></tr></thead><tbody>
-      ${ls.map(l=>`<tr><td>${esc(l.kind||'')}</td><td>${esc(l.spec||'')}</td><td>${esc(l.name)}${l.memo?`<div class="sub">${esc(l.memo)}</div>`:''}</td><td class="r">${+l.qty||0}</td><td class="c">${esc(l.unit||'式')}</td></tr>`).join('')||'<tr><td colspan="5">（明細はまだありません。工程表をご覧ください）</td></tr>'}
-    </tbody></table>`:`<table class="lines"><thead><tr><th>場所</th><th>内容</th><th class="r">数量</th><th class="c">単位</th><th class="r">単価</th><th class="r">金額</th></tr></thead><tbody>
+    ${NP?'':`<table class="lines"><thead><tr><th>場所</th><th>内容</th><th class="r">数量</th><th class="c">単位</th><th class="r">単価</th><th class="r">金額</th></tr></thead><tbody>
       ${ls.map(l=>`<tr class="${+l.qty>0?'':'cut'}"><td>${esc(l.spec||'')}</td><td>${esc(l.name)}${l.memo?`<div class="sub">${esc(l.memo)}</div>`:''}</td>
         <td class="r">${+l.qty||0}</td><td class="c">${esc(l.unit||'式')}</td><td class="r">${yen(l.price)}</td><td class="r">${yen(amt(l))}</td></tr>`).join('')||'<tr><td colspan="6">（明細なし）</td></tr>'}
     </tbody></table>`}
+    ${NP?worksTable():''}
     <div class="foot">
       <div class="accept ${acc?'':'print-only'}"><div class="t">承諾欄</div>
         ${acc?`<div class="done">上記の内容を承諾しました。　承諾日時：${esc(accAt)}（オンラインで記録）</div>`
@@ -252,6 +255,7 @@ async function load(){
         <tr><th colspan="2" style="font-weight:400;font-size:11px">免税事業者として、消費税を含まない金額で発注しています</th></tr>`}
       </tbody></table>`}
     </div>
+    ${!NP&&others.length?'<div style="margin-top:18px;font-size:12px;color:#555">この現場の全体の工事（ご参考。金額は載せていません）</div>'+worksTable():''}
     ${schedule(O)}
     <div class="guide">この発注書の内容で承諾いただける場合は、下のお名前を入れて「承諾する」を押してください。承諾の日時が発注元に記録されます。</div>
     <div class="act">${acc?`<span class="ok">承諾済み　${esc(accAt)}</span>`
