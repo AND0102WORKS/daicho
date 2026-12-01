@@ -358,7 +358,7 @@ a.cplink:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .cpup.drag{border-color:var(--acc);background:var(--ok-bg)}
 .help{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);
   color:var(--sub);font-size:12px;font-weight:700;cursor:help;flex:0 0 auto}
-.ohead{margin-bottom:8px;padding-top:10px;padding-bottom:10px}
+.ohead{margin-bottom:6px;padding-top:9px;padding-bottom:9px}
 .okpi{display:inline-flex;align-items:baseline;gap:5px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card2);white-space:nowrap}
 .okpi small{font-size:11px;color:var(--sub)}
 .okpi b{font-size:14.5px;font-variant-numeric:tabular-nums}
@@ -410,16 +410,29 @@ table.bd th.fd-r,table.bd td.fd-r{box-shadow:inset 3px 0 0 #C8372D;background:#F
 table.bd th.fd-b,table.bd td.fd-b{box-shadow:inset 3px 0 0 #2F6DB5;background:#E8F0FA}
 table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#FBF3D6}
 .flagline{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;font-size:12.5px}
-.pbar{margin:10px 0 6px}
-.avblock{margin:-2px 0 10px}.avwrap{max-height:206px;overflow:auto;margin:0;border-top:0}
-.avwrap tr.avrow td,.avwrap tr.avrow th{height:64px}
+.pbar{margin:4px 0 4px;min-height:22px}.pbar .flagline{margin:0}
+.avblock{margin:-2px 0 8px}.avwrap{max-height:206px;overflow:auto;margin:0;border-top:0}
+.avwrap tr.avrow td,.avwrap tr.avrow th{height:58px}
+/* 工程を組む：工程の表の左の列に、区分・誰に・いつからいつまで を入れる（2段。上＝区分と業者、下＝開始〜終了） */
+.pcw table.bd thead th.nm,.pcw table.bd tbody th.nm,.avwrap table.bd tbody th.nm{width:264px}
+.pcw table.bd thead th.nm{text-align:left;padding:5px 8px;vertical-align:middle}
+.pmon{display:flex;align-items:center;gap:6px}.pmon b{font-size:14px;color:var(--ink)}.pmsub{display:block;font-size:10.5px;color:var(--sub);font-weight:400;margin-top:4px}
+.pcw table.bd tbody th.nm{padding:5px 8px;vertical-align:middle;overflow:visible}
+.pcw tr.prw td{height:70px}
+.pcw .prow.np{grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr) 20px;grid-template-areas:"k w w x" "d t e b";gap:5px 4px;margin:0;align-items:center}
+.pcw .prow.np select,.pcw .prow.np input{height:28px;font-size:12px;padding:0 5px;font-weight:400}
+.pcw .prow.np [data-pf="kind"]{padding-left:9px;font-weight:700}.pcw .prow.np [data-pf="who"].none{color:var(--warn)}
+.pcw .prow.np input[type=date]::-webkit-calendar-picker-indicator{margin:0;padding:0}
+.pcw .prow.np .pbadge{grid-area:b;display:flex;justify-content:center}.pcw .prow.np .pbadge:empty{display:none}
+.pfoot{padding-top:10px;padding-bottom:10px}.pfbtn{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.pfoot .askline{margin-top:8px}
+.pfck{display:flex;flex-wrap:wrap;gap:5px 8px;margin-top:8px}.pfck .ck{margin:0}
 td.av.busy .chip{margin:0 0 2px;cursor:pointer}
 /* 予定表の札：物件名を3行まで折り返して見せる。日付の幅が狭いときは2行目（依頼元・区分）を外して物件名に使う（色で依頼元は分かる） */
 td.av .chip{padding:2px 3px}td.av .chip .p{white-space:normal;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:9.5px;line-height:1.22;letter-spacing:-.02em}
 td.av .avn{display:block;text-align:right;font-size:10px;font-weight:900;color:var(--ink);line-height:1.1;margin:-1px 0 1px}td.av .avn b{background:var(--ink);color:#fff;border-radius:8px;padding:0 5px}
 table.narrow td.av .chip .y{display:none}td.av .chip.me{outline:2px solid var(--acc);outline-offset:-2px}
 td.av .chip.q{outline:1.5px dashed #B07A00;outline-offset:-2px}
-.avhead{background:#3E4A46;color:#fff;border-radius:10px 10px 0 0;padding:7px 10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.avhead{background:#3E4A46;color:#fff;border-radius:10px 10px 0 0;padding:6px 10px;display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
 .avhead>b{font-size:13.5px;font-weight:900;min-width:96px}
 .avblock .avwrap{border-radius:0 0 10px 10px;margin-top:0}
 td.av .avj{font-size:10px;line-height:1.25;text-align:left;white-space:normal;word-break:break-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-bottom:2px}
@@ -487,7 +500,7 @@ button.kk.has small{margin-left:6px;font-weight:400;font-size:10.5px;background:
 .seg{display:inline-flex;border:1px solid #8A9792;border-radius:8px;overflow:hidden;margin-right:14px;vertical-align:middle}
 .seg button{all:unset;cursor:pointer;padding:5px 14px;font-size:13px;font-weight:700;color:#DDE3E1;border-left:1px solid #8A9792;white-space:nowrap}
 .seg button:first-child{border-left:0}.seg button:hover{background:#56635E}.seg button.on{background:#fff;color:var(--ink)}
-.avhelp{font-size:11.5px;color:#C9D1CE;white-space:nowrap}.avhelp.pick{color:#FFE08A;font-weight:700;font-size:12.5px}
+.avhelp{font-size:11.5px;color:#C9D1CE;white-space:nowrap;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.avhelp.pick{color:#FFE08A;font-weight:700;font-size:12.5px}
 td.av.sel1{outline:3px solid #E0A21B;outline-offset:-3px;background:#FFF3CC!important}
 table.bd tbody tr.avrow th.nm{background:#E6EBEA;border-left:4px solid #3E4A46}
 
@@ -2934,7 +2947,7 @@ function avRedraw(){
 /* 帯（区分のボタン）は横にスクロールしない場所に置き、職人の行だけを箱の中でスクロールさせる */
 function availBlock(c,ps,m,D,y,mo){
   const r=availRows(c,ps,m,D,y,mo); if(!r)return '';
-  return `<div class="avblock">${r.head}<div class="boardwrap avwrap"><table class="bd" style="width:${112+86*D}px"><colgroup><col style="width:112px">${'<col style="width:var(--col)">'.repeat(D)}</colgroup><tbody>${r.rows}</tbody></table></div></div>`;
+  return `<div class="avblock">${r.head}<div class="boardwrap avwrap"><table class="bd" style="width:${264+86*D}px"><colgroup><col style="width:264px">${'<col style="width:var(--col)">'.repeat(D)}</colgroup><tbody>${r.rows}</tbody></table></div></div>`;
 }
 document.addEventListener('input',e=>{ if(e.target.id!=='avQ')return; avQ=e.target.value;
   const tb=document.querySelector('.avwrap tbody'); if(!tb||!avLast)return; const r=availRows(...avLast); if(r){ tb.innerHTML=r.rows; tb.closest('.avwrap').scrollTop=0; } });
@@ -2975,7 +2988,9 @@ function procPanel(c){
   const ps=procsOf(c.id).slice().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
   const m=procMonth(c,ps), D=daysIn(m), y=+m.slice(0,4), mo=+m.slice(5,7);
   const sales=salesEx(c), cost=costOf(c.id);
-  const head=`<tr><th class="nm">工程</th>${Array.from({length:D},(_,i)=>{
+  const head=`<tr><th class="nm"><div class="pmon"><button class="btn small" id="pPrev" title="前の月">◀</button><b>${y}年${mo}月</b><button class="btn small" id="pNext" title="次の月">▶</button>
+      <span class="help" title="表で開始日を押す→終了日を押すと期間が入る（同じ日を2回で1日だけ）。バーのドラッグは期間ごと移動。旗（起算日・完了希望・完了予定）は発注が届くと自動で立ち、日付は案件台帳で直せる">？</span></div>
+      <small class="pmsub">工程（区分・誰に・いつからいつまで）</small></th>${Array.from({length:D},(_,i)=>{
     const d=i+1,w=new Date(y,mo-1,d).getDay(), ds=iso(y,mo,d);
     return `<th class="${w===6?'sat':w===0?'sun':''} ${flagCls(c,ds)}"><b>${d}</b><small>${WD[w]}</small>${flagHtml(c,ds)}</th>`;}).join('')}</tr>`;
   const body=ps.map(p=>{
@@ -2990,8 +3005,14 @@ function procPanel(c){
           style="background:${kcol(p.kind)}">
           <span class="p">${esc(p.kind)}${first?'':'<span class="cont">続</span>'}</span>
           <span class="y">${esc(p.who||'業者未定')}</span></button>`:''}</td>`;}).join('');
-    return `<tr><th class="nm">${esc(p.kind)}${askBadge(p)}<small>${esc(p.who||'業者未定')}${
-      p.date?'　'+spanLabel(p):(p.memo?'　'+esc(p.memo):'')}</small></th>${tds}</tr>`;
+    return `<tr class="prw"><th class="nm"><div class="prow np${pFlash===p.id?' pflash':''}" data-p="${p.id}">
+        <select data-pf="kind" title="区分" style="box-shadow:inset 4px 0 0 ${kcol(p.kind)}">${kindOpts(p.kind)}</select>
+        <select data-pf="who" title="誰に" class="${p.who?'':'none'}">${vendorSel(p.who)}</select>
+        <button class="x" data-del="${p.id}" title="この工程を消す">×</button>
+        <input type="date" data-pf="date" value="${esc(p.date||'')}" title="開始日">
+        <span class="tl">〜</span>
+        <input type="date" data-pf="end" value="${esc(p.end&&p.end>p.date?p.end:'')}" title="終了日（1日だけなら空欄）">
+        <span class="pbadge">${askBadge(p)}</span></div></th>${tds}</tr>`;
   }).join('');
   const warn=[];
   const k=ps.filter(p=>isSeko(p.kind)&&p.date), s=ps.filter(p=>p.kind===KK.clean&&p.date);
@@ -3038,39 +3059,28 @@ function procPanel(c){
           ${miss.length>1?`<button class="btn small primary" data-addkinds="${c.id}">足りない${miss.length}件をまとめて作る</button>`:''}</div>`;})()}
     </div>
     <div class="bar pbar">
-      <button class="btn small" id="pPrev" title="前の月">◀</button>
-      <b style="font-size:14px">${y}年${mo}月</b>
-      <button class="btn small" id="pNext" title="次の月">▶</button>
       ${flagLine(c,m)}
-      <span class="help" title="表で開始日を押す→終了日を押すと期間が入る（同じ日を2回で1日だけ）。バーのドラッグは期間ごと移動。旗（起算日・完了希望・完了予定）は発注が届くと自動で立ち、日付は案件台帳で直せる">？</span>
     ${ps.length?`<div class="legend" style="margin:0 0 0 auto"><span><i style="background:var(--card);border:1px solid var(--line)"></i>空き</span>
       <span><i style="background:#FBEFE6"></i>その職人に別の現場がある</span>
       <span><i style="background:repeating-linear-gradient(135deg,#F1EFEA,#F1EFEA 3px,#E8E5DE 3px,#E8E5DE 6px)"></i>休み</span>
       ${[...new Set(ps.map(p=>p.kind))].map(k=>`<span><i style="background:${kcol(k)}"></i>${esc(k)}</span>`).join('')}</div>`:''}</div>
     <div class="boardwrap pcw" style="max-height:none;margin-bottom:10px">
-      <table class="bd" data-days="${D}" style="width:${112+86*D}px"><thead>${head}</thead><tbody>${body||
+      <table class="bd" data-days="${D}" style="width:${264+86*D}px"><thead>${head}</thead><tbody>${body||
         `<tr><th class="nm"><small>工程なし</small></th><td colspan="${D}" class="note" style="padding:8px 10px;text-align:left">工程がまだ1つも無い。下の「＋ 工程を足す」から、工事・清掃・鍵交換・検査を足していく。旗の日を目安に組む。</td></tr>`}</tbody></table></div>${availBlock(c,ps,m,D,y,mo)}
-    <div class="card">
-      <label class="fl" title="日付は期間で入れる。1日だけなら終了日は空欄。上の表では「開始日をクリック→終了日をクリック」でも引ける（同じ日を2回押すとその日だけ）。金額は案件台帳で入れる">工程（誰に・いつからいつまで）<span class="help" style="margin-left:6px;width:18px;height:18px;font-size:11px">？</span></label>
-      ${ps.map(p=>`<div class="prow np${pFlash===p.id?' pflash':''}" data-p="${p.id}">
-        <select data-pf="kind">${kindOpts(p.kind)}</select>
-        <select data-pf="who">${vendorSel(p.who)}</select>
-        <input type="date" data-pf="date" value="${esc(p.date||'')}" title="開始日">
-        <span class="tl">〜</span>
-        <input type="date" data-pf="end" value="${esc(p.end&&p.end>p.date?p.end:'')}" title="終了日（1日だけなら空欄）">
-        <button class="x" data-del="${p.id}" title="削除">×</button></div>${askLine(p)}`).join('')}
-      <div style="display:flex;gap:7px;margin-top:8px">
-        <button class="btn small" id="addProc2">＋ 工程を足す</button>
+    <div class="card pfoot">
+      <div class="pfbtn">
+        <button class="btn small" id="addProc2" title="区分を選ばずに、空の工程を1本足す">＋ 工程を足す</button>
         ${(()=>{const un=ps.filter(p=>!p.order&&!isStaffJob(p.kind)), ready=un.filter(p=>p.who&&p.date);
           return `<button class="btn small ${ready.length?'primary':''}" data-ocopen="${c.id}"
             title="${ready.length?'業者と日程が決まった工程が'+ready.length+'件ある。発注の画面でその業者・期間が最初から入る':'工程に業者と日程を入れると、発注にそのまま引き継がれる'}">発注へ →${
             ready.length?`<span class="cnt">${ready.length}</span>`:''}</button>`;})()}
         <button class="btn small ${(c.ord||'未')==='未'?'primary':''}" data-ord="${c.id}" title="${(c.ord||'未')==='未'?'台帳の外（電話・LINE など）で発注したときに押す。案件が「発注 済」になり、発注前の一覧から外れる。発注タブで発注を送付済にした場合は自動で済になるので押さなくてよい':'「発注 済」を取り消して、発注前（未）に戻す'}">${
           (c.ord||'未')==='未'?'発注書を送った':'発注を取り消す'}</button>
+        ${warn.length?'':'<span class="note" style="margin:0;color:var(--ok)">この案件の工程に問題は見つからない。</span>'}
       </div>
-      ${warn.length?`<div style="margin-top:12px">${[...new Set(warn)].map(w=>
-        `<div class="ck"><span class="t">要確認</span>${esc(w)}</div>`).join('')}</div>`:
-        '<p class="note" style="color:var(--ok)">この案件の工程に問題は見つからない。</p>'}
+      ${ps.map(askLine).join('')}
+      ${warn.length?`<div class="pfck">${[...new Set(warn)].map(w=>
+        `<div class="ck"><span class="t">要確認</span>${esc(w)}</div>`).join('')}</div>`:''}
     </div>`;
 }
 
@@ -5051,8 +5061,11 @@ function fitLnw(){
 /* 工程を組む：日の幅を、表の枠に1か月が収まる幅にする（52〜86px。狭い画面では横にスクロール） */
 function fitProc(){
   const w=document.querySelector('#main .boardwrap.pcw'), t=w&&w.querySelector('table.bd'); if(!t)return;
-  const D=+t.dataset.days||31, col=Math.max(52,Math.min(86,Math.floor((w.clientWidth-114)/D)));
-  [t,document.querySelector('#main .avwrap table.bd')].forEach(x=>{ if(x){ x.style.setProperty('--col',col+'px'); x.style.width=(112+col*D)+'px'; x.classList.toggle('narrow',col<76); } });
+  const D=+t.dataset.days||31, col=Math.max(52,Math.min(86,Math.floor((w.clientWidth-266)/D)));
+  [t,document.querySelector('#main .avwrap table.bd')].forEach(x=>{ if(x){ x.style.setProperty('--col',col+'px'); x.style.width=(264+col*D)+'px'; x.classList.toggle('narrow',col<76); } });
+  /* 職人の予定表の高さ：画面の残りに合わせる（下のボタンと確かめる所まで、1画面に入るように）。画面を送っている間は変えない */
+  const av=document.querySelector('#main .avwrap'), ft=document.querySelector('#main .pfoot');
+  if(av&&(window.scrollY||0)<4){ const room=window.innerHeight-av.getBoundingClientRect().top-(ft?ft.offsetHeight+22:10); av.style.maxHeight=Math.max(124,Math.min(560,Math.round(room)))+'px'; }
 }
 window.addEventListener('resize',()=>{ if(inOrder())fitLnw(); if(inProc())fitProc(); });
 function render(){
