@@ -348,7 +348,14 @@ small.tx{display:block;font-size:10.5px;font-weight:400;color:var(--sub);font-va
 .seg button{border:none;background:var(--card);padding:0 13px;height:36px;font-weight:700;font-size:13.5px;
   font-family:inherit;color:var(--sub);cursor:pointer}
 .seg button.on{background:var(--acc);color:var(--acc-ink)}
-.lnw{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);max-height:68vh}
+.lnw{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);max-height:68vh;overscroll-behavior:contain}
+/* 見積・発注：動くのは明細の行だけ。上（列の見出し・区分の見出し）と下（合計の行・ボタンの帯）は留める */
+table.ln thead tr.gh th{top:0}table.ln thead tr.gh+tr th{top:var(--gh,0px)}
+table.ln tbody tr.ghead td{position:sticky;top:var(--hh,30px);z-index:3}table.ln tbody tr.ghead td.pinc{z-index:4}
+.obot{position:sticky;bottom:0;z-index:20;background:var(--ground);padding:8px 0 6px;margin-top:6px}
+.obot .obrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;box-shadow:0 -2px 8px rgba(30,42,50,.06)}
+.obot .selbar.osel{margin:6px 0 0}
+#main .ohead .okpi{white-space:nowrap}
 .obar{margin:12px 0 8px}
 a.cplink{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;cursor:pointer}
 a.cplink:hover{color:var(--acc);text-decoration-color:var(--acc)}
@@ -2133,6 +2140,10 @@ function orderPanel(c){
       <span class="st ${stCls(c.st)}">${esc(c.st)}</span>
       <button class="btn small" data-open="${c.id}">台帳で開く</button>
       <button class="btn small" data-pcopen="${c.id}">工程を組む</button>
+      <span class="grow"></span>
+      ${ls.length?`<span class="okpi" title="明細の販売の合計（税抜）。税込 ${yen(inc(sellSum))}"><small>販売</small><b>${sellSum?yen(sellSum):'—'}</b></span>
+      <span class="okpi" title="明細の原価の合計（税抜）"><small>原価</small><b>${cost?yen(Math.round(cost)):'—'}</b></span>
+      <span class="okpi" title="明細の販売 − 原価"><small>粗利</small><b style="color:${sellSum-cost<0?'var(--warn)':'inherit'}">${sellSum?yen(Math.round(sellSum-cost)):'—'}</b><small>${sellSum?Math.round((sellSum-cost)/sellSum*1000)/10+'%':''}</small></span>`:''}
     </div>${siteInfo(c)}${c.memo?`<p class="note omemo${oMemoOpen?' open':''}" title="${oMemoOpen?'押すとたたむ':'押すと全部見える'}">${esc(c.memo)}</p>`:''}</div>`;
   const tools=`<div class="bar" style="margin:0 0 8px">
     <h3 style="font-size:14px;margin:0">② 明細</h3>
@@ -2141,9 +2152,7 @@ function orderPanel(c){
     ${po.length?`<button class="btn small ${poLinesOf(c.id).length?'':'primary'}" id="impPO">${poLinesOf(c.id).length?'依頼元の発注書を入れ直す':'依頼元の発注書を取り込む'}（${po.length}行）</button>`:''}
     <label class="btn small primary" style="cursor:pointer" title="依頼元の発注書・見積書、業者の見積から、明細を読み取る。PDF・写真・Excel（xlsx・xls・csv）。読んだ内容は確認の画面で直してから取り込む。外には送らない">発注書を読み取る<small style="font-weight:400;margin-left:5px">PDF・写真・Excel</small><input type="file" id="pdfFile" accept="application/pdf,image/*,.xlsx,.xlsm,.xls,.csv" hidden></label>
     <button class="btn small" id="impLines">貼り付けて取り込む</button>
-    <button class="btn small" id="addLine">1行足す</button>
     ${ls.length?'':'<button class="btn small" id="sampleLines">例を入れる</button>'}
-    ${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length?`<button class="btn small" id="applyPrice">単価表から原価を入れる（${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length}行）</button>`:''}
     <span class="grow"></span>
     ${ls.filter(l=>!l.order).length?'<button class="btn small danger" id="clearLines">明細を全部消す</button>':''}
     ${(n=>n?`<span class="note" style="margin:0;color:var(--warn)" title="取り消し線の行は、見積には出したが発注にならなかった項目（依頼元が落とした）。現場で改めて提案しないこと">取り消し線 ${n}行＝依頼元が落とした項目</span>`:'')(ls.filter(l=>!(+l.qty>0)).length)}</div>`;
@@ -2212,7 +2221,7 @@ function orderPanel(c){
         ${poLive(po).length?`依頼元の発注書が ${poLive(po).length}行 届いている。上のボタンで取り込める。`
           :'業者から来た見積を貼り付けるか、1行ずつ足す。'}</div>`;
   const selSell=free.filter(l=>oSel[l.id]).reduce((a,l)=>a+lineSell(l),0);
-  const bar=selIds.length?`<div class="selbar">
+  const bar=selIds.length?`<div class="selbar osel">
       <b>${selIds.length}行 選択　販売 ${yen(selSell)}　原価 ${yen(selAmt)}</b>
       <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px">区分をつける
         <select id="selKind"><option value="">（選ぶ）</option>${opts(PKINDS,'')}</select></label>
@@ -2220,7 +2229,7 @@ function orderPanel(c){
       <button class="btn small primary" id="mkOrder">この行で発注を作る</button>
       <button class="btn small danger" id="delSel">選択した行を消す</button>
       <button class="btn small" id="clrSel">選択をやめる</button></div>`:'';
-  const olist=ods.length?`<div class="bar" style="margin:16px 0 8px">
+  const olist=ods.length?`<div class="bar" id="oList" style="margin:16px 0 8px">
       <h3 style="font-size:14px;margin:0">この案件の発注</h3>
       <span class="note" style="margin:0">合計 ${yen(ods.reduce((a,o)=>a+orderAmt(o),0))}（税抜）</span></div>
     <div class="tw"><table><thead><tr><th>発注No</th><th>工程区分</th><th>発注先</th><th>工期</th>
@@ -2236,7 +2245,14 @@ function orderPanel(c){
             o.st==='下書き'?'発注':o.st==='送付済'?'承諾':o.st==='承諾'?'完了':'請求済'}</button>`:''}
           <button class="btn small danger" data-odel="${o.id}">取消</button></td></tr>`;}).join('')}
     </tbody></table></div>`:'';
-  return head+estPanel(c,sellSum)+tools+bar+table+olist;
+  /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
+  const foot=`<div class="obot"><div class="obrow">
+      <button class="btn small" id="addLine">＋ 1行足す</button>
+      ${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length?`<button class="btn small" id="applyPrice">単価表から原価を入れる（${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length}行）</button>`:''}
+      ${selIds.length?'':(free.length?'<span class="note" style="margin:0">行の左の□にチェックを入れると、その行で発注を作れる。区分の見出しの「この区分で発注」でも作れる。</span>':'')}
+      <span class="grow"></span>
+      ${ods.length?`<button class="btn small" id="oJump" title="この案件の発注の一覧（下）へ">この案件の発注 ${ods.length}件 ↓</button>`:''}</div>${bar}</div>`;
+  return head+estPanel(c,sellSum)+tools+table+foot+olist;
 }
 function vOrderList(){
   const FIN=OFIN;
@@ -2564,7 +2580,10 @@ function pinApply(){
   const t=document.querySelector('#main .lnw table.ln'); if(!t)return;
   t.querySelectorAll('.pinc').forEach(c=>{ c.classList.remove('pinc','pinl'); c.style.left=''; }); t.classList.toggle('pinned',!!oPin);
   t.querySelectorAll('.pinbar').forEach(b=>{ b.classList.remove('pinbar'); b.style.left=''; b.style.width=''; });
-  if(!oPin)return;
+  if(!oPin){ const w0=t.closest('.lnw'), vw0=w0?w0.clientWidth:0, x00=t.getBoundingClientRect().left;
+    t.querySelectorAll('tbody tr.ghead').forEach(tr=>{ const c2=tr.children[2], bar=c2&&c2.querySelector('.bar'); if(!bar||!vw0)return;
+      const l=Math.round(c2.getBoundingClientRect().left-x00); bar.classList.add('pinbar'); bar.style.left=l+'px'; bar.style.width=Math.max(300,vw0-l-22)+'px'; });
+    return; }
   const hr=t.querySelector('thead tr:last-child'); if(!hr)return; const x0=t.getBoundingClientRect().left, lefts=[...hr.children].slice(0,oPin).map(th=>Math.round(th.getBoundingClientRect().left-x0));   /* 表の左端からの位置（offsetLeft は基準がずれるので使わない） */
   const mark=cells=>cells.forEach((c,i)=>{ if(i>=oPin)return; c.classList.add('pinc'); if(i===oPin-1)c.classList.add('pinl'); c.style.left=lefts[i]+'px'; });
   mark([...hr.children]); t.querySelectorAll('tbody tr[data-l]').forEach(tr=>mark([...tr.children]));
@@ -2572,9 +2591,9 @@ function pinApply(){
   const gh=t.querySelector('thead tr.gh th.pinh'); if(gh){ gh.classList.add('pinc','pinl'); gh.style.left='0px'; }
   const w=t.closest('.lnw'), vw=w?w.clientWidth:0;
   t.querySelectorAll('tbody tr.ghead').forEach(tr=>{ const cs=[...tr.children]; mark(cs.slice(0,2)); cs.slice(0,2).forEach(c=>c.classList.remove('pinl'));
-    const bar=cs[2]&&cs[2].querySelector('.bar'); if(bar&&vw){ bar.classList.add('pinbar'); bar.style.left=(lefts[2]||0)+'px'; bar.style.width=Math.max(300,vw-(lefts[2]||0)-18)+'px'; } });
+    const bar=cs[2]&&cs[2].querySelector('.bar'); if(bar&&vw){ bar.classList.add('pinbar'); bar.style.left=(lefts[2]||0)+'px'; bar.style.width=Math.max(300,vw-(lefts[2]||0)-22)+'px'; } });
 }
-window.addEventListener('resize',()=>{ if(oPin)pinApply(); });
+window.addEventListener('resize',()=>{ if(inOrder())pinApply(); });
 function setOMode(m){ oMode=m; try{ localStorage.setItem('aw-omode',m); }catch(e){} render(); }
 let oCase=null, oFilter='発注前（未）', oQ='', oSel={}, oView='make', oMonth=THIS_M, oSt='未完了';
 let oMemoOpen=false;   /* 発注画面の案件の備考を全部見せるか */
@@ -5164,11 +5183,16 @@ let lastProcView='';
 /* 発注の明細表の高さを、画面の下端までにそろえる。最初に開いたときから明細がたくさん見えるように */
 function fitLnw(){
   const t=document.querySelector('#main .lnw'); if(!t)return;
-  const top=t.getBoundingClientRect().top+window.scrollY, nav=(document.querySelector('.top')||{offsetHeight:0}).offsetHeight;
-  let h=window.innerHeight-top-12;
-  const wide=window.innerWidth>980;   /* 広い画面：メニューは左なので、上の帯の高さは引かない */
-  if(h<window.innerHeight*0.72)h=window.innerHeight-(wide?16:nav+24);   /* 上が詰められないほど低い画面では、従来どおり画面のほぼ全部 */
-  t.style.maxHeight=Math.max(240,Math.round(h))+'px';
+  /* 表の上までの高さ（画面を送っていても同じ値になるように、文書の上からの位置で測る）と、下に留める帯の高さを引く */
+  const top=t.getBoundingClientRect().top+window.scrollY, bot=document.querySelector('#main .obot'), nav=(document.querySelector('.top')||{offsetHeight:0}).offsetHeight;
+  const wide=window.innerWidth>980;
+  const pad=document.getElementById('oList')?6:36;   /* ページの下の余白のぶん。下に「この案件の発注」が続くときは、どのみち画面を送って見る */
+  let h=window.innerHeight-top-(bot?bot.offsetHeight+10:12)-pad;
+  if(h<200)h=window.innerHeight-(wide?16:nav+24)-(bot?bot.offsetHeight+10:0);   /* 上がとても長いとき（狭い画面など）は、画面を送って表を見る。それでも表は画面より大きくしない */
+  t.style.maxHeight=Math.max(200,Math.round(h))+'px';
+  /* 見出しが2段のとき、下の段は上の段のすぐ下に留める。区分の見出しは、そのさらに下に留める */
+  const tb=t.querySelector('table.ln'); if(tb){ const rs=tb.querySelectorAll('thead tr'), h1=rs.length>1?rs[0].offsetHeight:0, h2=rs.length?rs[rs.length-1].offsetHeight:0;
+    tb.style.setProperty('--gh',h1+'px'); tb.style.setProperty('--hh',(h1+h2)+'px'); }
 }
 /* 工程を組む：日の幅を、表の枠に1か月が収まる幅にする（52〜86px。狭い画面では横にスクロール） */
 function fitProc(){
@@ -5732,6 +5756,7 @@ document.addEventListener('click',e=>{
     const c=DB.cases.find(x=>x.id===dn.dataset.done);
     if(c){snap(); if(c.done)setDone(c,''); else setDone(c,planOf(c)||fmtD(new Date()));
       save();render();} return;}
+  if(e.target.id==='oJump'){ const x=document.getElementById('oList'); if(x)x.scrollIntoView({behavior:'smooth',block:'start'}); return; }
   if(e.target.id==='addCase'){ newCaseForm(); return; }
   if(e.target.id==='bulkCase'){ bulkForm(); return; }
   if(e.target.id==='hideOn'){ if(confirm(`今ある案件 ${DB.cases.length.toLocaleString()} 件を、このブラウザの画面から隠します。\nデータは消えません。これから作る案件だけが表示されます。\n「全部表示に戻す」でいつでも戻せます。`))setHideOld(true); return; }
