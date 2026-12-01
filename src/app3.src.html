@@ -419,18 +419,20 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 .flagline{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;font-size:12.5px}
 .pbar{margin:4px 0 4px;min-height:22px}.pbar .flagline{margin:0}
 .avblock{margin:-2px 0 8px}.avwrap{max-height:206px;overflow:auto;margin:0;border-top:0}
-.avwrap tr.avrow td,.avwrap tr.avrow th{height:58px}
+.avwrap tr.avrow td,.avwrap tr.avrow th{height:52px}
+.avgrip{height:12px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;margin-top:-1px}.avgrip i{width:56px;height:4px;border-radius:3px;background:#B9C0BD}.avgrip:hover i,.avgrip.on i{background:var(--acc)}
 /* 工程を組む：工程の表の左の列に、区分・誰に・いつからいつまで を入れる（2段。上＝区分と業者、下＝開始〜終了） */
-.pcw table.bd thead th.nm,.pcw table.bd tbody th.nm,.avwrap table.bd tbody th.nm{width:264px}
+.pcw table.bd thead th.nm,.pcw table.bd tbody th.nm,.avwrap table.bd tbody th.nm{width:456px}
 .pcw table.bd thead th.nm{text-align:left;padding:5px 8px;vertical-align:middle}
 .pmon{display:flex;align-items:center;gap:6px}.pmon b{font-size:14px;color:var(--ink)}.pmsub{display:block;font-size:10.5px;color:var(--sub);font-weight:400;margin-top:4px}
+.pmon{float:left;margin-right:12px}.pcw table.bd thead th.nm .pmsub{margin-top:7px}
 .pcw table.bd tbody th.nm{padding:5px 8px;vertical-align:middle;overflow:visible}
-.pcw tr.prw td{height:70px}
-.pcw .prow.np{grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr) 20px;grid-template-areas:"k w w x" "d t e b";gap:5px 4px;margin:0;align-items:center}
+.pcw tr.prw td{height:44px}
+.pcw .prow.np{grid-template-columns:92px minmax(0,1fr) 104px 10px 104px 18px;grid-template-areas:"k w d t e x";gap:4px;margin:0;align-items:center;position:relative}
 .pcw .prow.np select,.pcw .prow.np input{height:28px;font-size:12px;padding:0 5px;font-weight:400}
 .pcw .prow.np [data-pf="kind"]{padding-left:9px;font-weight:700}.pcw .prow.np [data-pf="who"].none{color:var(--warn)}
 .pcw .prow.np input[type=date]::-webkit-calendar-picker-indicator{margin:0;padding:0}
-.pcw .prow.np .pbadge{grid-area:b;display:flex;justify-content:center}.pcw .prow.np .pbadge:empty{display:none}
+.pcw .prow.np .pbadge{position:absolute;right:18px;top:-9px;z-index:1;pointer-events:none}.pcw .prow.np .pbadge:empty{display:none}
 .pfoot{padding-top:10px;padding-bottom:10px}.pfbtn{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.pfoot .askline{margin-top:8px}
 .pfck{display:flex;flex-wrap:wrap;gap:5px 8px;margin-top:8px}.pfck .ck{margin:0}
 td.av.busy .chip{margin:0 0 2px;cursor:pointer}
@@ -2966,8 +2968,16 @@ function avRedraw(){
 /* 帯（区分のボタン）は横にスクロールしない場所に置き、職人の行だけを箱の中でスクロールさせる */
 function availBlock(c,ps,m,D,y,mo){
   const r=availRows(c,ps,m,D,y,mo); if(!r)return '';
-  return `<div class="avblock">${r.head}<div class="boardwrap avwrap"><table class="bd" style="width:${264+86*D}px"><colgroup><col style="width:264px">${'<col style="width:var(--col)">'.repeat(D)}</colgroup><tbody>${r.rows}</tbody></table></div></div>`;
+  return `<div class="avblock">${r.head}<div class="boardwrap avwrap"><table class="bd" style="width:${456+86*D}px"><colgroup><col style="width:456px">${'<col style="width:var(--col)">'.repeat(D)}</colgroup><tbody>${r.rows}</tbody></table></div><div class="avgrip" title="つかんで上下に動かすと、予定表の高さを変えられる（2回押すと、画面に合わせる自動に戻る）"><i></i></div></div>`;
 }
+/* 予定表の高さ：手で決めた高さ（この端末に覚える）。無ければ、画面の残りに合わせる */
+let avH=0; try{ avH=+localStorage.getItem('aw-avh')||0; }catch(e){}
+document.addEventListener('pointerdown',e=>{ const g=e.target.closest&&e.target.closest('.avgrip'); if(!g)return; const av=g.parentNode.querySelector('.avwrap'); if(!av)return;
+  e.preventDefault(); const y0=e.clientY, h0=av.getBoundingClientRect().height; g.classList.add('on'); document.body.style.userSelect='none';
+  const mv=ev=>{ avH=Math.max(96,Math.min(1200,Math.round(h0+ev.clientY-y0))); av.style.maxHeight=avH+'px'; av.style.height=avH+'px'; };
+  const up=()=>{ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); g.classList.remove('on'); document.body.style.userSelect=''; try{ if(avH)localStorage.setItem('aw-avh',avH); }catch(_){} };
+  document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up); });
+document.addEventListener('dblclick',e=>{ if(!(e.target.closest&&e.target.closest('.avgrip')))return; avH=0; try{ localStorage.removeItem('aw-avh'); }catch(_){} const av=document.querySelector('#main .avwrap'); if(av)av.style.height=''; if(typeof fitProc==='function')fitProc(); });
 document.addEventListener('input',e=>{ if(e.target.id!=='avQ')return; avQ=e.target.value;
   const tb=document.querySelector('.avwrap tbody'); if(!tb||!avLast)return; const r=availRows(...avLast); if(r){ tb.innerHTML=r.rows; tb.closest('.avwrap').scrollTop=0; } });
 /* 予定表と上の工程の表は、横スクロールを合わせる */
@@ -3075,7 +3085,7 @@ function procPanel(c){
           ${nk.map(k=>have.has(k)
             ? `<button class="kk has" data-addkind="${c.id}|${esc(k)}" style="background:${kcol(k)}" title="この区分の工程はもう ${ps.filter(p=>p.kind===k).length}本 ある。押すと、同じ区分の工程をもう1本足す（2社に頼むとき）">＋ ${esc(k)}<small>入力済 ${ps.filter(p=>p.kind===k).length}</small></button>`
             : `<button class="kk" data-addkind="${c.id}|${esc(k)}" style="background:${kcol(k)}">＋ ${esc(k)}</button>`).join('')}
-          ${miss.length>1?`<button class="btn small primary" data-addkinds="${c.id}">足りない${miss.length}件をまとめて作る</button>`:''}</div>`;})()}
+          ${guess&&miss.length>1?`<button class="btn small primary" data-addkinds="${c.id}" title="発注内容から読み取った、まだ無い区分の工程をまとめて作る">足りない${miss.length}件をまとめて作る</button>`:''}</div>`;})()}
     </div>
     <div class="bar pbar">
       ${flagLine(c,m)}
@@ -3084,7 +3094,7 @@ function procPanel(c){
       <span><i style="background:repeating-linear-gradient(135deg,#F1EFEA,#F1EFEA 3px,#E8E5DE 3px,#E8E5DE 6px)"></i>休み</span>
       ${[...new Set(ps.map(p=>p.kind))].map(k=>`<span><i style="background:${kcol(k)}"></i>${esc(k)}</span>`).join('')}</div>`:''}</div>
     <div class="boardwrap pcw" style="max-height:none;margin-bottom:10px">
-      <table class="bd" data-days="${D}" style="width:${264+86*D}px"><thead>${head}</thead><tbody>${body||
+      <table class="bd" data-days="${D}" style="width:${456+86*D}px"><thead>${head}</thead><tbody>${body||
         `<tr><th class="nm"><small>工程なし</small></th><td colspan="${D}" class="note" style="padding:8px 10px;text-align:left">工程がまだ1つも無い。下の「＋ 工程を足す」から、工事・清掃・鍵交換・検査を足していく。旗の日を目安に組む。</td></tr>`}</tbody></table></div>${availBlock(c,ps,m,D,y,mo)}
     <div class="card pfoot">
       <div class="pfbtn">
@@ -5085,11 +5095,12 @@ function fitLnw(){
 /* 工程を組む：日の幅を、表の枠に1か月が収まる幅にする（52〜86px。狭い画面では横にスクロール） */
 function fitProc(){
   const w=document.querySelector('#main .boardwrap.pcw'), t=w&&w.querySelector('table.bd'); if(!t)return;
-  const D=+t.dataset.days||31, col=Math.max(52,Math.min(86,Math.floor((w.clientWidth-266)/D)));
-  [t,document.querySelector('#main .avwrap table.bd')].forEach(x=>{ if(x){ x.style.setProperty('--col',col+'px'); x.style.width=(264+col*D)+'px'; x.classList.toggle('narrow',col<76); } });
+  const D=+t.dataset.days||31, col=Math.max(52,Math.min(86,Math.floor((w.clientWidth-458)/D)));
+  [t,document.querySelector('#main .avwrap table.bd')].forEach(x=>{ if(x){ x.style.setProperty('--col',col+'px'); x.style.width=(456+col*D)+'px'; x.classList.toggle('narrow',col<76); } });
   /* 職人の予定表の高さ：画面の残りに合わせる（下のボタンと確かめる所まで、1画面に入るように）。画面を送っている間は変えない */
   const av=document.querySelector('#main .avwrap'), ft=document.querySelector('#main .pfoot');
-  if(av&&(window.scrollY||0)<4){ const room=window.innerHeight-av.getBoundingClientRect().top-(ft?ft.offsetHeight+22:10); av.style.maxHeight=Math.max(124,Math.min(560,Math.round(room)))+'px'; }
+  if(av&&avH){ av.style.maxHeight=avH+'px'; av.style.height=avH+'px'; }
+  else if(av&&(window.scrollY||0)<4){ av.style.height=''; const room=window.innerHeight-av.getBoundingClientRect().top-(ft?ft.offsetHeight+22:10); av.style.maxHeight=Math.max(124,Math.min(560,Math.round(room)))+'px'; }
 }
 window.addEventListener('resize',()=>{ if(inOrder())fitLnw(); if(inProc())fitProc(); });
 function render(){
@@ -5752,6 +5763,7 @@ document.addEventListener('click',e=>{
   if(aks){const cid=aks.dataset.addkinds, c=DB.cases.find(x=>x.id===cid);
     const have=new Set(procsOf(cid).map(p=>p.kind));
     const miss=needKinds(c).filter(k=>!have.has(k));
+    if(!miss.length){ toast('足りない工程は無い。区分のボタンを押して、1本ずつ足す'); return; }
     snap(); miss.forEach(k=>addKind(cid,k,true)); save(); render();
     toast(`${miss.join('・')} の工程を作った`, undo); return;}
   const ap=e.target.closest('[data-addcost]');
