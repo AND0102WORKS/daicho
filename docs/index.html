@@ -196,7 +196,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .plan .pls{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.plq{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 0;border-top:1px solid var(--line);margin-top:6px;font-size:13px}.plq .hit{color:var(--warn);font-weight:700}
 .plok,.plrq{display:block;font-size:10.5px;color:var(--ok);font-weight:700}.plrq{color:var(--warn)}
 select.stsel{appearance:none;-webkit-appearance:none;border:0;font-family:inherit;cursor:pointer;height:auto;max-width:120px;padding-right:16px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 8px) 55%,calc(100% - 4px) 55%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
-.strow{display:grid;grid-template-columns:84px 220px 1fr 70px 60px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.strow:first-of-type{border-top:0}.strow>span:first-child{white-space:nowrap}.strow>span:first-child .btn{padding:2px 8px;min-width:0}.strow .rl{font-size:12px;color:var(--sub)}.strow .rl b{color:var(--ink);font-weight:700}
+.strow{display:grid;grid-template-columns:84px 220px 1fr 70px 60px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.strow:first-of-type{border-top:0}.strow>span:first-child{white-space:nowrap}.strow>span:first-child .btn{padding:2px 8px;min-width:0}.strow .rl{font-size:12px;color:var(--sub)}.krow input.kc{width:34px;height:30px;padding:2px;flex:none}.krow input.kn{flex:1;min-width:0}.strow .rl b{color:var(--ink);font-weight:700}
 .flag{display:inline-block;font-size:10.5px;font-weight:700;color:var(--warn);background:var(--warn-bg);
   border-radius:4px;padding:0 5px;margin-right:3px}
 /* board */
@@ -621,12 +621,12 @@ const COLS={cases:1,procs:1,lines:1,orders:1,vendors:1,clients:1,prices:1,report
 function rememberAll(){ recLast={}; Object.keys(COLS).forEach(t=>(DB[t]||[]).forEach(r=>{ if(r.id)recLast[t+':'+r.id]=sig(r); })); kvSaved=kvFlat(); }
 /* 入金・支払済・休み・計上基準・見送り：最後に保存した値（キーごと）。
    全件をまとめて書くと、古い画面の人が他の人の入力を古い値で上書きしてしまうので、変わったキーだけ書く */
-let kvSaved={recv:{},paid:{},off:{},skip:{},basis:'完工',pl:'null',co:'null',sts:'null'};
+let kvSaved={recv:{},paid:{},off:{},skip:{},basis:'完工',pl:'null',co:'null',sts:'null',kinds:'null'};
 function kvFlat(){
   const num=o=>{ const r={}; Object.entries(o||{}).forEach(([k,v])=>{ const n=Math.round(+v||0); if(n)r[k]=n; }); return r; };
   const off={}; Object.entries(DB.off||{}).forEach(([who,m])=>Object.entries(m||{}).forEach(([month,days])=>{ const d=(days||[]).map(Number).join(','); if(d)off[who+'|'+month]=d; }));
   const skip={}; Object.keys(DB.skip||{}).forEach(k=>{ if(DB.skip[k])skip[k]=1; });
-  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null)};
+  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null)};
 }
 const kvChanged=(cur,old)=>[...new Set([...Object.keys(cur),...Object.keys(old)])].filter(k=>cur[k]!==old[k]);
 const kvSplit=k=>{ const i=k.lastIndexOf('|'); return [k.slice(0,i),k.slice(i+1)]; };
@@ -672,7 +672,8 @@ async function dbLoad(){
   DB.offx={}; off.forEach(offxSet);
   settings.forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
-    else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
+    else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;
+    else if(r.key==='kinds'&&Array.isArray(r.value)&&r.value.length)DB.kinds=r.value;   /* 職種（工程の区分）の一覧（会社ごと）。無ければ画面の既定 */   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
     else if(r.key==='co'&&r.value&&typeof r.value==='object')DB.co=r.value;   /* 請求書に載せる自社の情報 */
     else if(r.key==='pl_items'&&r.value&&typeof r.value==='object')DB.plItems=r.value;   /* 月次の科目（売上原価の内訳・販管費）。無ければ画面の既定 */   /* 会社ごとの設定（ボリュームの点数など）。無ければ画面の既定 */
     else if(String(r.key).indexOf(SKIP_KEY)===0&&r.value===true)DB.skip[String(r.key).slice(SKIP_KEY.length)]=1; });   /* 見送った受注受付 */
@@ -682,8 +683,8 @@ async function dbLoad(){
   DB.seq=mx(DB.cases,/^[CRN](\d+)/); DB.pseq=mx(DB.procs,/^[PQ](\d+)/); DB.lseq=mx(DB.lines,/^L(\d+)/); DB.prseq=mx(DB.prices,/^PR(\d+)/);
   migrate(); rememberAll();
   if(typeof undoStack!=='undefined')undoStack.length=0; remoteLog.length=0;   /* 読み直す前の控えに戻すと、その間の他の人の変更を消してしまう */
-  senRefresh(); if(typeof stApply==='function')stApply();
-  M.kensa=(DB.vendors.find(v=>v.defKind==='AW検査')||{}).name||'';
+  senRefresh(); if(typeof stApply==='function')stApply(); if(typeof kApply==='function')kApply();
+  M.kensa=(DB.vendors.find(v=>isInsp(v.defKind))||{}).name||'';
   dbState='読み込んだ '+new Date().toTimeString().slice(0,5);
   alog('load','cases='+DB.cases.length+' procs='+DB.procs.length+' lines='+DB.lines.length+' orders='+DB.orders.length);
 }
@@ -733,10 +734,11 @@ async function dbSaveNow(){
     if(cur.pl!==kvSaved.pl&&DB.plItems)sets.push({org:ORG,key:'pl_items',value:DB.plItems});
     if(cur.co!==kvSaved.co&&DB.co)sets.push({org:ORG,key:'co',value:DB.co});
     if(cur.sts!==kvSaved.sts&&DB.sts)sets.push({org:ORG,key:'statuses',value:DB.sts});
+    if(cur.kinds!==kvSaved.kinds&&DB.kinds)sets.push({org:ORG,key:'kinds',value:DB.kinds});
     if(recv.length){const {error}=await sb.from('receipts').upsert(recv); if(error)throw error; kvSaved.recv=cur.recv;}
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
-    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts;}
+    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds;}
     dbState='保存した '+new Date().toTimeString().slice(0,5);
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);
@@ -1090,38 +1092,60 @@ const stCls=s=>{ const i=STATUS.indexOf(s); return DONE_ST.indexOf(s)>=0?'done':
 /* 一覧の中で、その場でステータスを変える（見るだけの人には、ただの札を出す） */
 const stPick=c=>(ME&&ME.role==='viewer')?`<span class="st ${stCls(c.st)}">${esc(c.st)}</span>`
   :`<select class="st stsel ${stCls(c.st)}" data-stc="${esc(c.id)}" title="押すと、ステータスを変えられる">${(STATUS.indexOf(c.st)<0&&c.st?[c.st,...STATUS]:STATUS).map(x=>`<option${x===c.st?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+/* 工程の区分（職種）：会社ごとに、設定で足す・名前を変える・並べ替えることができる（settings の kinds＝[{n:名前,k:役目,c:色}]）。
+   台帳が中で特別に扱う区分には「役目」が付く。名前は変えてよいが、消せないものがある（K_FIXED）：
+     survey＝現地調査（社内の人が行く・発注しない）／clean＝清掃（工事のあと・検査の前）／insp＝検査（社内の人が行く・検査カレンダー）
+     own＝自社施工（検査の人が見る明細）／key＝鍵交換（依頼元の発注書に「鍵交換」とあれば工程を足す）
+   naiso・suido・denki・repair は、発注内容の文章から区分を推測するときの目印（使っていなければ消せる）。役目の無い区分は「工事」として扱う（清掃より前） */
+const K_DEF=[{k:'survey',n:'現地調査',c:'#D9E4F2',a:'調'},{k:'naiso',n:'内装',c:'#EADFC8',a:'内'},{k:'suido',n:'水道設備',c:'#CCE2EC',a:'水'},{k:'denki',n:'電気設備',c:'#F7E3A8',a:'電'},
+  {k:'clean',n:'清掃',c:'#D7E9D3',a:'清'},{k:'repair',n:'リペア補修',c:'#E9DAEE',a:'リ'},{k:'insp',n:'AW検査',c:'#F6D6D0',a:'検'},{k:'own',n:'自社施工',c:'#F2E4C9',a:'自'},{k:'key',n:'鍵交換',c:'#DCDCD2',a:'鍵'}];
+const K_FIXED=['survey','clean','insp','own','key'];
+const K_ROLE={survey:'社内の人が行く調査。発注しない',clean:'工事のあと・検査の前に来る。順番の注意に使う',insp:'社内の人が行く検査。検査カレンダーに出る・発注しない',own:'検査の人が受け持つ明細',key:'依頼元の発注書に鍵交換とあれば、この工程を足す',
+  naiso:'発注内容の文章から、自動で選ぶ',suido:'発注内容の文章から、自動で選ぶ',denki:'発注内容の文章から、自動で選ぶ',repair:'発注内容の文章から、自動で選ぶ'};
+const K_ROLE_S={survey:'現地調査',clean:'清掃',insp:'検査',own:'自社施工',key:'鍵交換',naiso:'内装',suido:'水道',denki:'電気',repair:'補修'};
+const K_PAL=['#E3E8C9','#D5E3F0','#F1DCCB','#DCD9F0','#CFE8E2','#F3D9E4','#E8E2D0','#D9E9F5'];
 const KINDS=['清掃のみ','工事一式','鍵交換','入居中修繕','その他'];
-const PKINDS=['現地調査','内装','水道設備','電気設備','清掃','リペア補修','AW検査','自社施工','鍵交換'];
-const KCOL={'内装':'#EADFC8','水道設備':'#CCE2EC','電気設備':'#F7E3A8','清掃':'#D7E9D3',
-            'リペア補修':'#E9DAEE','AW検査':'#F6D6D0','鍵交換':'#DCDCD2','現地調査':'#D9E4F2','自社施工':'#F2E4C9'};
-const kcol=k=>KCOL[k]||'var(--c-other)';
+const PKINDS=K_DEF.map(x=>x.n);
+const KK={}; K_DEF.forEach(x=>{ KK[x.k]=x.n; });
+let KMAP={}; K_DEF.forEach(x=>{ KMAP[x.n]=x; });
+const kList=()=>{ const a=(typeof DB!=='undefined'&&DB&&Array.isArray(DB.kinds)&&DB.kinds.length)?DB.kinds.filter(x=>x&&x.n):K_DEF; return K_FIXED.every(k=>a.some(x=>x.k===k))?a:K_DEF; };
+function kApply(){
+  const a=kList(); PKINDS.length=0; KMAP={}; let pi=0;
+  a.forEach(x=>{ const d=K_DEF.find(y=>y.k===x.k)||{}; PKINDS.push(x.n); KMAP[x.n]={n:x.n,k:x.k||'',c:x.c||d.c||K_PAL[(pi++)%K_PAL.length],a:d.a&&d.n===x.n?d.a:Array.from(x.n)[0]}; });
+  const work=PKINDS.filter(n=>K_FIXED.indexOf(KMAP[n].k)<0);
+  K_DEF.forEach(d=>{ const h=a.find(x=>x.k===d.k); KK[d.k]=h?h.n:(work[0]||PKINDS[0]); });   /* 消した区分（内装など）の代わりは、最初の「工事」の区分 */
+}
+const kcol=k=>(KMAP[k]||{}).c||'var(--c-other)';
+const kabbr=k=>(KMAP[k]||{}).a||(k==='検査'?'検':Array.from(String(k||''))[0]||'');
 /* 旧データは「工事」「検査」のまま。選択肢に残して、直すのは手作業で */
 const kindOpts=k=>opts(PKINDS,k)+(k&&PKINDS.indexOf(k)<0?`<option selected>${esc(k)}</option>`:'');
-const SEKO=['内装','水道設備','電気設備','リペア補修','工事'];   // 施工（清掃より前）
-/* 発注内容の文章から、必要そうな工程区分を拾う */
-const KIND_RULES=[
- ['鍵交換',/鍵交換|シリンダー|キー交換/],
- ['内装',/クロス|壁紙|貼替|貼り替|ＣＦ|CF|クッションフロア|フロアタイル|レイフロア|タイル|フローリング|床|巾木|襖|ふすま|畳|シート貼|内装/],
- ['水道設備',/水栓|ウォシュレット|便座|トイレ|浴室|シャワー|給湯|排水|混合栓|洗面|パッキン|シーリング|洗濯パン|ポップアップ|トラップ|水廻|水回/],
- ['電気設備',/手元灯|照明|スイッチ|コンセント|電気|インターホン|換気扇|レンジフード|人感センサー|ダウンライト|分電盤|タイマー/],
- ['リペア補修',/リペア|補修|下地|蝶番|建具|キズ|傷|欠け|パテ|塗装|固定|台座|窓枠|扉交換|枠/],
- ['清掃',/清掃|クリーニング|洗浄|WAX|ワックス|剝離|剥離|ヤニ|修繕|残置/],
+/* 発注内容の文章から、必要そうな工程区分を拾う（目印の役目 → いまの名前。その区分を消していれば拾わない） */
+const KIND_RULES0=[
+ ['key',/鍵交換|シリンダー|キー交換/],
+ ['naiso',/クロス|壁紙|貼替|貼り替|ＣＦ|CF|クッションフロア|フロアタイル|レイフロア|タイル|フローリング|床|巾木|襖|ふすま|畳|シート貼|内装/],
+ ['suido',/水栓|ウォシュレット|便座|トイレ|浴室|シャワー|給湯|排水|混合栓|洗面|パッキン|シーリング|洗濯パン|ポップアップ|トラップ|水廻|水回/],
+ ['denki',/手元灯|照明|スイッチ|コンセント|電気|インターホン|換気扇|レンジフード|人感センサー|ダウンライト|分電盤|タイマー/],
+ ['repair',/リペア|補修|下地|蝶番|建具|キズ|傷|欠け|パテ|塗装|固定|台座|窓枠|扉交換|枠/],
+ ['clean',/清掃|クリーニング|洗浄|WAX|ワックス|剝離|剥離|ヤニ|修繕|残置/],
 ];
-const KORDER=['内装','水道設備','電気設備','リペア補修','清掃','鍵交換','AW検査'];
+const hasRole=k=>kList().some(x=>x.k===k);
+const kindRules=()=>KIND_RULES0.filter(r=>hasRole(r[0])).map(r=>[KK[r[0]],r[1]]);
+/* 並び：工事の区分（一覧の順）→ 清掃 → 鍵交換 → 検査 */
+const isSeko=k=>k==='工事'||(!!KMAP[k]&&K_FIXED.indexOf(KMAP[k].k)<0);   // 施工（清掃より前）
+const kOrder=()=>[...PKINDS.filter(isSeko),KK.clean,KK.key,KK.insp];
 function needKinds(c){
   const t=[c.memo||'', c.items||''].join(' ');
   let out=[];
-  KIND_RULES.forEach(([k,re])=>{ if(re.test(t)&&out.indexOf(k)<0)out.push(k); });
-  if(c.keyx==='有'&&out.indexOf('鍵交換')<0)out.push('鍵交換');   /* 発注書に鍵交換の記載あり */
-  if(!out.length){ if(c.kind==='清掃のみ')out.push('清掃'); else if(c.kind==='鍵交換')out.push('鍵交換'); }
-  if(out.length&&out.indexOf('清掃')<0&&c.kind!=='鍵交換')out.push('清掃');
-  if(out.length&&out.indexOf('AW検査')<0)out.push('AW検査');
-  return KORDER.filter(k=>out.indexOf(k)>=0);
+  kindRules().forEach(([k,re])=>{ if(re.test(t)&&out.indexOf(k)<0)out.push(k); });
+  if(c.keyx==='有'&&out.indexOf(KK.key)<0)out.push(KK.key);   /* 発注書に鍵交換の記載あり */
+  if(!out.length){ if(c.kind==='清掃のみ')out.push(KK.clean); else if(c.kind==='鍵交換')out.push(KK.key); }
+  if(out.length&&out.indexOf(KK.clean)<0&&c.kind!=='鍵交換')out.push(KK.clean);
+  if(out.length&&out.indexOf(KK.insp)<0)out.push(KK.insp);
+  return kOrder().filter(k=>out.indexOf(k)>=0);
 }
-const isSeko=k=>SEKO.indexOf(k)>=0;
-const isInsp=k=>k==='AW検査'||k==='検査';                        // 清掃より後
+const isInsp=k=>!!k&&(k===KK.insp||k==='検査');                        // 清掃より後
 /* 社内の人が行く工程（現地調査・AW検査）：発注しない・1日に何件あってもよい */
-const isStaffJob=k=>isInsp(k)||k==='現地調査'||k==='自社施工';
+const isStaffJob=k=>isInsp(k)||k===KK.survey||k===KK.own;
 
 /* ---- 締日サイクル ---- */
 const eom=(y,m)=>new Date(y,m,0).getDate();
@@ -1280,7 +1304,7 @@ function issues(){
       d:`依頼元の希望 ${md(c.want)} に対して、弊社の完了予定が ${md(c.plan)}`});
     if(c.live&&(c.ord||'未')==='未'&&!c.want) out.push({k:'希望日なし',c:c.id,t:`${c.prop}`,
       d:'依頼元の完了希望日が入っていない。工程を組む順番が決められない'});
-    if(c.keyx==='有'&&!procsOf(c.id).some(p=>p.kind==='鍵交換')&&!c.done)
+    if(c.keyx==='有'&&!procsOf(c.id).some(p=>p.kind===KK.key)&&!c.done)
       out.push({k:'鍵交換の手配なし',c:c.id,t:`${c.prop}`,
         d:'発注書に鍵交換の記載があるのに、鍵交換の工程が入っていない'});
     if(c.done&&(c.done<'2020-01-01'||c.done>'2030-01-01'))
@@ -1291,7 +1315,7 @@ function issues(){
       if(p.who&&!p.date) out.push({k:'予定日なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}に予定日が入っていない`});
       if(p.who&&!p.amt&&!isStaffJob(p.kind)) out.push({k:'金額なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}に発注金額が入っていない`});
     });
-    const k=ps.filter(p=>isSeko(p.kind)&&p.date), s=ps.filter(p=>p.kind==='清掃'&&p.date);
+    const k=ps.filter(p=>isSeko(p.kind)&&p.date), s=ps.filter(p=>p.kind===KK.clean&&p.date);
     const v=ps.filter(p=>isInsp(p.kind)&&p.date);
     if(k.length&&s.length){
       const lk=k.map(endOf).sort().pop(), fs=s.map(p=>p.date).sort()[0];
@@ -1299,7 +1323,7 @@ function issues(){
     }
     if(s.length&&v.length){
       const ls=s.map(endOf).sort().pop(), fv=v.map(p=>p.date).sort()[0];
-      if(fv<ls) out.push({k:'順序',c:c.id,t:`${c.prop}`,d:`AW検査 ${md(fv)} が清掃 ${md(ls)} より前`});
+      if(fv<ls) out.push({k:'順序',c:c.id,t:`${c.prop}`,d:`${esc(KK.insp)} ${md(fv)} が${esc(KK.clean)} ${md(ls)} より前`});
     }
     ps.forEach(p=>{ if(p.kind&&PKINDS.indexOf(p.kind)<0)
       out.push({k:'区分が旧のまま',c:c.id,t:`${c.prop}`,d:`「${p.kind}」は旧区分。内装／水道設備／電気設備／リペア補修 のどれかに直す`}); });
@@ -1350,8 +1374,8 @@ function inboxKind(t){
   const s=String(t||'');
   if(/鍵交換|シリンダー/.test(s))return '鍵交換';
   if(/入居中/.test(s))return '入居中修繕';
-  for(const k of ['内装','水道設備','電気設備','リペア補修'])
-    if((KIND_RULES.find(r=>r[0]===k)||[])[1].test(s))return '工事一式';
+  for(const k of ['naiso','suido','denki','repair'])
+    if((KIND_RULES0.find(r=>r[0]===k)||[])[1].test(s))return '工事一式';
   if(/清掃|クリーニング|洗浄/.test(s))return '清掃のみ';
   return 'その他';
 }
@@ -1568,9 +1592,9 @@ function guessKind(name){
   const t=wide(name);
   if(NOKIND.test(t))return '';
   if(/コーキング|シーリング打替|菊割れ|パッキン/.test(t))
-    return /菊割れ|パッキン|排水/.test(t)?'水道設備':'リペア補修';
-  if(/網戸|面格子|サッシ|レール交換/.test(t))return 'リペア補修';
-  for(let i=0;i<KIND_RULES.length;i++){ if(KIND_RULES[i][1].test(t))return KIND_RULES[i][0]; }
+    return /菊割れ|パッキン|排水/.test(t)?(hasRole('suido')?KK.suido:''):(hasRole('repair')?KK.repair:'');
+  if(/網戸|面格子|サッシ|レール交換/.test(t))return hasRole('repair')?KK.repair:'';
+  { const rs=kindRules(); for(let i=0;i<rs.length;i++){ if(rs[i][1].test(t))return rs[i][0]; } }
   return '';
 }
 const SAMPLE='【追加】洗面扉パテ処理\t1\t式\t8,000\t扉交換しない場合\n'+
@@ -2263,7 +2287,7 @@ function askOrder(cid,who0){
   const pick=(who1&&freeP.find(p=>p.who===who1))||freeP.find(p=>p.kind===k1&&(!p.who||!who1||p.who===who1))||freeP.find(p=>p.kind===k1)||freeP.find(p=>p.who&&p.date)||freeP[0]||null;
   const vd=who1?vendorOf(who1):null;
   const P=p=>p?{who:p.who||who1,kind:p.kind,start:p.date||base,end:p.end||p.date||base}
-              :{who:who1,kind:k1||(vd&&vd.defKind)||'内装',start:base,end:base};
+              :{who:who1,kind:k1||(vd&&vd.defKind)||KK.naiso,start:base,end:base};
   const f0=P(pick);
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="dlg"><h4>発注を作る</h4>
@@ -2785,16 +2809,15 @@ function flagLine(c,m){
 }
 /* 工程を組む：予定表（見るだけ）。専属の職人と検査担当の、日ごとの予定の数。白＝空き。
    工程を入れるのは今までどおり工程の行・日付・業者の欄で（ここは押しても何も変わらない） */
-const KABBR={'清掃':'清','AW検査':'検','検査':'検','内装':'内','リペア補修':'リ','水道設備':'水','電気設備':'電','現地調査':'調','自社施工':'自','鍵交換':'鍵'};
 /* 帯の中の区分のボタンで、その区分の業者だけ出す（1つ選ぶ。「全部」もある）。区分は発注先マスタの「既定の工程区分」から自動で並ぶ。
    最初は、この案件で業者が決まっていない工程の区分。下の工程の行の業者欄を押すと、その行の区分に自動で切り替わる */
 let avOne=null, avLast=null, avCur='', avQ='';   /* avQ：予定表の名前の検索（入っている間は区分に関係なく全員から探す） */
-const AV_SKIP=['現地調査','自社施工'];
+const avSkip=k=>k===KK.survey||k===KK.own;
 function avKinds(){
   const act=DB.vendors.filter(v=>v.active!==false);
-  const ks=[...new Set(act.map(v=>v.defKind).filter(k=>k&&!isInsp(k)&&AV_SKIP.indexOf(k)<0))];
+  const ks=[...new Set(act.map(v=>v.defKind).filter(k=>k&&!isInsp(k)&&!avSkip(k)))];
   ks.sort((a,b)=>(PKINDS.indexOf(a)+1||99)-(PKINDS.indexOf(b)+1||99));
-  if(act.some(canInspect))ks.push('AW検査');
+  if(act.some(canInspect))ks.push(KK.insp);
   return ks;
 }
 const avMatch=(v,k)=>isInsp(k)?canInspect(v):vendorKinds(v).indexOf(k)>=0;
@@ -2803,7 +2826,7 @@ const avMatch=(v,k)=>isInsp(k)?canInspect(v):vendorKinds(v).indexOf(k)>=0;
 const askLink=v=>(typeof vendorLink==='function'&&v&&v.token)?vendorLink(v):'';
 /* 打診する工程で、その業者が受け持つ工事：その区分の明細（検査の人は自社施工）。金額は出さない（数量・単位は発注する側のもの） */
 function askItems(p){
-  return linesOf(p.case).filter(l=>!l.cut&&+l.qty>0&&String((l.name||'')+(l.spec||'')).trim()&&(isInsp(p.kind)?l.kind==='自社施工':l.kind===p.kind))
+  return linesOf(p.case).filter(l=>!l.cut&&+l.qty>0&&String((l.name||'')+(l.spec||'')).trim()&&(isInsp(p.kind)?l.kind===KK.own:l.kind===p.kind))
     .map(l=>`${l.spec?l.spec+' ':''}${l.name}　${costQty(l)}${costUnit(l)}`);
 }
 function askMessage(c,p,v){
@@ -2832,7 +2855,7 @@ function avPick(cid,who,ds){
 }
 function askSheet(cid,who,ds,de){
   const c=byId()[cid], v=vendorOf(who); if(!c||!v)return; if(!de||de<ds)de=ds;
-  const want=avCur==='全部'?(isInsp(v.defKind)?'AW検査':v.defKind):avCur;
+  const want=avCur==='全部'?(isInsp(v.defKind)?KK.insp:v.defKind):avCur;
   const same=p=>p.case===cid&&(isInsp(want)?isInsp(p.kind):p.kind===want);
   /* 入れる先：同じ区分でまだ発注していない工程（業者が空のものを先に）。押し直すたびに工程が増えないように、ある工程を入れ替える */
   const free=DB.procs.filter(p=>same(p)&&!p.order&&p.prog!=='完了');
@@ -2921,11 +2944,11 @@ document.addEventListener('input',e=>{ if(e.target.id!=='avQ')return; avQ=e.targ
 document.addEventListener('scroll',e=>{ const t=e.target; if(!t.classList)return;
   const o=t.classList.contains('pcw')?document.querySelector('.avwrap'):t.classList.contains('avwrap')?document.querySelector('.pcw'):null;
   if(o&&Math.abs(o.scrollLeft-t.scrollLeft)>1)o.scrollLeft=t.scrollLeft; },true);
-function avFollow(kind){ const k=isInsp(kind)?'AW検査':kind; if(k&&avKinds().indexOf(k)>=0&&k!==avOne){ avOne=k; avRedraw(); } }
+function avFollow(kind){ const k=isInsp(kind)?KK.insp:kind; if(k&&avKinds().indexOf(k)>=0&&k!==avOne){ avOne=k; avRedraw(); } }
 function availRows(c,ps,m,D,y,mo){
   const all=avKinds(); if(!all.length)return null;
   avLast=[c,ps,m,D,y,mo];
-  const chip=k=>isInsp(k)?'AW検査':k, ok=k=>k==='全部'||all.indexOf(k)>=0;
+  const chip=k=>isInsp(k)?KK.insp:k, ok=k=>k==='全部'||all.indexOf(k)>=0;
   const one=avCur=(avOne&&ok(avOne))?avOne:(ps.filter(p=>!p.who).map(p=>chip(p.kind)).find(ok)||ps.map(p=>chip(p.kind)).find(ok)||all[0]);
   const sel=one==='全部'?all:[one];
   const qk=nkey(avQ);
@@ -2973,12 +2996,12 @@ function procPanel(c){
       p.date?'　'+spanLabel(p):(p.memo?'　'+esc(p.memo):'')}</small></th>${tds}</tr>`;
   }).join('');
   const warn=[];
-  const k=ps.filter(p=>isSeko(p.kind)&&p.date), s=ps.filter(p=>p.kind==='清掃'&&p.date);
+  const k=ps.filter(p=>isSeko(p.kind)&&p.date), s=ps.filter(p=>p.kind===KK.clean&&p.date);
   const v=ps.filter(p=>isInsp(p.kind)&&p.date);
   if(k.length&&s.length){const lk=k.map(endOf).sort().pop(), fs=s.map(p=>p.date).sort()[0];
     if(fs<lk)warn.push(`清掃 ${md(fs)} が工事 ${md(lk)} より前になっている`);}
   if(s.length&&v.length){const ls=s.map(endOf).sort().pop(), fv=v.map(p=>p.date).sort()[0];
-    if(fv<ls)warn.push(`AW検査 ${md(fv)} が清掃 ${md(ls)} より前になっている`);}
+    if(fv<ls)warn.push(`${esc(KK.insp)} ${md(fv)} が${esc(KK.clean)} ${md(ls)} より前になっている`);}
   ps.forEach(p=>{
     if(p.ask==='打診中')warn.push(`${p.who} さんに${p.kind}（${p.date?md(p.date):''}）を打診中。返事待ち`);
     if(!p.who)warn.push(String(p.ask||'').startsWith('辞退')?`${p.kind}：${p.ask.slice(3)} さんが都合が悪いと返事。別の業者に打診する`:`${p.kind}の業者が決まっていない`);
@@ -3006,10 +3029,10 @@ function procPanel(c){
       ${c.memo||c.items?`<p class="note omemo${oMemoOpen?' open':''}" title="${oMemoOpen?'押すとたたむ':'押すと全部見える'}">${
         c.memo?`<b>発注内容：</b>${esc(c.memo)}`:''}${c.memo&&c.items?'　':''}${c.items?`<b>削除／追加項目：</b>${esc(c.items)}`:''}</p>`:''}
       ${(()=>{let nk=needKinds(c); const guess=nk.length;
-        if(!nk.length)nk=KORDER;
+        if(!nk.length)nk=kOrder();
         const have=new Set(ps.map(x=>x.kind));
         const miss=nk.filter(k=>!have.has(k));
-        const full=!miss.length; if(full)nk=KORDER;   /* 必要そうな工程が全部入っていても、足すボタンは出す（同じ区分を2社に頼むことがある） */
+        const full=!miss.length; if(full)nk=kOrder();   /* 必要そうな工程が全部入っていても、足すボタンは出す（同じ区分を2社に頼むことがある） */
         return `<div class="kneed"><span class="note" style="margin:0">${full?'工程を足す（同じ区分をもう1本でも）':guess?'必要そうな工程':'発注内容から読み取れない。工程を選ぶ'}</span>
           ${nk.map(k=>have.has(k)
             ? `<button class="kk has" data-addkind="${c.id}|${esc(k)}" style="background:${kcol(k)}" title="この区分の工程はもう ${ps.filter(p=>p.kind===k).length}本 ある。押すと、同じ区分の工程をもう1本足す（2社に頼むとき）">＋ ${esc(k)}<small>入力済 ${ps.filter(p=>p.kind===k).length}</small></button>`
@@ -3098,7 +3121,7 @@ function askTent(pid){
 /* 手配ボードのマスを押して工程を追加する。既にある案件を選ぶか、その場で新しい案件を作る */
 function askBoardAdd(who,day){
   const vd=vendorOf(who)||{}, off=offDays(who,ym(day)).includes(+day.slice(8,10));
-  const kind0=PKINDS.indexOf(vd.defKind||'')>=0?vd.defKind:'清掃';
+  const kind0=PKINDS.indexOf(vd.defKind||'')>=0?vd.defKind:KK.clean;
   let pick=null, mode='pick';     /* pick＝台帳にある案件から選ぶ／quick＝管理会社・物件名・メモだけで入れる */
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="dlg"><h4>${esc(who)}　${md(day)} に予定を入れる</h4>
@@ -3238,8 +3261,8 @@ function vKanko(){
     <div class="kpi">
       <div class="k"><small>この月の完工予定</small><b>${all.length}件</b></div>
       <div class="k"><small>完工済</small><b>${all.filter(c=>c.done).length}件</b></div>
-      <div class="k"><small>AW検査あり</small><b>${all.filter(c=>insp(c).length).length}件</b></div>
-      <div class="k"><small>AW検査なし</small><b style="color:var(--warn)">${all.filter(c=>!insp(c).length).length}件</b></div>
+      <div class="k"><small>${esc(KK.insp)}あり</small><b>${all.filter(c=>insp(c).length).length}件</b></div>
+      <div class="k"><small>${esc(KK.insp)}なし</small><b style="color:var(--warn)">${all.filter(c=>!insp(c).length).length}件</b></div>
       <div class="k"><small>手配が未完了</small><b style="color:var(--warn)">${all.filter(noArr).length}件</b></div>
       <div class="k"><small>${esc(KEN)}の検査予定</small><b>${kenN}件</b></div>
     </div>
@@ -3251,8 +3274,8 @@ function vKanko(){
           <b>${d}</b><small>${WD[w]}</small><span>${ks.length||''}</span></div>`;}).join('')}</div>
       <p class="note">数字はその日の検査件数。いまは検査が工程として入っている案件だけが出る。</p></div>`:
       `<div class="card" style="margin-bottom:12px"><p class="note" style="margin:0">
-      この月は${esc(KEN)}のAW検査が1件も工程に入っていないので、日程表が作れない。
-      下の「AW検査を足す」を押すと、その現場の清掃日に${esc(KEN)}のAW検査が入る。</p></div>`}
+      この月は${esc(KEN)}の${esc(KK.insp)}が1件も工程に入っていないので、日程表が作れない。
+      下の「${esc(KK.insp)}を足す」を押すと、その現場の清掃日に${esc(KEN)}の${esc(KK.insp)}が入る。</p></div>`}
     ${days.length?days.map(d=>{
       const ks=(kenDays[d]||[]).length;
       return `<div class="day"><h4>${md(d)}（${wdOf(d)}）　${byDay[d].length}件${
@@ -3265,11 +3288,11 @@ function vKanko(){
             ps.some(p=>p.who&&!p.date)?'<span class="flag" style="margin-left:6px">日付未定</span>':''}</span>
           <span style="color:var(--sub);font-size:11.5px">${esc(ps.filter(p=>p.who&&!isInsp(p.kind)).map(p=>p.who+(p.date?' '+spanLabel(p):'')).join('・')||'—')}</span>
           ${iv.length?`<span class="st done">検査 ${esc(iv[0].who||'担当未定')} ${md(iv[0].date)||'日未定'}</span>`
-            :`<button class="btn small" data-addins="${c.id}">AW検査を足す</button>`}
+            :`<button class="btn small" data-addins="${c.id}">${esc(KK.insp)}を足す</button>`}
           <button class="btn small ${c.done?'':'primary'}" data-done="${c.id}">${c.done?'完工 '+md(c.done):'完工にする'}</button>
           <button class="btn small" data-pcopen="${c.id}">工程</button></div>`;}).join('')}
       </div>`;}).join(''):'<div class="card">この条件に当てはまる案件はない。</div>'}
-    <p class="note">完工予定日は案件の最後の工程の日。「AW検査を足す」は清掃日と同じ日に${esc(KEN)}の検査を入れる（日付は工程タブで動かせる）。
+    <p class="note">完工予定日は案件の最後の工程の日。「${esc(KK.insp)}を足す」は清掃日と同じ日に${esc(KEN)}の検査を入れる（日付は工程タブで動かせる）。
       「工程」を押すとその案件の工程タブへ飛ぶ。</p>`;
 }
 
@@ -3290,7 +3313,7 @@ function vInsp(){
   for(let i=0;i<first;i++)cells.push('<div class="d out"></div>');
   for(let d=1;d<=D;d++){
     const ds=iso(y,mo,d), w=new Date(y,mo-1,d).getDay(), ks=(byDay[ds]||[]);
-    const cleanOf=p=>{const c=procsOf(p.case).filter(x=>x.kind==='清掃'&&x.date).map(endOf).sort().pop();return c?'清掃 '+md(c):'';};
+    const cleanOf=p=>{const c=procsOf(p.case).filter(x=>x.kind===KK.clean&&x.date).map(endOf).sort().pop();return c?'清掃 '+md(c):'';};
     cells.push(`<div class="d ${w===0||w===6?'we':''} ${ds===today?'today':''}">
       <b>${d}<small>${WD[w]}</small>${ks.length?`<small style="float:right;color:var(--ok);font-weight:900">${ks.length}件</small>`:''}</b>
       ${ks.map(p=>{const c=B[p.case]||{};
@@ -3302,7 +3325,7 @@ function vInsp(){
   return `<div class="bar"><h2>検査カレンダー</h2>
       <select id="cMonth" title="表示する月">${MONTHS.map(m=>`<option value="${m}"${m===cMonth?' selected':''}>${mlab(m)}の検査</option>`).join('')}</select>
       <select id="cWho" title="検査の担当で絞る">${optsL(['すべて',...whos],cWho,{'すべて':'担当：すべて'})}</select>
-      <span class="note" style="margin:0">AW検査の予定だけを月表示。検査担当（${esc(whos.join('・')||'—')}）はここを見る</span></div>
+      <span class="note" style="margin:0">${esc(KK.insp)}の予定だけを月表示。検査担当（${esc(whos.join('・')||'—')}）はここを見る</span></div>
     <div class="kpi">
       <div class="k"><small>この月の検査</small><b>${inM.length}件</b></div>
       <div class="k"><small>検査担当</small><b>${whos.length}人</b></div>
@@ -3317,7 +3340,7 @@ function vInsp(){
       ${noDate.map(c=>`<div class="ck"><span class="t">日未定</span>${esc(c.prop)}　<button class="btn small" data-pcopen="${c.id}">工程</button></div>`).join('')}</div>`:''}
     ${noInsp.length?`<div class="card"><h3 style="font-size:14px;margin-bottom:6px">${mo}月完工予定なのに検査が入っていない</h3>
       ${noInsp.map(c=>`<div class="ck"><span class="t">検査なし</span><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span>　${esc(c.prop)}　完工予定 ${md(planOf(c))}
-        　<button class="btn small" data-addins="${c.id}">AW検査を足す</button></div>`).join('')}</div>`:''}`;
+        　<button class="btn small" data-addins="${c.id}">${esc(KK.insp)}を足す</button></div>`).join('')}</div>`:''}`;
 }
 
 /* ================= マスタ ================= */
@@ -3341,7 +3364,7 @@ function convertAll(){
 function mBar(oldN){
   const list=mTab==='顧客'||mTab==='単価';
   return `<div class="bar"><h2>設定</h2>
-    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['通知','通知'],['単価','発注単価']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
+    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['職種','職種'],['通知','通知'],['単価','発注単価']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
     <button class="btn small" data-gotab="vendor" title="発注先（業者・職人）は、左のメニューの「協力業者」に移した">発注先は「協力業者」へ →</button><button class="btn small" data-gotab="client" title="顧客は、左のメニューの「顧客」に移した">顧客は「顧客」へ →</button>
     ${list?`<input type="search" id="mQ" placeholder="名前で探す" value="${esc(mQ)}" style="min-width:160px">
     <button class="btn small" id="addRow">＋ 行を足す</button>`:''}
@@ -3395,6 +3418,51 @@ function stSave(){
   if(map[fStatus]!==undefined)fStatus=map[fStatus];
   DB.sts=stEd.map(x=>x.k?{n:x.n,k:x.k}:{n:x.n}); stApply(); stEd=null; undoStack.length=0; save(); render();
   toast(`ステータスを保存した${n?`（名前を変えた状態の案件 ${n}件も一緒に変えた）`:''}`);
+}
+/* ---- 設定：職種（工程の区分の一覧）。足す・名前を変える・色・並べ替える・消す。管理者だけ。
+   「保存する」を押すまでは何も変わらない。名前を変えると、工程・明細・発注・単価表・備考テンプレート・業者の職種も一緒に変わる ---- */
+let kEd=null;
+const kUse=o=>o?DB.procs.filter(p=>p.kind===o).length+(DB.lines||[]).filter(l=>l.kind===o).length+(DB.orders||[]).filter(x=>x.kind===o).length+(DB.prices||[]).filter(x=>x.kind===o).length+DB.vendors.filter(v=>vendorKinds(v).indexOf(o)>=0).length:0;
+function vKinds(){
+  const ed=ME&&ME.role==='hq';
+  if(!kEd)kEd=kList().map(x=>({n:x.n,k:x.k||'',c:kcol(x.n),o:x.n}));
+  const lost=[...new Set(DB.procs.map(p=>p.kind).concat((DB.lines||[]).map(l=>l.kind)).filter(k=>k&&PKINDS.indexOf(k)<0))];
+  return `<div class="card" style="max-width:900px"><h3 class="cph">職種（工程の区分）</h3>
+    <p class="note" style="margin:0 0 10px">工程・明細・発注書・協力業者の職種で使う区分の一覧。足す・名前を変える・色を変える・並べ替えることができる。<b>「保存する」を押すまでは変わらない。</b>名前を変えると、その区分の工程・明細・発注・単価表・業者の職種も一緒に変わる（発注書の金額や内容は変わらない）。${ed?'':'<b>変えられるのは管理者だけ。</b>'}</p>
+    <div id="kRows">${kEd.map((x,i)=>`<div class="strow krow" data-ki="${i}">
+      <span>${ed?`<button class="btn small" data-kmv="-1" ${i===0?'disabled':''} title="上へ">▲</button> <button class="btn small" data-kmv="1" ${i===kEd.length-1?'disabled':''} title="下へ">▼</button>`:i+1}</span>
+      <span style="display:flex;gap:6px;align-items:center"><input type="color" class="kc" value="${esc(/^#[0-9a-fA-F]{6}$/.test(x.c)?x.c:'#E3E8C9')}" ${ed?'':'disabled'} title="色"><input type="text" class="kn" value="${esc(x.n)}" ${ed?'':'disabled'} placeholder="職種の名前"></span>
+      <span class="rl">${x.k?`<b>${K_ROLE_S[x.k]}</b>　${K_ROLE[x.k]}${K_FIXED.indexOf(x.k)>=0?'':'（使っていなければ消せる）'}`:'工事として扱う（清掃より前）'}</span>
+      <span class="rl" style="text-align:right">${kUse(x.o)?kUse(x.o)+'件':'—'}</span>
+      <span>${ed&&K_FIXED.indexOf(x.k)<0?`<button class="btn small danger" data-kdel="1">消す</button>`:''}</span></div>`).join('')}</div>
+    ${lost.length?`<p class="note" style="color:var(--warn)">一覧に無い区分の工程・明細がある：${lost.map(esc).join('・')}。昔のデータの名前。そのままでも動くが、工程や明細を開いて選び直すと揃う。</p>`:''}
+    <p class="note" style="margin:10px 0 0">太字の付いた区分のうち、現地調査・清掃・検査・自社施工・鍵交換の5つは、台帳が中で特別に扱う。名前は変えられるが、消せない。足した区分は「工事」として扱う。</p>
+    ${ed?`<div class="askbtn" style="margin-top:12px"><button class="btn small" id="kAdd">＋ 職種を足す</button><span class="grow"></span><button class="btn small" id="kReset">やり直す</button><button class="btn small primary" id="kSave">保存する</button></div>`:''}</div>`;
+}
+function kSync(){ document.querySelectorAll('#kRows .krow').forEach(r=>{ const x=kEd&&kEd[+r.dataset.ki]; if(x){ x.n=r.querySelector('.kn').value.trim(); x.c=r.querySelector('.kc').value; } }); }
+/* 区分の名前を変える：工程・明細・発注・単価表・業者の職種・備考テンプレートを一緒に書き換える */
+function renameKinds(map){
+  const f=k=>map[k]!==undefined?map[k]:k; let n=0;
+  [DB.procs,DB.lines||[],DB.orders||[],DB.prices||[]].forEach(a=>a.forEach(x=>{ if(x.kind&&map[x.kind]!==undefined){ x.kind=map[x.kind]; n++; } }));
+  DB.vendors.forEach(v=>{ if(v.defKind&&map[v.defKind]!==undefined)v.defKind=map[v.defKind];
+    const ks=String(v.kinds||'').split(/[,、\s]+/).filter(Boolean); if(ks.some(k=>map[k]!==undefined))v.kinds=[...new Set(ks.map(f))].join(','); });
+  (DB.clients||[]).forEach(c=>{ if(Array.isArray(c.tpls)&&c.tpls.some(t=>t&&map[t.kind]!==undefined))c.tpls=c.tpls.map(t=>t&&map[t.kind]!==undefined?Object.assign({},t,{kind:map[t.kind]}):t); });
+  return n;
+}
+function kSave(){
+  kSync();
+  if(kEd.some(x=>!x.n)){ toast('名前が空の職種がある'); return; }
+  if(new Set(kEd.map(x=>x.n)).size!==kEd.length){ toast('同じ名前の職種が2つある'); return; }
+  if(kEd.some(x=>/[,、\s]/.test(x.n))){ toast('職種の名前に、空白や「、」は入れられない'); return; }
+  const kept=kEd.map(x=>x.o).filter(Boolean), gone=kList().map(x=>x.n).filter(n=>kept.indexOf(n)<0&&kUse(n));
+  if(gone.length){ toast(`「${gone.join('・')}」は、まだ使っている工程・明細・業者があるので消せない`); return; }
+  const map={}; kEd.forEach(x=>{ if(x.o&&x.o!==x.n)map[x.o]=x.n; });
+  if(Object.keys(map).some(o=>kEd.some(x=>x.n===o&&x.o!==o))&&Object.keys(map).length>1){ /* 入れ替え（A→B と B→A）でも、元の名前から1回で引くので混ざらない */ }
+  const n=Object.keys(map).length?renameKinds(map):0;
+  DB.kinds=kEd.map(x=>{ const o={n:x.n}; if(x.k)o.k=x.k; if(x.c)o.c=x.c; return o; }); kApply(); kEd=null;
+  if(typeof avOne!=='undefined'){ avOne=null; avCur=''; }
+  undoStack.length=0; save(); render();
+  toast(`職種を保存した${n?`（名前を変えた区分の工程・明細・発注など ${n}件も一緒に変えた）`:''}`);
 }
 /* ---- 設定：通知（業者への知らせ方：携帯の通知・メール）。メールの準備ができているかを確かめ、テスト送信できる。管理者だけ ---- */
 let ntSt=null;
@@ -3671,6 +3739,7 @@ function vMaster0(){
   if(mTab==='利用者')return mBar(oldN)+vUsers();
   if(mTab==='通知')return mBar(oldN)+vNotify();
   if(mTab==='ステータス')return mBar(oldN)+vSts();
+  if(mTab==='職種')return mBar(oldN)+vKinds();
   if(mTab==='単価')return vPrice();
   if(mTab==='発注先')mTab='顧客';   /* 発注先は「協力業者」メニューへ移した */
   if(false){
@@ -3688,7 +3757,7 @@ function vMaster0(){
         <td><input type="email" class="mv" data-f="email" value="${esc(v.email||'')}" placeholder="未登録" style="width:190px;height:28px;font-size:12px"></td>
         <td><select class="mv" data-f="taxable" style="height:28px;font-size:12.5px;${v.taxable===false?'border-color:var(--warn)':''}"><option value="1"${v.taxable!==false?' selected':''}>課税事業者</option><option value="0"${v.taxable===false?' selected':''}>免税（消費税なし）</option></select></td>
         <td><select class="mv" data-f="type" style="height:28px;font-size:12.5px">${opts(VTYPES,v.type||'外注')}</select></td>
-        <td><select class="mv" data-f="defKind" style="height:28px;font-size:12.5px">${opts(PKINDS,v.defKind||'内装')}</select></td>
+        <td><select class="mv" data-f="defKind" style="height:28px;font-size:12.5px">${opts(PKINDS,v.defKind||KK.naiso)}</select></td>
         <td style="text-align:center">${isInsp(v.defKind)?'<span class="note" style="margin:0">検査担当</span>'
           :`<input type="checkbox" class="mv" data-f="insp"${canInspect(v)?' checked':''} title="検査もする">`}</td>
         <td><input type="text" class="mv" data-f="inv" value="${esc(v.inv||'')}" placeholder="未取得"
@@ -3864,7 +3933,7 @@ function vAddDialog(){
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="dlg" style="max-width:480px;width:94vw"><h4>協力業者を登録</h4>
     <div class="fg cpform" style="grid-template-columns:1fr 1fr"><div class="full"><label class="fl">名前（台帳での呼び名）</label><input type="text" id="vaName" placeholder="例：◯◯内装"></div>
-      <div><label class="fl">区分</label><select id="vaType">${opts(VTYPES,'外注')}</select></div><div><label class="fl">職種</label><select id="vaKind">${opts(PKINDS,'内装')}</select></div></div>
+      <div><label class="fl">区分</label><select id="vaType">${opts(VTYPES,'外注')}</select></div><div><label class="fl">職種</label><select id="vaKind">${opts(PKINDS,KK.naiso)}</select></div></div>
     <p class="note" style="margin:8px 0 0">名前と職種だけで登録できる。連絡先・登録番号・振込先は、あとで業者のページで入れる。</p>
     <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes">登録する</button></div></div>`;
   el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
@@ -4459,7 +4528,7 @@ const VOL_DEF={madori:{'1R':1,'1K':1,'1DK':2,'1LDK':2,'2K':2,'2DK':3,'2LDK':3,'3
 const volCfg=()=>Object.assign({},VOL_DEF,((DB&&DB.cfg)||{}).volume||{});
 function volumeOf(c){
   const C=volCfg(), md=madoriOf(c), mp=C.madori[md.v]||0;
-  const self=linesOf(c.id).filter(l=>l.kind==='自社施工'&&+l.qty>0).length, sp=(C.self.find(([n])=>self>=n)||[0,0])[1];
+  const self=linesOf(c.id).filter(l=>l.kind===KK.own&&+l.qty>0).length, sp=(C.self.find(([n])=>self>=n)||[0,0])[1];
   const pt=mp+sp, size=(C.size.find(([n])=>pt>=n)||[0,'小'])[1];
   return {madori:md.v,guess:md.guess,self,points:pt,size};
 }
@@ -5050,14 +5119,14 @@ function addKind(cid,k,quiet){
 function addInspection(cid){
   const c=DB.cases.find(x=>x.id===cid); if(!c)return;
   const ps=procsOf(cid);
-  const base=ps.filter(p=>p.kind==='清掃'&&p.date).map(endOf).sort().pop()
+  const base=ps.filter(p=>p.kind===KK.clean&&p.date).map(endOf).sort().pop()
     ||lastDayOf(ps)||c.done||c.plan||'';
   snap(); DB.pseq++;
-  DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:'AW検査',who:M.kensa||'検査担当',
+  DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:KK.insp,who:M.kensa||'検査担当',
     date:base,amt:0,month:'',prog:''});
   recalcPlan(c);
   save(); render();
-  toast(`${c.prop||'現場'} に AW検査（${M.kensa||'検査担当'}${base?' '+md(base):''}）を入れた`, undo);
+  toast(`${c.prop||'現場'} に ${esc(KK.insp)}（${M.kensa||'検査担当'}${base?' '+md(base):''}）を入れた`, undo);
 }
 /* 手配ボード：職人の休みをその月ぶん入れる */
 function askOff(who,m){
@@ -5128,13 +5197,13 @@ function tipMove(x,y){
 }
 /* その工程の作業量：間取り・大きさ（大中小）と、その人が受け持つ明細（検査の人は自社施工、ほかはその区分の明細） */
 function workOf(p,c){
-  const ls=linesOf(c.id).filter(l=>!l.cut&&+l.qty>0&&(isInsp(p.kind)?l.kind==='自社施工':(l.kind===p.kind||(p.who&&l.who===p.who))));
+  const ls=linesOf(c.id).filter(l=>!l.cut&&+l.qty>0&&(isInsp(p.kind)?l.kind===KK.own:(l.kind===p.kind||(p.who&&l.who===p.who))));
   return {vol:volumeOf(c),ls};
 }
 function workHtml(p,c){
   const w=workOf(p,c), v=w.vol;
   const head=`間取り ${v.madori?esc(v.madori)+(v.guess?'（推測）':''):'未設定'}　大きさ <strong>${v.size}</strong>`;
-  const lab=isInsp(p.kind)?'自社施工':esc(p.kind)+'の明細';
+  const lab=isInsp(p.kind)?KK.own:esc(p.kind)+'の明細';
   const list=w.ls.slice(0,6).map(l=>`・${esc(l.name)} ${+l.qty}${esc(l.unit||'')}`).join('<br>');
   return `<span class="w">${head}</span><span class="w">${lab} <strong>${w.ls.length}</strong>件${w.ls.length?'<br>'+list+(w.ls.length>6?`<br>ほか${w.ls.length-6}件`:''):''}</span>`;
 }
@@ -5197,9 +5266,9 @@ function checkDrop(pid,who,ds){
   if(!isStaffJob(p.kind)&&clash(pid,who,days))w.push(`${days.length>1?md(ds)+'〜'+md(last):md(ds)} はすでに現場が入っている（1日2現場になる）`);
   const c=DB.cases.find(x=>x.id===p.case);
   if(c){const other=procsOf(c.id).filter(x=>x.id!==pid&&x.date);
-    if(p.kind==='清掃'&&other.some(x=>isSeko(x.kind)&&endOf(x)>ds))w.push('工事より前に清掃が来る');
-    if(isSeko(p.kind)&&other.some(x=>x.kind==='清掃'&&x.date<last))w.push('清掃より後に工事が来る');
-    if(isInsp(p.kind)&&other.some(x=>x.kind==='清掃'&&endOf(x)>ds))w.push('清掃より前にAW検査が来る');}
+    if(p.kind===KK.clean&&other.some(x=>isSeko(x.kind)&&endOf(x)>ds))w.push(`工事より前に${KK.clean}が来る`);
+    if(isSeko(p.kind)&&other.some(x=>x.kind===KK.clean&&x.date<last))w.push(`${KK.clean}より後に工事が来る`);
+    if(isInsp(p.kind)&&other.some(x=>x.kind===KK.clean&&endOf(x)>ds))w.push(`${KK.clean}より前に${KK.insp}が来る`);}
   return w;
 }
 function applyMove(pid,who,ds){
@@ -5237,9 +5306,9 @@ function dateWarn(pid,ds,de){
   if(p.who&&!isStaffJob(p.kind)&&clash(pid,p.who,days))
     w.push(`${p.who} は ${days.length>1?md(ds)+'〜'+md(last):md(ds)} に別の現場がある`);
   const other=procsOf(p.case).filter(x=>x.id!==pid&&x.date);
-  if(p.kind==='清掃'&&other.some(x=>isSeko(x.kind)&&endOf(x)>ds))w.push('工事より前に清掃が来る');
-  if(isSeko(p.kind)&&other.some(x=>x.kind==='清掃'&&x.date<last))w.push('清掃より後に工事が来る');
-  if(isInsp(p.kind)&&other.some(x=>x.kind==='清掃'&&endOf(x)>ds))w.push('清掃より前にAW検査が来る');
+  if(p.kind===KK.clean&&other.some(x=>isSeko(x.kind)&&endOf(x)>ds))w.push(`工事より前に${KK.clean}が来る`);
+  if(isSeko(p.kind)&&other.some(x=>x.kind===KK.clean&&x.date<last))w.push(`${KK.clean}より後に工事が来る`);
+  if(isInsp(p.kind)&&other.some(x=>x.kind===KK.clean&&endOf(x)>ds))w.push(`${KK.clean}より前に${KK.insp}が来る`);
   return w;
 }
 function tryDate(pid,ds,de,keep){
@@ -5350,6 +5419,12 @@ document.addEventListener('click',e=>{
     if(!c('button')&&(x=c('tr[data-pwho]'))){ pWho=x.dataset.pwho; pView='proc'; render(); return; } }
   if(e.target.id==='bCo'){ coBack=tab==='bill'?'bill':''; tab='master'; mTab='事業者情報'; render(); window.scrollTo(0,0); return; }
   if(e.target.id==='ntReload'){ ntSt=null; render(); return; }
+  if(e.target.id==='kAdd'){ kSync(); kEd.push({n:'',k:'',c:K_PAL[kEd.filter(x=>!x.k).length%K_PAL.length],o:''}); render(); const ins=document.querySelectorAll('#kRows .kn'); if(ins.length)ins[ins.length-1].focus(); return; }
+  if(e.target.id==='kReset'){ kEd=null; render(); return; }
+  if(e.target.id==='kSave'){ kSave(); return; }
+  if(e.target.dataset&&e.target.dataset.kmv){ kSync(); const i=+e.target.closest('.krow').dataset.ki, j=i+(+e.target.dataset.kmv); if(j>=0&&j<kEd.length){ const t=kEd[i]; kEd[i]=kEd[j]; kEd[j]=t; } render(); return; }
+  if(e.target.dataset&&e.target.dataset.kdel){ kSync(); const i=+e.target.closest('.krow').dataset.ki, x=kEd[i], n=kUse(x.o);
+    if(n){ toast(`「${x.o}」は、工程・明細・業者などで ${n}件 使っている。先にそちらを別の職種に変えてから消す`); return; } kEd.splice(i,1); render(); return; }
   if(e.target.id==='stAdd'){ stSync(); const i=stEd.findIndex(x=>x.k==='done'); stEd.splice(i<0?stEd.length:i,0,{n:'',k:'',o:''}); render(); const ins=document.querySelectorAll('#stRows .stn'); if(ins[i<0?ins.length-1:i])ins[i<0?ins.length-1:i].focus(); return; }
   if(e.target.id==='stReset'){ stEd=null; render(); return; }
   if(e.target.id==='stSave'){ stSave(); return; }
@@ -5361,7 +5436,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='coSave'){ const o={}; CO_F.forEach(([k])=>{ o[k]=document.getElementById('co_'+k).value.trim(); }); DB.co=o; save(); render(); toast('事業者情報を保存した'); return; }
   if(e.target.id==='uAdd'){ const em=document.getElementById('uEmail').value.trim(); if(!em||em.indexOf('@')<0){ toast('メールアドレスを入れてください'); return; }
     userSave(em,document.getElementById('uName').value.trim(),document.getElementById('uRole').value,document.getElementById('uFin').checked,em+' を登録した'); return; }
-  { const mt=e.target.closest&&e.target.closest('[data-mtab2]'); if(mt){ mTab=mt.dataset.mtab2; mQ=''; if(mTab!=='事業者情報')coBack=''; if(mTab==='利用者')uList=null; if(mTab==='通知')ntSt=null; stEd=null; render(); return; } }
+  { const mt=e.target.closest&&e.target.closest('[data-mtab2]'); if(mt){ mTab=mt.dataset.mtab2; mQ=''; if(mTab!=='事業者情報')coBack=''; if(mTab==='利用者')uList=null; if(mTab==='通知')ntSt=null; stEd=null; kEd=null; render(); return; } }
   if(e.target.id==='bBack'){ bOpen=''; render(); return; }
   if(tab==='bill'){ const t=e.target, c=q=>t.closest&&t.closest(q); let x;
     if((x=c('[data-bmode]'))){ bMode=x.dataset.bmode; bOpen=''; if(bMode==='range'&&bView==='year')bView='client'; render(); return; }
@@ -5429,7 +5504,7 @@ document.addEventListener('click',e=>{
     addLines(oCase,parseLines(SAMPLE));render();toast('例を5行入れた（コンクルーの実物から）',undo);return;}
   if(e.target.id==='addLine'&&oCase){
     snap(); DB.lseq++;
-    DB.lines.push({id:'L'+DB.lseq+DEV,case:oCase,name:'',spec:'',qty:1,unit:'式',sell:0,price:0,kind:'内装',who:'',memo:'',order:''});
+    DB.lines.push({id:'L'+DB.lseq+DEV,case:oCase,name:'',spec:'',qty:1,unit:'式',sell:0,price:0,kind:KK.naiso,who:'',memo:'',order:''});
     save(); render();
     const i3=document.querySelector('tr[data-l]:last-child .li[data-lf="name"]'); if(i3)i3.focus();
     return;}
@@ -5512,7 +5587,7 @@ document.addEventListener('click',e=>{
     pShift=(+t.slice(0,4)-+base.slice(0,4))*12+(+t.slice(5,7)-+base.slice(5,7));
     render();return;}
   if(e.target.id==='addProc2'&&pCase){
-    snap(); DB.pseq++; DB.procs.push({id:'Q'+DB.pseq+DEV,case:pCase,kind:'清掃',who:'',date:'',end:'',amt:0,month:'',prog:''});
+    snap(); DB.pseq++; DB.procs.push({id:'Q'+DB.pseq+DEV,case:pCase,kind:KK.clean,who:'',date:'',end:'',amt:0,month:'',prog:''});
     save(); render(); return;}
   const btd=e.target.closest('table.bd td.c[data-who]');
   if(btd&&!e.target.closest('.chip')&&tab==='board'){askBoardAdd(btd.dataset.who,btd.dataset.day);return;}
@@ -5535,7 +5610,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='hideOn'){ if(confirm(`今ある案件 ${DB.cases.length.toLocaleString()} 件を、このブラウザの画面から隠します。\nデータは消えません。これから作る案件だけが表示されます。\n「全部表示に戻す」でいつでも戻せます。`))setHideOld(true); return; }
   if(e.target.id==='hideOff'){ setHideOld(false); return; }
   if(e.target.id==='addProc'&&selCase){
-    snap(); DB.pseq++; DB.procs.push({id:'Q'+DB.pseq+DEV,case:selCase,kind:'清掃',who:'',date:'',end:'',amt:0,month:'',prog:''});
+    snap(); DB.pseq++; DB.procs.push({id:'Q'+DB.pseq+DEV,case:selCase,kind:KK.clean,who:'',date:'',end:'',amt:0,month:'',prog:''});
     save(); render(); return;}
   const del=e.target.closest('[data-del]'); if(del){
     const dp=DB.procs.find(p=>p.id===del.dataset.del);
@@ -5601,7 +5676,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='addRow'){
     snap();
     if(mTab==='単価'){DB.prseq++; DB.prices.unshift({id:'PR'+DB.prseq+DEV,name:'',kind:'',unit:'式',price:0,who:'',client:'',memo:''});}
-    else if(mTab==='発注先')DB.vendors.unshift({name:uniqName('新しい発注先',DB.vendors),full:'',inv:'',type:'外注',defKind:'内装',close:30,site:30,bank:'',src:'手で追加'});
+    else if(mTab==='発注先')DB.vendors.unshift({name:uniqName('新しい発注先',DB.vendors),full:'',inv:'',type:'外注',defKind:KK.naiso,close:30,site:30,bank:'',src:'手で追加'});
     else DB.clients.unshift({name:uniqName('新しい顧客',DB.clients),full:'',method:'弊社仕様',close:31,site:30,mail:'',note:'',src:'手で追加'});
     mQ=''; save(); render();
     const i2=document.querySelector(mTab==='単価'?'.mp[data-f="name"]':mTab==='発注先'?'.mv[data-f="name"]':'.mc[data-f="name"]');
@@ -5640,7 +5715,7 @@ document.addEventListener('click',e=>{
   const ap=e.target.closest('[data-addcost]');
   if(ap){const cid=ap.dataset.addcost; const c=DB.cases.find(x=>x.id===cid);
     snap(); DB.pseq++;
-    DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:'清掃',who:'',date:c?(c.done||c.plan||''):'',amt:0,month:'',prog:''});
+    DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:KK.clean,who:'',date:c?(c.done||c.plan||''):'',amt:0,month:'',prog:''});
     save(); render(); return;}
   const ch=e.target.closest('.chip[data-p]'); if(ch){
     const p=DB.procs.find(x=>x.id===ch.dataset.p);
@@ -5714,7 +5789,7 @@ document.addEventListener('change',e=>{
   if(el.dataset&&el.dataset.vf&&tab==='vendor'&&vpId){ const v=DB.vendors.find(x=>x.id===vpId); if(!v)return; const f=el.dataset.vf; snap('vendor:'+v.id+':'+f);
     if(f==='close'||f==='site')v[f]=+el.value||30; else if(f==='taxable')v[f]=el.value!=='0';
     else if(f==='payM'||f==='payD'){ const t=vPayTerm(v.name); v.payM=f==='payM'?+el.value:t.m; v.payD=f==='payD'?Math.min(31,Math.max(1,+el.value||31)):t.d; }
-    else if(f==='insp'){ const ks=String(v.kinds||'').split(/[,、\s]+/).filter(k=>k&&!isInsp(k)); if(el.checked)ks.push('AW検査'); v.kinds=ks.join(','); }
+    else if(f==='insp'){ const ks=String(v.kinds||'').split(/[,、\s]+/).filter(k=>k&&!isInsp(k)); if(el.checked)ks.push(KK.insp); v.kinds=ks.join(','); }
     else if(f==='kindOn'){ let ks=vendorKinds(v); const k=el.value; if(el.checked){ if(ks.indexOf(k)<0)ks.push(k); } else ks=ks.filter(x=>x!==k);
       if(!ks.length){ toast('職種は、1つは選んでください'); renderSoon(); return; }
       if(ks.indexOf(v.defKind)<0)v.defKind=ks[0]; v.kinds=ks.filter(x=>x!==v.defKind).join(','); }
@@ -5725,7 +5800,7 @@ document.addEventListener('change',e=>{
     const tr=el.closest('[data-v]'); const v=vendorOf(tr.dataset.v); if(!v)return;
     const f=el.dataset.f, old=v.name; snap('vendor:'+old+':'+f);
     if(f==='close'||f==='site')v[f]=+el.value||30; else if(f==='email')v[f]=el.value.trim(); else if(f==='taxable')v[f]=el.value!=='0';
-    else if(f==='insp'){ const ks=String(v.kinds||'').split(/[,、\s]+/).filter(k=>k&&!isInsp(k)); if(el.checked)ks.push('AW検査'); v.kinds=ks.join(','); }
+    else if(f==='insp'){ const ks=String(v.kinds||'').split(/[,、\s]+/).filter(k=>k&&!isInsp(k)); if(el.checked)ks.push(KK.insp); v.kinds=ks.join(','); }
     else v[f]=el.value;
     if(f==='name'&&el.value&&el.value!==old){
       if(DB.vendors.some(x=>x!==v&&x.name===el.value)){ v.name=old; toast(`「${el.value}」は既にある`); renderSoon(); return; }

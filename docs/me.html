@@ -444,6 +444,7 @@ async function load(){
     if(error){ list.innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; return; }
     if(!data||!data.length){ list.innerHTML='<div class="err">リンクが無効です。会社に確認してください。</div>'; return; }
     ME=data[0]; document.getElementById('who').textContent=ME.name+' さん'; }
+  await loadKinds();
   loadAll();   /* ホーム・案件も同じ中身に合わせる（この期間に工程が無いときも） */
   if(!PLAN)loadPlan();
   const [a,b]=span();
@@ -487,7 +488,10 @@ async function load(){
 }
 /* ---- 検査：ボリューム（間取り＋自社施工）・その日の件数・回る順番 ---- */
 let INS={};
-const isInspK=k=>k==='AW検査'||k==='検査';
+/* その会社の職種の一覧（名前 → 役目）。会社が区分の名前を変えていても、検査・写真の区分が合うように */
+let KROLE={};
+async function loadKinds(){ try{ const {data}=await sb.rpc('my_kinds',{p_token:token}); KROLE={}; (Array.isArray(data)?data:[]).forEach(x=>{ if(x&&x.n&&x.k)KROLE[x.n]=x.k; }); }catch(e){} }
+const isInspK=k=>k==='AW検査'||k==='検査'||KROLE[k]==='insp';
 const VOL_DEF={madori:{'1R':1,'1K':1,'1DK':2,'1LDK':2,'2K':2,'2DK':3,'2LDK':3,'3K以上':4},self:[[10,3],[4,2],[1,1]],size:[[5,'大'],[3,'中'],[0,'小']]};
 const normMadori=v=>{ v=String(v||'').replace('SLDK','LDK'); return /^[3-9]/.test(v)?'3K以上':v; };
 function volOf(x){
@@ -580,6 +584,7 @@ function repBox(p){
 let RP=null;   /* {pid, keep:[以前の形で報告に付けた写真の場所]} */
 /* ---- 写真（案件の写真台帳。工程ごとに入れる） ---- */
 const PCATS=['現地調査','清掃','クロス貼替','リペア','水道設備','電気設備','その他','完了検査','是正'], PHASED=['清掃','クロス貼替','リペア','水道設備','電気設備','是正'];
+const CAT_ROLE={survey:'現地調査',clean:'清掃',naiso:'クロス貼替',repair:'リペア',suido:'水道設備',denki:'電気設備',insp:'完了検査'};
 const CAT_OF={'現地調査':'現地調査','清掃':'清掃','内装':'クロス貼替','リペア補修':'リペア','水道設備':'水道設備','電気設備':'電気設備','AW検査':'完了検査'};
 /* 前・後の呼び方：是正は「是正前・是正後」、ほかは「施工前・施工後」 */
 const phLabel=(cat,ph)=>ph?(cat==='是正'?'是正':'施工')+ph:'';
@@ -601,7 +606,7 @@ async function openReport(pid){
 }
 async function openPhotos(pid){
   const p=ROWS[pid]; if(!p)return;
-  PS={pid,cat:CAT_OF[p.kind]||'その他',phase:'前',ups:[],mine:[]};
+  PS={pid,cat:CAT_OF[p.kind]||CAT_ROLE[KROLE[p.kind]]||'その他',phase:'前',ups:[],mine:[]};
   document.getElementById('pProp').textContent=`${p.prop}　${p.kind||''}`;
   document.getElementById('pm').hidden=false;
   drawPS(); await loadMine();

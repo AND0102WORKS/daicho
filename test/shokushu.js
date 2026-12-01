@@ -7,7 +7,7 @@ const VT='aa11bb22cc33dd44ee55ff66';
   // 長沼：清掃（主）＋AW検査。検査の工程と、自社施工・内装の明細、内装の工程・単価・備考テンプレートを入れておく
   await q("update vendors set token=$1, active=true, def_kind='清掃', kinds='AW検査' where id='V1'",[VT]);
   await q("insert into cases(id,client,prop,kind,st,live,sales,madori) values ('CK1','日本財託','職種見本 101','工事一式','受注',true,100000,'1K')");
-  await q("insert into procs(id,case_id,kind,who,start_date,end_date,amt,ask) values ('PK1','CK1','AW検査','長沼俊介',current_date,current_date,0,'打診中'),('PK2','CK1','内装','FORCE-ONE',current_date,current_date,30000,''),('PK3','CK1','清掃','長沼俊介',current_date,current_date,20000,'')");
+  await q("insert into procs(id,case_id,kind,who,start_date,end_date,amt,ask) values ('PK1','CK1','AW検査','長沼俊介',current_date,current_date,0,'打診中'),('PK2','CK1','内装','FORCE-ONE',current_date,current_date,30000,''),('PK3','CK1','清掃','長沼俊介',current_date,current_date,20000,''),('PK4','CK1','AW検査','長沼俊介',current_date,current_date,0,'')");
   await q("insert into lines(id,case_id,no,name,qty,unit,sell,price,kind) values ('LKA','CK1',1,'巾木の補修',2,'か所',3000,0,'自社施工'),('LKB','CK1',2,'クロス貼替',20,'m2',1200,900,'内装')");
   await q("insert into prices(id,name,kind,unit,price) values ('PRK1','クロス貼替 量産','内装','m2',900)");
   await q(`update clients set tpls='[{"id":"T1","title":"内装の注意","body":"養生をする","kind":"内装","always":false}]' where name='日本財託'`);
@@ -55,7 +55,7 @@ const VT='aa11bb22cc33dd44ee55ff66';
   ok('工程を組む：区分の選択肢が新しい一覧になる', (await p.$$eval('#main select option',a=>a.map(o=>o.textContent))).includes('防水'));
   // データベース側：業者ページ用の関数が、役目で見る
   const ins=await q("select * from my_inspections($1,current_date,current_date)",[VT]), ask=await q("select * from my_ask_items($1)",[VT]);
-  ok('DB：名前を変えた検査の工程が「検査」として出る。自社施工の明細の行数も数える', ins.length===1&&ins[0].proc_id==='PK1'&&ins[0].self_lines===1&&ins[0].works.every(x=>x.kind!=='完了検査'), ins);
+  ok('DB：名前を変えた検査の工程が「検査」として出る。自社施工の明細の行数も数える', ins.length===2&&ins.every(x=>x.self_lines===1)&&ins.map(x=>x.proc_id).sort().join()==='PK1,PK4', ins);
   ok('DB：検査の打診には、自社施工（名前を変えたあと）の明細が出る', ask.length===1&&ask[0].items.length===1&&ask[0].items[0].name==='巾木の補修', ask);
   const kr=await one("select kind_role('hq','完了検査') a, kind_role('hq','防水') b, kind_name('hq','own') c, kind_role('hq','検査') d");
   ok('DB：役目の引き当て（名前を変えた検査＝insp・足した職種＝役目なし・自社施工の今の名前・昔の「検査」＝insp）', kr.a==='insp'&&kr.b===''&&kr.c==='社内作業'&&kr.d==='insp', kr);
