@@ -5,6 +5,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const one=async(s,p)=>(await q(s,p))[0];
   await q("insert into clients(id,name,full_name) values ('CL2','見本不動産','株式会社 見本不動産')");
   await q("insert into cases(id,client,prop,kind,st,live,sales,done) values ('CK2','日本財託','見本ハイツ 201','清掃','完工',true,50000,current_date)");
+  await q("update cases set plan=current_date where id='C1302'");   // 見本の案件の完了予定を今月にする（月が変わっても「今月の請求」に入るように）
   await q("insert into lines(id,case_id,name,qty,unit,sell,price,kind) values ('LK1','C1302','ルームクリーニング',1,'式',30000,22000,'清掃')");
   const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
   const b=await chromium.launch({args:['--no-proxy-server']}); const p=await b.newPage({viewport:{width:1440,height:900},deviceScaleFactor:2});

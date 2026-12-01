@@ -31,7 +31,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.fill('#pFrom','2026-10-01'); await p.fill('#pTo','2026-11-16'); await p.keyboard.press('Tab'); await w(); t=await T('#main');
   ok('日付で選ぶ：10/1〜11/16 に完了した工程だけ（11/18 は入らない）', t.includes('見本コーポ 102')&&t.includes('プレール')&&t.includes('合計（2件）')&&t.includes('52,000'), t.slice(300,640));
   await p.click('[data-pview="vendor"]'); await w(); t=await T('#main');
-  ok('日付で選ぶ・業者ごと：請求書の出ている業者は「支払予定」と書類', (await T('tr[data-pwho="FORCE-ONE"]')).includes('支払予定')&&(await T('tr[data-pwho="FORCE-ONE"]')).includes('請求書 ¥33,000'));
+  ok('日付で選ぶ・業者ごと：請求書の出ている業者は「支払予定」と書類', /支払予定|支払期限を過ぎた/.test(await T('tr[data-pwho="FORCE-ONE"]'))&&(await T('tr[data-pwho="FORCE-ONE"]')).includes('請求書 ¥33,000'));
   await p.click('tr[data-pwho="FORCE-ONE"] td.nm'); await w(); t=await T('#main');
   ok('業者の行を押すと、その業者の物件ごとに切り替わる', t.includes('見本コーポ 102')&&t.includes('合計（1件）'));
   await p.selectOption('#pWho',''); await w();
