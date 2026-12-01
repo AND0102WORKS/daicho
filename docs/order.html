@@ -214,6 +214,7 @@ async function load(){
   const {data,error}=await sb.rpc('order_view',{p_token:token});
   if(error||!data||!data.length){ el.innerHTML='<div class="err">発注書が見つかりません。リンクを確認してください。</div>'; return; }
   O=data[0]; const ls=O.lines||[];
+  const NP=ls.length>0&&ls.every(l=>l.np)||(!ls.length&&/検査/.test(O.kind||''));   /* 金額を載せない発注書（検査）：その現場の全体の工事を、金額なしで並べる */
   const amt=l=>Math.round((+l.qty||0)*(+l.price||0));
   const taxable=O.taxable!==false;   // 発注先が免税事業者なら消費税を足さない
   const sub=ls.reduce((a,l)=>a+amt(l),0), tax=taxable?Math.round(sub*0.1):0;
@@ -224,30 +225,32 @@ async function load(){
   document.title=['発注書',O.order_no,O.prop].filter(Boolean).join('_');   // PDF 保存時のファイル名になる
   el.innerHTML=`<div class="top"><h1>発注書</h1><div class="no"><span class="k">発注No.</span><b>${esc(O.order_no||'—')}</b></div></div>
     <div class="party">
-      <div><div class="to">${esc(O.who)} 様</div><div class="lead">下記のとおり発注いたします。</div></div>
+      <div><div class="to">${esc(O.who)} 様</div><div class="lead">${NP?'下記の現場の検査をお願いいたします。この現場の全体の工事は、下の一覧のとおりです。':'下記のとおり発注いたします。'}</div></div>
       <div class="from"><div class="k">発注元</div><b>アンドワークス株式会社</b><br>東京都江戸川区</div>
     </div>
     <div class="band">
-      <div class="amount"><span class="k">発注金額 <small>${taxable?'（税込）':'（消費税なし）'}</small></span><span class="v">${yen(sub+tax)}</span></div>
+      ${NP?`<div class="amount"><span class="k">ご依頼</span><span class="v" style="font-size:20px">${esc(O.kind||'検査')}</span></div>`:`<div class="amount"><span class="k">発注金額 <small>${taxable?'（税込）':'（消費税なし）'}</small></span><span class="v">${yen(sub+tax)}</span></div>`}
       <div class="info">${info.map(r=>`<div class="kv${r[0]==='鍵情報'?' wide':''}"><div class="k">${r[0]}</div><div class="v">${esc(r[1])}</div></div>`).join('')}</div>
     </div>
     ${O.naiyo||O.memo?`<div class="notes">${O.naiyo?`<div class="box"><div class="k">工事内容</div><div class="memo">${esc(O.naiyo)}</div></div>`:''}${O.memo?`<div class="box"><div class="k">備考</div><div class="memo">${esc(O.memo)}</div></div>`:''}</div>`:''}
-    <table class="lines"><thead><tr><th>場所</th><th>内容</th><th class="r">数量</th><th class="c">単位</th><th class="r">単価</th><th class="r">金額</th></tr></thead><tbody>
+    ${NP?`<table class="lines"><thead><tr><th>区分</th><th>場所</th><th>内容（この現場の全体の工事）</th><th class="r">数量</th><th class="c">単位</th></tr></thead><tbody>
+      ${ls.map(l=>`<tr><td>${esc(l.kind||'')}</td><td>${esc(l.spec||'')}</td><td>${esc(l.name)}${l.memo?`<div class="sub">${esc(l.memo)}</div>`:''}</td><td class="r">${+l.qty||0}</td><td class="c">${esc(l.unit||'式')}</td></tr>`).join('')||'<tr><td colspan="5">（明細はまだありません。工程表をご覧ください）</td></tr>'}
+    </tbody></table>`:`<table class="lines"><thead><tr><th>場所</th><th>内容</th><th class="r">数量</th><th class="c">単位</th><th class="r">単価</th><th class="r">金額</th></tr></thead><tbody>
       ${ls.map(l=>`<tr class="${+l.qty>0?'':'cut'}"><td>${esc(l.spec||'')}</td><td>${esc(l.name)}${l.memo?`<div class="sub">${esc(l.memo)}</div>`:''}</td>
         <td class="r">${+l.qty||0}</td><td class="c">${esc(l.unit||'式')}</td><td class="r">${yen(l.price)}</td><td class="r">${yen(amt(l))}</td></tr>`).join('')||'<tr><td colspan="6">（明細なし）</td></tr>'}
-    </tbody></table>
+    </tbody></table>`}
     <div class="foot">
       <div class="accept ${acc?'':'print-only'}"><div class="t">承諾欄</div>
         ${acc?`<div class="done">上記の内容を承諾しました。　承諾日時：${esc(accAt)}（オンラインで記録）</div>`
           :`<div>上記の内容を承諾します。</div><div class="f"><div>承諾日　　　　年　　　月　　　日</div><div class="name"><span>氏名（会社名）</span><span>印</span></div></div>`}
       </div>
-      <table class="tot"><tbody>
+      ${NP?'<div style="font-size:12px;color:#555;align-self:flex-end">この発注書に、金額は載りません。</div>':`<table class="tot"><tbody>
         ${taxable?`<tr><th>小計（税抜）</th><td class="r">${yen(sub)}</td></tr>
         <tr><th>消費税（10%）</th><td class="r">${yen(tax)}</td></tr>
         <tr class="sum"><th>合計（税込）</th><td class="r">${yen(sub+tax)}</td></tr>`
         :`<tr class="sum"><th>合計</th><td class="r">${yen(sub)}</td></tr>
         <tr><th colspan="2" style="font-weight:400;font-size:11px">免税事業者として、消費税を含まない金額で発注しています</th></tr>`}
-      </tbody></table>
+      </tbody></table>`}
     </div>
     ${schedule(O)}
     <div class="guide">この発注書の内容で承諾いただける場合は、下のお名前を入れて「承諾する」を押してください。承諾の日時が発注元に記録されます。</div>

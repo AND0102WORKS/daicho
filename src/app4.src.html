@@ -2245,6 +2245,7 @@ function orderPanel(c){
       <button class="btn small" id="addLine">＋ 1行足す</button>
       ${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length?`<button class="btn small" id="applyPrice">単価表から原価を入れる（${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length}行）</button>`:''}
       ${selIds.length?'':(free.length?'<span class="note" style="margin:0">行の左の□にチェックを入れると、その行で発注を作れる。区分の見出しの「この区分で発注」でも作れる。</span>':'')}
+      ${inspFree(c.id).map(p=>`<button class="btn small" data-inspord="${p.id}" title="金額は載せない。この現場の全体の工事と工程表が載る">${esc(p.kind)}の発注書を作る（${esc(p.who)}${p.date?' '+md(p.date):''}）</button>`).join('')}
       <span class="grow"></span>
       ${ods.length?`<button class="btn small" id="oJump" title="この案件の発注の一覧（下）へ">この案件の発注 ${ods.length}件 ↓</button>`:''}</div>${bar}</div>`;
   return head+estPanel(c,sellSum)+tools+table+foot+olist;
@@ -2321,7 +2322,7 @@ function askOrder(cid,who0){
   const whos=[...new Set(sel.map(l=>l.who).filter(Boolean))];
   const who1=who0||(whos.length===1?whos[0]:'');
   const k1=kinds.filter(Boolean)[0]||'';
-  const pick=(who1&&freeP.find(p=>p.who===who1))||freeP.find(p=>p.kind===k1&&(!p.who||!who1||p.who===who1))||freeP.find(p=>p.kind===k1)||freeP.find(p=>p.who&&p.date)||freeP[0]||null;
+  const pick=(who1&&freeP.find(p=>p.who===who1))||freeP.find(p=>p.kind===k1&&(!p.who||!who1||p.who===who1))||freeP.find(p=>p.kind===k1)||(k1?null:(freeP.find(p=>p.who&&p.date)||freeP[0]))||null;   /* 行に区分があるのに、その区分の工程が無いときは選ばない（別の業者・別の区分の発注になってしまうのを防ぐ） */
   const vd=who1?vendorOf(who1):null;
   const P=p=>p?{who:p.who||who1,kind:p.kind,start:p.date||base,end:p.end||p.date||base}
               :{who:who1,kind:k1||(vd&&vd.defKind)||KK.naiso,start:base,end:base};
@@ -2375,6 +2376,15 @@ function askOrder(cid,who0){
     if(f.end&&f.start&&f.end<=f.start)f.end='';
     el.remove(); createOrder(cid,ids,f);};
 }
+/* 検査（AW検査）の発注書：金額は載せない。その現場の全体の工事（全部の明細・全部の工程）が分かるもの。検査の工程から作る */
+const inspFree=cid=>procsOf(cid).filter(p=>isInsp(p.kind)&&!p.order&&p.who);
+function askInspOrder(cid,pid){
+  const c=DB.cases.find(x=>x.id===cid), p=DB.procs.find(x=>x.id===pid); if(!c||!p)return;
+  const n=linesOf(cid).filter(l=>!l.cut&&+l.qty>0).length;
+  if(!confirm(`${p.who} さんに、${p.kind}の発注書を作りますか？\n\n・金額は載りません\n・この現場の全体の工事（明細 ${n}行）と工程表が載ります\n・日付：${p.date?spanLabel(p):'未定'}`))return;
+  createOrder(cid,[],{who:p.who,kind:p.kind,start:p.date||'',end:p.end&&p.end>p.date?p.end:'',due:p.date?addDays(p.date,-1):'',
+    naiyo:`${p.kind}（この現場の全体の工事は、下の一覧のとおり）`,memo:tplDefault(cid,p.kind),proc:p.id});
+}
 async function createOrder(cid,ids,f,quiet){
   const c=DB.cases.find(x=>x.id===cid);
   if(!quiet)snap();
@@ -2388,7 +2398,7 @@ async function createOrder(cid,ids,f,quiet){
   DB.lines.forEach(l=>{ if(ids.indexOf(l.id)>=0){l.order=oid;l.who=f.who;l.kind=f.kind;} });
   /* 「工程を組む」で作った工程があればそれに紐づける（期間を直していればそちらを正にする）。無ければ新しく1本作る */
   const p=f.proc?DB.procs.find(x=>x.id===f.proc&&x.case===cid&&!x.order):null;
-  if(p){ p.order=oid; p.who=f.who; p.kind=f.kind; p.date=f.start; p.end=f.end; p.amt=Math.round(amt); }
+  if(p){ p.order=oid; p.who=f.who; p.kind=f.kind; p.date=f.start; p.end=f.end; if(ids.length)p.amt=Math.round(amt); }   /* 明細の無い発注（検査）は、工程の金額をそのままにする */
   else { DB.pseq++;
     DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:f.kind,who:f.who,date:f.start,end:f.end,
       amt:Math.round(amt),month:'',prog:'',order:oid,auto:1}); }
@@ -2496,14 +2506,15 @@ function orderMessage(o,c,v){
   const body=[`${v.full||o.who||''} 様`,'','いつもお世話になっております。アンドワークスです。',
     '下記の工事を発注いたします。リンク先で内容をご確認のうえ、「承諾」を押してください。','',
     `発注No：${o.no}`,`現場：${c.prop||''}`,`工期：${o.start?spanLabel({date:o.start,end:o.end}):'未定'}`,
-    orderTaxable(o)?`金額：${yen(inc(amt))}（税込）`:`金額：${yen(amt)}（消費税なし）`, ...(o.due?[`回答期限：${o.due}`]:[]),'',
+    ...(isInsp(o.kind)?[]:[orderTaxable(o)?`金額：${yen(inc(amt))}（税込）`:`金額：${yen(amt)}（消費税なし）`]), ...(o.due?[`回答期限：${o.due}`]:[]),'',
     `発注書：${orderLink(o)}`, ...(v.token?['',`これまでの発注の一覧（承諾待ち・工程）：${vendorLink(v)}`]:[]),'','アンドワークス株式会社'].join('\n');
   return {subject,body};
 }
 function orderSheet(oid){
   const o=DB.orders.find(x=>x.id===oid); if(!o)return;
   const c=DB.cases.find(x=>x.id===o.case)||{};
-  const ls=orderLines(oid), amt=ls.reduce((a,l)=>a+lineAmt(l),0);
+  const NP=isInsp(o.kind);   /* 検査の発注書：金額は載せず、この現場の全体の工事を並べる */
+  const ls=NP?linesOf(o.case).filter(l=>!l.cut&&+l.qty>0&&String((l.name||'')+(l.spec||'')).trim()):orderLines(oid), amt=NP?0:ls.reduce((a,l)=>a+lineAmt(l),0);
   const v=vendorOf(o.who)||{};
   const el=document.createElement('div'); el.className='ask';
   el.addEventListener('click',e=>{ if(e.target.id!=='osMemoSave')return; snap(); o.memo=el.querySelector('#osMemo').value.trim(); save(); el.remove(); orderSheet(oid); toast('備考を保存した'); });   /* 下書きのあいだは備考を直せる */
@@ -2518,7 +2529,13 @@ function orderSheet(oid){
       <b>工事内容</b><span>${esc(o.naiyo||'—')}</span>
       <b>伝達事項</b><span style="white-space:pre-wrap">${esc(o.memo||'—')}</span>
       <b>回答期限</b><span>${esc(o.due||'—')}</span></div>
-    <table><thead><tr><th style="width:30px">No</th><th>明細名</th><th class="r">数量</th><th>単位</th>
+    ${NP?`<table><thead><tr><th style="width:30px">No</th><th style="width:92px">区分</th><th>この現場の全体の工事（金額は載せない）</th><th class="r">数量</th><th>単位</th><th>備考</th></tr></thead><tbody>
+      ${ls.map((l,i)=>`<tr><td>${i+1}</td><td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:''}</td><td>${esc(l.name)}${l.spec?'<br><small>'+esc(l.spec)+'</small>':''}</td>
+        <td class="r">${+l.qty||0}</td><td>${esc(l.unit||'式')}</td><td>${esc(l.memo||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="note">この案件に明細がまだ無い。業者の発注書には、工程表だけが載る</td></tr>'}
+    </tbody></table>
+    <p class="amt" style="font-weight:400;font-size:13px">この発注書に、金額は載りません（${esc(o.kind)}）。業者の画面には、この一覧と、全体の工程表が出ます。</p>
+    <p class="note">アンドワークス株式会社</p>`
+    :`<table><thead><tr><th style="width:30px">No</th><th>明細名</th><th class="r">数量</th><th>単位</th>
       <th class="r">単価</th><th class="r">金額</th><th>備考</th></tr></thead><tbody>
       ${ls.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.name)}${l.spec?'<br><small>'+esc(l.spec)+'</small>':''}</td>
         <td class="r">${costQty(l)}</td><td>${esc(costUnit(l))}</td><td class="r">${yen(l.price)}</td>
@@ -2526,7 +2543,7 @@ function orderSheet(oid){
     </tbody></table>
     <p class="amt">${orderTaxable(o)?`小計 ${yen(amt)}　消費税 ${yen(Math.round(amt*0.1))}　合計 ${yen(inc(amt))}`
       :`合計 ${yen(amt)}　<small style="font-weight:400">（発注先が免税事業者のため消費税なし）</small>`}</p>
-    <p class="note">支払条件：${esc(payTerm(v))}<br>アンドワークス株式会社</p>
+    <p class="note">支払条件：${esc(payTerm(v))}<br>アンドワークス株式会社</p>`}
     ${o.st==='下書き'?`<div class="osmemo">${memoBox(o.case,o.memo||'','osMemo',o.kind)}<div class="askbtn" style="margin-top:6px"><span class="note" style="margin:0">下書きのあいだは、備考を直せる</span><button class="btn small primary" id="osMemoSave">備考を保存</button></div></div>`:''}
     <div class="askbtn obact" style="flex-wrap:wrap;gap:6px">
       ${o.st==='下書き'?`<button class="btn primary" id="oSent" title="発注書を業者ページに出す。業者が見て「承諾」を押せるようになる。状態が「送付済」になる">発注</button>`:''}
@@ -5760,6 +5777,7 @@ document.addEventListener('click',e=>{
     const c=DB.cases.find(x=>x.id===dn.dataset.done);
     if(c){snap(); if(c.done)setDone(c,''); else setDone(c,planOf(c)||fmtD(new Date()));
       save();render();} return;}
+  { const io=e.target.closest&&e.target.closest('[data-inspord]'); if(io){ const p=DB.procs.find(x=>x.id===io.dataset.inspord); if(p)askInspOrder(p.case,p.id); return; } }
   if(e.target.id==='oJump'){ const x=document.getElementById('oList'); if(x)x.scrollIntoView({behavior:'smooth',block:'start'}); return; }
   if(e.target.id==='addCase'){ newCaseForm(); return; }
   if(e.target.id==='bulkCase'){ bulkForm(); return; }
