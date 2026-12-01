@@ -981,6 +981,9 @@ function stApply(){
   const i=STATUS.indexOf(SK.done); DONE_ST.length=0; STATUS.forEach((s,j)=>{ if(j>=i)DONE_ST.push(s); });
 }
 const stCls=s=>{ const i=STATUS.indexOf(s); return DONE_ST.indexOf(s)>=0?'done':(i>=0&&i<=STATUS.indexOf(SK.quote)?'new':'wip'); };
+/* 立会の種類（依頼元の一覧表の印）：室内確認＝無人で現地調査／立会委託＝退去者と同席して退去の立会 */
+const MEETK=['室内確認','立会委託'];
+const meetLabel=c=>c&&(c.meetDate||c.meetKind)?[c.meetKind||'',c.meetDate?md(c.meetDate):'',c.meetTime||''].filter(Boolean).join(' '):'';
 /* ステータスを手で変えるときは、押し間違いを防ぐために確かめる（一覧・右の入力欄・案件ページ）。やめたら、選ぶ前の状態に戻す */
 function stConfirm(cid,nv,el){ const c=DB.cases.find(x=>x.id===cid); if(!c||c.st===nv)return true;
   if(confirm(`「${c.prop||'（物件未入力）'}」のステータスを変えますか？\n\n　${c.st||'（なし）'}　→　${nv}`))return true;
@@ -1336,7 +1339,7 @@ const inboxProp=r=>[r.prop||'',r.room||''].filter(Boolean).join(' ').trim();
 const inboxMemo=r=>[r.memo||'', r.moveIn?('次回入居 '+r.moveIn):'', r.items?('削除/追加 '+r.items):''].filter(Boolean).join(' / ');
 function mergeInboxRow(r,c){
   const memo=inboxMemo(r);
-  c.recv=r.key; c.live=true; if(!c.caseNo&&r.caseNo)c.caseNo=r.caseNo;
+  c.recv=r.key; c.live=true; if(!c.caseNo&&r.caseNo)c.caseNo=r.caseNo; if(!c.propCode&&r.propCode)c.propCode=r.propCode;
   if(!c.client&&r.client)c.client=r.client;
   if(+r.net)c.sales=+r.net;   /* 依頼元の発注書が、受注額を確定させる（先に見込みで入れてあっても、発注書の金額にする） */
   if(!c.want&&r.plan)c.want=r.plan;
@@ -1398,19 +1401,20 @@ function autoMergeInbox(){ healAllPO(); return 0; }
 /* 届いた発注書が、どの案件のものか：候補を強い順に。sc 3＝物件名がぴったり同じ／2＝名前が近い。
    完工済みの案件と、もう別の発注書が付いている案件は候補にしない（同じ部屋の2回目が前回に吸われるのを防ぐ） */
 function inboxCands(r){
-  const key=nkey(inboxProp(r))||nkey(r.prop); if(!key)return [];
+  const key=nkey(inboxProp(r))||nkey(r.prop); if(!key&&!r.propCode)return [];
   const cl=r.client||'';
   return DB.cases.filter(x=>x.live&&!x.done&&!x.recv).map(x=>{ const k=nkey(x.prop); if(!k)return null;
     const sameCl=!cl||!x.client||x.client===cl;
-    const sc=k===key?3:(k.length>=4&&key.length>=4&&(k.indexOf(key)>=0||key.indexOf(k)>=0)&&sameCl?2:0);
-    return sc?{c:x,sc,sameCl}:null; }).filter(Boolean).sort((a,b)=>b.sc-a.sc||(b.sameCl-a.sameCl));
+    const code=!!(r.propCode&&x.propCode&&String(r.propCode).trim()===String(x.propCode).trim());   /* 依頼元の物件コードが同じ＝同じ物件（名前の書き方が違っていても） */
+    const sc=code?4:k===key?3:(k.length>=4&&key.length>=4&&(k.indexOf(key)>=0||key.indexOf(k)>=0)&&sameCl?2:0);
+    return sc?{c:x,sc,sameCl:code||sameCl,code}:null; }).filter(Boolean).sort((a,b)=>b.sc-a.sc||(b.sameCl-a.sameCl));
 }
 function inboxNewCase(r){
   const prop=inboxProp(r), memo=inboxMemo(r);
   DB.seq++;
   const c={id:'R'+DB.seq+DEV,client:r.client||'',prop:prop||'（物件未入力）',
     kind:inboxKind((r.items||'')+' '+(r.memo||'')),st:SK.won,ord:'未',live:true,
-    src:'受注受付',recv:r.key,caseNo:r.caseNo||'',
+    src:'受注受付',recv:r.key,caseNo:r.caseNo||'',propCode:r.propCode||'',
     sales:+r.net||0,add:0,bill:r.recvDate?r.recvDate.slice(0,7)+'-01':'',
     kisan:r.moveIn||'',want:r.plan||'',plan:'',done:'',
     keyx:/鍵交換/.test(memo)?'有':'',warr:/設備保証/.test(memo)?'有':'',
@@ -1427,13 +1431,13 @@ function inboxSheet(){
   const lab=x=>`${x.prop||'（物件未入力）'}（${[x.client,x.st,x.want?'希望 '+md(x.want):''].filter(Boolean).join('・')}）`;
   const card=(r,i)=>{ const cs=inboxCands(r), top=cs[0], ids=cs.map(x=>x.c.id), as=inboxAddCands(r);
     const others=live.filter(x=>ids.indexOf(x.id)<0&&(!r.client||!x.client||x.client===r.client)).sort((a,b)=>String(a.prop).localeCompare(String(b.prop),'ja')).slice(0,60);
-    const tag=top?(top.sc===3&&top.sameCl?'<span class="vst use"><i></i>同じ物件の案件がある</span>':top.sc===3?'<span class="vst inv"><i></i>物件名は同じだが、顧客が違う。確かめてください</span>':'<span class="vst inv"><i></i>名前が近い案件がある。確かめてください</span>')
+    const tag=top?(top.sc>=3&&top.sameCl?`<span class="vst use"><i></i>${top.code?'物件コードが同じ案件がある':'同じ物件の案件がある'}</span>`:top.sc===3?'<span class="vst inv"><i></i>物件名は同じだが、顧客が違う。確かめてください</span>':'<span class="vst inv"><i></i>名前が近い案件がある。確かめてください</span>')
       :as.length?'<span class="vst inv"><i></i>同じ物件に、もう発注書が付いている。追加の発注書か確かめてください</span>'
       :'<span class="vst late"><i></i>台帳に同じ物件が見つからない</span>';
     return `<div class="ibx" data-i="${i}"><div class="ibh"><b>${esc(inboxProp(r)||'（物件未入力）')}</b><span class="note" style="margin:0">${esc(r.client||'顧客なし')}${+r.net?'　受注額 '+yen(r.net)+'（税抜）':''}${r.plan?'　希望 '+md(r.plan):''}${(r.poLines||[]).length?'　明細 '+r.poLines.length+'行':''}</span><span class="grow"></span>${tag}</div>
       ${r.items||r.memo?`<div class="note" style="margin:2px 0 6px">${esc([r.items,r.memo].filter(Boolean).join(' / ')).slice(0,160)}</div>`:''}
-      <select class="ibsel">${(top&&!(top.sc===3&&top.sameCl))||(!top&&as.length)?'<option value="" selected>― 確かめて、選んでください ―</option>':''}${cs.map(x=>`<option value="m:${esc(x.c.id)}" data-sales="${+x.c.sales||0}">この案件の発注書：${esc(lab(x.c))}${x.sc===3?'':'　※名前が近い'}</option>`).join('')}
-        ${as.map(x=>`<option value="a:${esc(x.c.id)}" data-sales="${+x.c.sales||0}" data-add="${+x.c.add||0}">この案件の追加の発注書：${esc(lab(x.c))}${x.sc===3?'':'　※名前が近い'}</option>`).join('')}
+      <select class="ibsel">${(top&&!(top.sc>=3&&top.sameCl))||(!top&&as.length)?'<option value="" selected>― 確かめて、選んでください ―</option>':''}${cs.map(x=>`<option value="m:${esc(x.c.id)}" data-sales="${+x.c.sales||0}">この案件の発注書：${esc(lab(x.c))}${x.sc>=3?(x.code?'　※物件コードが同じ':''):'　※名前が近い'}</option>`).join('')}
+        ${as.map(x=>`<option value="a:${esc(x.c.id)}" data-sales="${+x.c.sales||0}" data-add="${+x.c.add||0}">この案件の追加の発注書：${esc(lab(x.c))}${x.sc>=3?(x.code?'　※物件コードが同じ':''):'　※名前が近い'}</option>`).join('')}
         <option value="new"${top||as.length?'':' selected'}>新しい案件として作る${top||as.length?'':'（立会依頼や一覧表から、まだ案件を立てていない物件）'}</option>
         <option value="later">あとで（今回は取り込まない）</option>
         ${others.length?`<optgroup label="ほかの案件から選ぶ（${esc(r.client||'すべての顧客')}の進行中）">${others.map(x=>`<option value="m:${esc(x.id)}" data-sales="${+x.sales||0}">${esc(lab(x))}</option>`).join('')}</optgroup>`:''}</select><div class="ibw note" data-net="${+r.net||0}" style="margin:4px 0 0;color:var(--warn)"></div></div>`; };
@@ -2550,6 +2554,11 @@ function newCaseForm(){
       <div><label class="fl">区分 ＊</label><select id="ncKind">${opts(KINDS,'')}</select></div>
       <div><label class="fl">間取り</label><select id="ncMadori"><option value="">（未設定）</option>${MADORI.map(x=>`<option>${x}</option>`).join('')}</select></div>
       <div><label class="fl">売上（税抜）</label><input type="number" id="ncSales" step="100" value=""></div>
+      <div><label class="fl">解約日</label><input type="date" id="ncCancel"></div>
+      <div><label class="fl">退去日</label><input type="date" id="ncOut"></div>
+      <div><label class="fl">立会日</label><span style="display:flex;gap:6px"><input type="date" id="ncMeet"><input type="time" id="ncMeetT" style="width:110px" title="立会の時刻"></span></div>
+      <div><label class="fl">立会の種類</label><select id="ncMeetK"><option value="">（未設定）</option>${MEETK.map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <div><label class="fl">依頼元の物件コード</label><input type="text" id="ncCode" placeholder="例：001612-0204（発注書とくっつける目印）"></div>
       <div><label class="fl">起算日（次回入居日）</label><input type="date" id="ncKisan"></div>
       <div><label class="fl">完了希望日（依頼元）</label><input type="date" id="ncWant"></div>
       <div class="full"><label class="fl">メモ</label><input type="text" id="ncMemo"></div>
@@ -2568,6 +2577,7 @@ function newCaseForm(){
     snap(); DB.seq++; const id='N'+DB.seq+DEV;
     DB.cases.unshift({id,client,prop,kind,addr:g('ncAddr').value.trim(),madori:g('ncMadori').value,
       kisan:g('ncKisan').value,want:g('ncWant').value,memo:g('ncMemo').value.trim(),keyInfo:g('ncKey').value.trim(),
+      cancelDate:g('ncCancel').value,outDate:g('ncOut').value,meetDate:g('ncMeet').value,meetTime:g('ncMeetT').value,meetKind:g('ncMeetK').value,propCode:g('ncCode').value.trim(),
       st:STATUS[0]||'受付',live:true,ord:'未',sales:+g('ncSales').value||0,add:0,
       bill:fMonth!=='すべて'&&fMonth!=='未設定'?fMonth+'-01':'',done:'',plan:'',report:'',photo:'未'});
     el.remove(); selCase=id; save(); render(); toast(`案件「${prop}」を作った`,undo); };
@@ -4284,8 +4294,10 @@ function vCase(){
         ${F('間取り',`<select data-cf="madori"><option value="">${mad.guess?'（推測を使う：'+esc(mad.v)+'）':'（未設定）'}</option>${MADORI.map(x=>`<option${x===c.madori?' selected':''}>${x}</option>`).join('')}</select>`)}
         ${F('ステータス',`<select data-cf="st">${opts(STATUS,c.st)}</select>`)}
         ${F('鍵交換',`<select data-cf="keyx">${opts(['','有'],c.keyx||'')}</select>`)}${F('設備保証',`<select data-cf="warr">${opts(['','有'],c.warr||'')}</select>`)}
+        ${F('依頼元の物件コード',T('propCode','依頼元の発注書と、このコードでくっつける'))}
         ${F('メモ（発注内容）',T('memo'),1)}</div></div>
       <div class="card"><h3 class="cph">日付とお金</h3><div class="fg cpform">
+        ${F('解約日',D('cancelDate'))}${F('退去日',D('outDate'))}${F('立会日',`<span style="display:flex;gap:6px">${D('meetDate')}<input type="time" data-cf="meetTime" value="${esc(c.meetTime||'')}" style="width:104px" title="立会の時刻"></span>`)}${F('立会の種類',`<select data-cf="meetKind"><option value="">（未設定）</option>${MEETK.map(x=>`<option${x===c.meetKind?' selected':''}>${x}</option>`).join('')}${c.meetKind&&MEETK.indexOf(c.meetKind)<0?`<option selected>${esc(c.meetKind)}</option>`:''}</select>`)}
         ${F('起算日（次回入居日）',D('kisan'))}${F('完了希望日（依頼元）',D('want'))}${F('完了予定日（弊社）'+(c.planManual?' 手入力':' 工程の最終日から自動'),D('plan'))}${F('完了日',D('done'))}
         ${F('売上（税抜）',`<input type="number" data-cf="sales" value="${c.sales||0}" step="100">`)}${F('追加受注（税抜）',`<input type="number" data-cf="add" value="${c.add||0}" step="100">`)}
         ${F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`)}${F('報告日',D('report'))}</div>
