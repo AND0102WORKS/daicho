@@ -1082,6 +1082,10 @@ function stApply(){
   const i=STATUS.indexOf(SK.done); DONE_ST.length=0; STATUS.forEach((s,j)=>{ if(j>=i)DONE_ST.push(s); });
 }
 const stCls=s=>{ const i=STATUS.indexOf(s); return DONE_ST.indexOf(s)>=0?'done':(i>=0&&i<=STATUS.indexOf(SK.quote)?'new':'wip'); };
+/* ステータスを手で変えるときは、押し間違いを防ぐために確かめる（一覧・右の入力欄・案件ページ）。やめたら、選ぶ前の状態に戻す */
+function stConfirm(cid,nv,el){ const c=DB.cases.find(x=>x.id===cid); if(!c||c.st===nv)return true;
+  if(confirm(`「${c.prop||'（物件未入力）'}」のステータスを変えますか？\n\n　${c.st||'（なし）'}　→　${nv}`))return true;
+  if(el)el.value=c.st; return false; }
 /* 一覧の中で、その場でステータスを変える（見るだけの人には、ただの札を出す） */
 const stPick=c=>(ME&&ME.role==='viewer')?`<span class="st ${stCls(c.st)}">${esc(c.st)}</span>`
   :`<select class="st stsel ${stCls(c.st)}" data-stc="${esc(c.id)}" title="押すと、ステータスを変えられる">${(STATUS.indexOf(c.st)<0&&c.st?[c.st,...STATUS]:STATUS).map(x=>`<option${x===c.st?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
@@ -5805,7 +5809,8 @@ document.addEventListener('change',e=>{
     const f=el.dataset.f; snap('price:'+pr.id+':'+f);
     pr[f]=(f==='price')?(+el.value||0):el.value;
     save();renderSoon();return;}
-  if(el.dataset&&el.dataset.stc){ setField(el.dataset.stc,'st',el.value); renderSoon(); return; }
+  if(el.dataset&&el.dataset.stc){ if(!stConfirm(el.dataset.stc,el.value,el))return; setField(el.dataset.stc,'st',el.value); renderSoon(); return; }
+  if(el.dataset&&el.dataset.cf==='st'&&tab==='case'&&cpCase&&!stConfirm(cpCase,el.value,el))return;
   if(el.dataset&&el.dataset.cf&&tab==='case'&&cpCase){ setField(cpCase,el.dataset.cf,el.value); renderSoon(); return; }
   if(el.dataset&&el.dataset.cinfo){ const c=DB.cases.find(x=>x.id===el.dataset.c); if(c){ snap('cinfo:'+c.id+':'+el.dataset.cinfo); c[el.dataset.cinfo]=el.value.trim(); save(); renderSoon(); } return; }
   if(el.id==='pdfFile'){ const f=el.files&&el.files[0]; el.value=''; if(f&&oCase)readPdfFile(oCase,f); return; }
@@ -5836,6 +5841,7 @@ document.addEventListener('change',e=>{
     if(c){snap('term:'+c.name+':'+el.dataset.f); c[el.dataset.f]=+el.value||(el.dataset.f==='close'?31:30);}
     save();renderSoon();return;}
   if(el.classList.contains('rc')){snap('recv:'+el.dataset.k); DB.recv[el.dataset.k]=Math.round(+el.value||0);save();return;}
+  if(el.dataset.f==='st'&&selCase&&el.tagName==='SELECT'&&!el.closest('[data-v]')&&!stConfirm(selCase,el.value,el))return;
   if(el.dataset.f&&selCase){setField(selCase,el.dataset.f,el.value);renderSoon();return;}
   const pr=el.closest('[data-p]');
   if(pr&&el.dataset.pf){setProc(pr.dataset.p,el.dataset.pf,el.value);renderSoon();return;}

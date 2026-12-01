@@ -7,14 +7,27 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await q(`insert into inbox(key,case_no,client,prop,room,net) values ('KS1','AW-2611-0301','日本財託','状態見本','101',40000)`);
   const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
   const b=await chromium.launch({args:['--no-proxy-server']}); const p=await b.newPage({viewport:{width:1440,height:900},deviceScaleFactor:2});
-  const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',x=>x.accept());
+  const errs=[]; p.on('pageerror',e=>errs.push(e.message)); let dlgOk=true, dlgMsg=''; p.on('dialog',x=>{ dlgMsg=x.message(); dlgOk?x.accept():x.dismiss(); });
   const res=[]; const ok=(n,cnd,x)=>{ res.push(cnd); console.log((cnd?'OK  ':'NG  ')+n+(x!==undefined?'  '+JSON.stringify(x):'')); };
   const T=s=>p.textContent(s).then(t=>t.replace(/\s+/g,' ')), saved=()=>p.waitForTimeout(1800), w=()=>p.waitForTimeout(450);
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(2000);
   // 一覧でその場で変える
   ok('案件台帳の一覧：ステータスがその場で選べる', (await p.$eval('tr[data-c="CS1"] .stsel',x=>x.value))==='受付'&&(await p.$$eval('tr[data-c="CS1"] .stsel option',a=>a.length))===10);
-  await p.selectOption('tr[data-c="CS1"] .stsel','現調済'); await saved();
+  dlgOk=false; await p.selectOption('tr[data-c="CS1"] .stsel','現調済'); await saved();
+  ok('変える前に確かめの窓が出る（物件名・今の状態 → 新しい状態）。やめると変わらず、表示も元に戻る', dlgMsg.includes('状態見本 101')&&dlgMsg.includes('受付')&&dlgMsg.includes('現調済')&&(await one("select st from cases where id='CS1'")).st==='受付'&&(await p.$eval('tr[data-c="CS1"] .stsel',x=>x.value))==='受付', dlgMsg);
+  dlgOk=true; await p.selectOption('tr[data-c="CS1"] .stsel','現調済'); await saved();
   ok('選ぶと保存される。行を開いたことにはならない', (await one("select st from cases where id='CS1'")).st==='現調済'&&await p.evaluate(()=>selCase!=='CS1'));
+  // 案件ページ・右の入力欄でも確かめる
+  await p.evaluate(()=>{ tab='case'; cpCase='CS2'; cpTab='案件情報'; render(); }); await w();
+  dlgOk=false; dlgMsg=''; await p.selectOption('[data-cf="st"]','施工中'); await saved();
+  ok('案件ページでも確かめる：やめると変わらない', dlgMsg.includes('状態見本 102')&&(await one("select st from cases where id='CS2'")).st==='現調済'&&(await p.$eval('[data-cf="st"]',x=>x.value))==='現調済');
+  dlgOk=true; await p.selectOption('[data-cf="st"]','施工中'); await saved();
+  ok('「OK」を押すと変わる', (await one("select st from cases where id='CS2'")).st==='施工中');
+  await p.selectOption('[data-cf="st"]','現調済'); await saved();
+  await p.evaluate(()=>{ tab='ledger'; selCase='CS2'; render(); }); await w();
+  dlgOk=false; dlgMsg=''; await p.selectOption('select[data-f="st"]','施工中'); await saved();
+  ok('右の入力欄でも確かめる：やめると変わらない', dlgMsg.includes('状態見本 102')&&(await one("select st from cases where id='CS2'")).st==='現調済');
+  dlgOk=true; await p.evaluate(()=>{ selCase=null; render(); }); await w();
   // 設定 → ステータス
   await p.click('#tabs [data-t="master"]'); await w(); await p.click('[data-mtab2="ステータス"]'); await w();
   let t=await T('#main');
