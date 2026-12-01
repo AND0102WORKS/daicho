@@ -32,7 +32,7 @@ async function handle(body){
     if(v.email)await q("insert into notify_log(org,order_id,vendor_id,kind,ok) values ($1,$2,$3,'mail',true)",[o.org,o.id,v.id]);
     return {ok:true,push:n,pushTotal:n,mail}; }
   if(op==='select'){ const r=await q(`select * from ${ident(table)} order by 1 offset $1 limit $2`,[range[0],range[1]-range[0]+1]); return r.rows; }
-  if(op==='rpc'){ Object.keys(args).forEach(k=>{ if(args[k]!==null&&typeof args[k]==='object'&&!(Array.isArray(args[k])&&args[k].every(x=>typeof x==='number')))args[k]=JSON.stringify(args[k]); });   // jsonb の引数（数字だけの配列は int[] としてそのまま渡す）
+  if(op==='rpc'){ Object.keys(args).forEach(k=>{ if(args[k]!==null&&typeof args[k]==='object'&&!(fn==='submit_plan'&&Array.isArray(args[k])))args[k]=JSON.stringify(args[k]); });   // jsonb の引数（submit_plan の日の配列だけは int[] としてそのまま渡す）
     const names=Object.keys(args); const r=await q(`select * from ${ident(fn)}(${names.map(n=>ident(n)+' => $'+(names.indexOf(n)+1)).join(',')})`,names.map(n=>args[n]));
     if(r.fields.length===1&&r.fields[0].name===fn) return r.rows.length?r.rows[0][fn]:null; return r.rows; }
   if(op==='delete'){ await q(`delete from ${ident(table)} where id = any($1)`,[ids]); return null; }
