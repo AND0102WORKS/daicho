@@ -102,6 +102,18 @@ async function fetchAll(t,select){
   for(;;){ const {data,error}=await sb.from(t).select(select||'*').range(from,from+step-1); if(error)throw error; out.push(...(data||[])); if(!data||data.length<step)break; from+=step; }
   return out;
 }
+/* 職人が業者ページから出した予定：本人が出した日時・ひとこと・休みの希望（まだ認めていない日）。DB.offx[名前|月] */
+function offxSet(r){ if(!r||!r.who)return; const req=(r.req||[]).map(Number); if(!r.submitted_at&&!req.length&&!r.note)return;
+  (DB.offx=DB.offx||{})[r.who+'|'+r.month]={at:r.submitted_at||'',note:r.note||'',req,reqNote:r.req_note||'',reqAt:r.req_at||''}; }
+/* 休みの希望を認める／認めない。認めると休みに入る。希望の欄は空にする */
+async function offDecide(who,month,ok){
+  const k=who+'|'+month, x=(DB.offx||{})[k]; if(!x||!(x.req||[]).length)return false;
+  const cur=((DB.off[who]||{})[month])||[], days=ok?[...new Set([...cur,...x.req])].sort((a,b)=>a-b):cur.slice();
+  const {error}=await sb.from('days_off').upsert({org:ORG,who,month,days,req:[],req_note:'',req_at:null},{onConflict:'org,who,month'}); if(error)throw error;
+  (DB.off[who]=DB.off[who]||{})[month]=days; x.req=[]; x.reqNote='';
+  const f=days.join(','); if(f)kvSaved.off[k]=f; else delete kvSaved.off[k];
+  return true;
+}
 async function dbLoad(){
   const [cases,procs,lines,orders,vendors,clients,prices,recv,paid,off,settings,reports,invoices,bills]=await Promise.all([
     fetchAll('cases'),fetchAll('procs'),fetchAll('lines'),fetchAll('orders'),fetchAll('vendors'),fetchAll('clients'),fetchAll('prices'),
@@ -121,6 +133,7 @@ async function dbLoad(){
   recv.forEach(r=>{ if(+r.amount)DB.recv[r.client+'|'+r.month]=r.amount; });      /* 0 は「消した」の意味 */
   paid.forEach(r=>{ if(+r.amount)DB.paid[r.who+'|'+r.month]=r.amount; });
   off.forEach(r=>{ if((r.days||[]).length)(DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).slice(); });
+  DB.offx={}; off.forEach(offxSet);
   settings.forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
     else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
@@ -280,6 +293,11 @@ async function dbResync(why){
       for(let i=arr.length-1;i>=0;i--){ const r=arr[i], k=t+':'+r.id;     /* 向こうで消えた行 */
         if(!r.id||seen.has(r.id)||recLast[k]===undefined||sig(r)!==recLast[k])continue;
         logRemote({t,del:r.id}); arr.splice(i,1); delete recLast[k]; n++; } });
+    /* 休み：業者ページから出た予定・希望を取り込む（手元で直して、まだ保存していない月は触らない） */
+    try{ const rows=await fetchAll('days_off'), cur=kvFlat().off, was=JSON.stringify(DB.offx||{}); DB.offx={};
+      rows.forEach(r=>{ offxSet(r); const k=r.who+'|'+r.month, rv=(r.days||[]).map(Number).join(',');
+        if((cur[k]||'')===(kvSaved.off[k]||'')&&(cur[k]||'')!==rv){ (DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).map(Number); if(rv)kvSaved.off[k]=rv; else delete kvSaved.off[k]; n++; } });
+      if(JSON.stringify(DB.offx)!==was)n++; }catch(e){}
     alog('resync',why+' '+n);
     if(n){ senRefresh(); renderIdle(); }
   }catch(e){ alog('resync ERR',(e&&e.message)||e); }

@@ -25,6 +25,14 @@ header .who{color:var(--sub);font-size:13px}
 .pushbar.on button{background:var(--card);color:var(--sub);border-color:var(--line);font-weight:400;padding:4px 10px;font-size:12.5px}
 header button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px;font-size:13px;color:var(--ink)}
 main{padding:12px 16px 48px;max-width:640px;margin:0 auto}
+.plan{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 14px;margin:0 0 14px}
+.plan .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15.5px}.plan .pt{display:flex;gap:4px}.plan .pt button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 9px;font-size:13px;color:var(--ink);font-family:inherit}.plan .pt button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.plan .pn{font-size:13.5px;line-height:1.6;margin:8px 0;color:var(--sub)}.plan .okc{color:var(--ok)}.plan .ngc{color:var(--warn)}
+.plan .pw,.plan .pg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.plan .pw span{text-align:center;font-size:11.5px;color:var(--sub)}.plan .sun{color:#B4412F}.plan .sat{color:#2F62B4}
+.plan .pd{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 0 3px;min-height:46px;font-family:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center}.plan .pd b{font-size:15px}.plan .pd small{font-size:10.5px;height:13px}
+.plan .pd.on{background:var(--warn);border-color:var(--warn);color:#fff}.plan .pd.fx{background:#E8E6DF;color:var(--sub)}.plan .pd:disabled{opacity:.55}.plan .pd.fx:disabled{opacity:1}
+.plan input{width:100%;box-sizing:border-box;margin:10px 0 8px;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-family:inherit}
+.plan .psend{width:100%;padding:13px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:16px;font-weight:700;font-family:inherit}.plan .pmsg{margin:8px 0 0;font-size:14px;font-weight:700;color:var(--ok);text-align:center}
 .tabs{display:flex;gap:6px;margin:4px 0 10px}
 .tabs button{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--card);border-radius:8px;font-size:14px;color:var(--ink)}
 .tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -189,6 +197,7 @@ button.sub{padding:9px 12px;border-radius:8px;border:1px solid var(--line);backg
     <p class="hint">このページはあなた専用です。ほかの人に教えないでください。<br>ホーム画面に出す手順と使い方は、上の「使い方」にあります。</p></div>
   <div id="helpView" hidden></div>
   <div id="schedView">
+  <div id="planBox"></div>
   <div class="tabs"><button data-r="prev">先週</button><button data-r="week" class="on">今週</button><button data-r="next">来週</button><button data-r="month">今月</button></div>
   <div id="list"><div class="empty">読み込み中…</div></div>
   </div>
@@ -334,6 +343,42 @@ function jcard(x){
   return `<div class="job jc k-${x.k}${x.k==='ask'?' askc':''}" data-id="${pid}"><div class="jtop"><span class="jst ${col}">${lab}</span>${esc(sub)}</div>
     <div class="prop">${esc(p.prop)}</div><div class="meta">${when}　<span class="tag">${esc(p.kind||'工程')}</span>${amt&&x.k!=='ask'?`<b class="jamt">${yen(amt)}</b>`:''} ${ex}</div>${act}</div>`;
 }
+/* ---- 来月の予定を出す（「予定を管理する」印の付いた人だけ）。来月の分は15日までに出す。今月・締切後は「休みの希望」として出し、会社が確かめる ---- */
+let PLAN=null, PMON='', PSEL=null, PMSG='';
+async function loadPlan(){ try{ const {data}=await sb.rpc('my_plan',{p_token:token}); PLAN=data||null; }catch(e){ PLAN=null; } PSEL=null; drawPlan(); try{ drawAll(); }catch(e){} }
+function planNeed(){ if(!PLAN||!PLAN.sched)return null; const nx=PLAN.months[1]; if(nx.submitted_at)return null; return {late:+String(PLAN.today).slice(8,10)>15, mon:nx.month}; }
+function drawPlan(){
+  const box=document.getElementById('planBox'); if(!box)return;
+  if(!PLAN||!PLAN.sched){ box.innerHTML=''; return; }
+  const day=+String(PLAN.today).slice(8,10), m0=PLAN.months[0], m1=PLAN.months[1];
+  if(!PMON)PMON=m1.month;
+  const M=PMON===m0.month?m0:m1, isNext=M===m1, direct=isNext&&(day<=15||!M.submitted_at);
+  const fixed=new Set((M.days||[]).map(Number)), req=new Set((M.req||[]).map(Number));
+  if(!PSEL)PSEL=new Set(direct?[...fixed]:[...req]);
+  const y=+M.month.slice(0,4), mo=+M.month.slice(5,7), last=new Date(y,mo,0).getDate(), lead=new Date(y,mo-1,1).getDay();
+  const cells=[]; for(let i=0;i<lead;i++)cells.push('<span></span>');
+  for(let d=1;d<=last;d++){ const w=new Date(y,mo-1,d).getDay(), past=!isNext&&d<day, fx=!direct&&fixed.has(d), on=PSEL.has(d);
+    cells.push(`<button type="button" class="pd${w===0?' sun':w===6?' sat':''}${fx?' fx':on?' on':''}" data-pd="${d}" ${past||fx?'disabled':''}><b>${d}</b><small>${fx?'休み':on?(direct?'休み':'希望'):''}</small></button>`); }
+  const n=PSEL.size;
+  box.innerHTML=`<div class="plan">
+    <div class="ph"><b>休みの予定</b><span class="pt"><button type="button" data-pm="${m1.month}" class="${isNext?'on':''}">${+m1.month.slice(5,7)}月（来月）</button><button type="button" data-pm="${m0.month}" class="${isNext?'':'on'}">${+m0.month.slice(5,7)}月（今月）</button></span></div>
+    <p class="pn">${direct?(M.submitted_at?`<b class="okc">提出済み</b>　15日までは、何度でも直せます。`:`休む日を押して、「提出する」を押してください。<b class="${day>15?'ngc':''}">${+PLAN.today.slice(5,7)}月15日まで</b>に出してください。${day>15?'（期限を過ぎています）':''}`)
+      :`休みたい日を押して、「希望を出す」を押してください。会社が確かめてから、休みになります。${req.size?'<br><b>いま出している希望：'+[...req].join('・')+'日（会社の確認待ち）</b>':''}`}</p>
+    <div class="pw">${['日','月','火','水','木','金','土'].map((x,i)=>`<span class="${i===0?'sun':i===6?'sat':''}">${x}</span>`).join('')}</div>
+    <div class="pg">${cells.join('')}</div>
+    <input type="text" id="pNote" maxlength="200" placeholder="ひとこと（例：20日は午後から出られます）" value="${esc(direct?(M.note||''):(M.req_note||''))}">
+    <button type="button" id="pSend" class="psend">${direct?(M.submitted_at?'直した内容で出し直す':'提出する')+'（休み '+n+'日）':'希望を出す（'+n+'日）'}</button>
+    ${PMSG?`<p class="pmsg">${esc(PMSG)}</p>`:''}</div>`;
+}
+document.addEventListener('click',async e=>{
+  const pm=e.target.closest&&e.target.closest('[data-pm]'); if(pm){ PMON=pm.dataset.pm; PSEL=null; PMSG=''; drawPlan(); return; }
+  const pd=e.target.closest&&e.target.closest('[data-pd]'); if(pd&&PSEL){ const d=+pd.dataset.pd; if(PSEL.has(d))PSEL.delete(d); else PSEL.add(d); PMSG=''; const nt=document.getElementById('pNote'), keep=nt?nt.value:''; drawPlan(); const n2=document.getElementById('pNote'); if(n2)n2.value=keep; return; }
+  if(e.target.id==='pSend'&&PLAN&&PSEL){ e.target.disabled=true; const note=document.getElementById('pNote').value.trim();
+    const {data,error}=await sb.rpc('submit_plan',{p_token:token,p_month:PMON,p_days:[...PSEL].sort((a,b)=>a-b),p_note:note});
+    if(error||!data||!data.ok){ PMSG='出せませんでした。電波の良いところで、もう一度押してください。'; drawPlan(); return; }
+    PMSG=data.mode==='saved'?'提出しました。ありがとうございます。':(data.n?'休みの希望を出しました。会社が確かめてから、休みになります。':'希望を取り下げました。');
+    await loadPlan(); return; }
+});
 function drawAll(){
   const n=k=>ALL.filter(x=>x.k===k).length, today=fmt(new Date()), tmr=(d=>{ d.setDate(d.getDate()+1); return fmt(d); })(new Date());
   const ans=n('ask')+n('wait'), repN=n('due')+n('back'), okd=ALL.filter(x=>x.k==='okd'), okSum=okd.reduce((a,x)=>a+(+((x.p.rep||{}).base)||+x.p.amt||0),0);
@@ -345,7 +390,9 @@ function drawAll(){
     const first=k=>(ALL.find(x=>x.k===k)||{p:{}}).p, more=(k,c)=>c>1?' ほか':'';
     const todo=(c,col,t,sm,go)=>c?`<button type="button" class="todo" ${go}><span class="n ${col}">${c}</span><span class="t">${t}<small>${sm}</small></span><span class="go">›</span></button>`:'';
     const asks=ALL.filter(x=>x.k==='ask');
-    const tds=(asks.length>3?todo(asks.length,'c-red','日程の相談に返事をする','全部で '+asks.length+'件','data-ctab="ans"'):'')
+    const pn=planNeed();
+    const tds=(pn?`<button type="button" class="todo" data-m="sched" id="planTodo"><span class="n ${pn.late?'c-red':'c-amb'}">!</span><span class="t">${+pn.mon.slice(5,7)}月の休みの予定を出す<small>${pn.late?'15日を過ぎています。早めに出してください':'15日までに出してください'}</small></span><span class="go">›</span></button>`:'')
+      +(asks.length>3?todo(asks.length,'c-red','日程の相談に返事をする','全部で '+asks.length+'件','data-ctab="ans"'):'')
       +todo(n('wait'),'c-red','発注書を見て承諾する',esc(first('wait').prop||'')+more('wait',n('wait')),'data-ctab="ans"')
       +todo(n('back'),'c-red','差し戻された報告を直す',esc(first('back').prop||'')+more('back',n('back')),'data-ctab="rep"')
       +todo(n('due'),'c-amb','完了報告を出す',esc(first('due').prop||'')+(first('due').e?'（'+md(first('due').e)+' に作業）':'')+more('due',n('due')),'data-ctab="rep"')
@@ -398,6 +445,7 @@ async function load(){
     if(!data||!data.length){ list.innerHTML='<div class="err">リンクが無効です。会社に確認してください。</div>'; return; }
     ME=data[0]; document.getElementById('who').textContent=ME.name+' さん'; }
   loadAll();   /* ホーム・案件も同じ中身に合わせる（この期間に工程が無いときも） */
+  if(!PLAN)loadPlan();
   const [a,b]=span();
   const {data,error}=await sb.rpc('my_jobs',{p_token:token,p_from:a,p_to:b});
   if(error){ list.innerHTML='<div class="err">読み込めませんでした：'+esc(error.message)+'</div>'; return; }

@@ -185,8 +185,10 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .st.done{background:var(--ok-bg);color:var(--ok)}
 .st.wip{background:#FFF1D6}
 .st.new{background:var(--warn-bg);color:var(--warn)}
+.plan .pls{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.plq{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 0;border-top:1px solid var(--line);margin-top:6px;font-size:13px}.plq .hit{color:var(--warn);font-weight:700}
+.plok,.plrq{display:block;font-size:10.5px;color:var(--ok);font-weight:700}.plrq{color:var(--warn)}
 select.stsel{appearance:none;-webkit-appearance:none;border:0;font-family:inherit;cursor:pointer;height:auto;max-width:120px;padding-right:16px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 8px) 55%,calc(100% - 4px) 55%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
-.strow{display:grid;grid-template-columns:62px 220px 1fr 70px 60px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.strow:first-of-type{border-top:0}.strow .rl{font-size:12px;color:var(--sub)}.strow .rl b{color:var(--ink);font-weight:700}
+.strow{display:grid;grid-template-columns:84px 220px 1fr 70px 60px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.strow:first-of-type{border-top:0}.strow>span:first-child{white-space:nowrap}.strow>span:first-child .btn{padding:2px 8px;min-width:0}.strow .rl{font-size:12px;color:var(--sub)}.strow .rl b{color:var(--ink);font-weight:700}
 .flag{display:inline-block;font-size:10.5px;font-weight:700;color:var(--warn);background:var(--warn-bg);
   border-radius:4px;padding:0 5px;margin-right:3px}
 /* board */
@@ -857,6 +859,8 @@ const md=d=>d?(+d.slice(5,7))+'/'+(+d.slice(8,10)):'';
 const wdOf=d=>d?WD[new Date(d+'T00:00:00').getDay()]:'';
 /* 職人の休み：DB.off[名前][YYYY-MM] = [日, 日, …] */
 const offDays=(who,m)=>((DB&&DB.off&&DB.off[who])||{})[m]||[];
+/* 職人が業者ページから出した予定（本人が出した日時・ひとこと・休みの希望） */
+const offX=(who,m)=>((DB&&DB.offx)||{})[who+'|'+m]||{};
 const isOff=(who,ds)=>!!ds&&offDays(who,ym(ds)).includes(+ds.slice(8,10));
 const mlabel=m=>(+m.slice(5,7))+'月';
 const fmtD=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -3034,6 +3038,19 @@ function askBoardAdd(who,day){
     toast(`${who} の ${md(day)} に「${c.prop}」（${c.client||'管理会社なし'}）を${tent?'仮予定で':''}入れた`, undo);
   };
 }
+/* 手配ボードの上：来月の予定の提出の状況と、休みの希望（認める・認めない）。「予定を管理する」印の人だけ */
+function planStrip(m){
+  if(!SEN.length)return '';
+  const can=!(ME&&ME.role==='viewer');
+  const busy=(who,mm,d)=>{ const ds=mm+'-'+String(d).padStart(2,'0'); return DB.procs.some(p=>p.who===who&&spanDays(p).indexOf(ds)>=0); };
+  const reqs=Object.keys(DB.offx||{}).map(k=>{ const i=k.lastIndexOf('|'); return {who:k.slice(0,i),mm:k.slice(i+1),x:DB.offx[k]}; }).filter(r=>(r.x.req||[]).length&&SEN.indexOf(r.who)>=0).sort((a,b)=>a.mm.localeCompare(b.mm)||a.who.localeCompare(b.who,'ja'));
+  const rq=reqs.map(r=>`<div class="plq" data-plq="${esc(r.who)}|${r.mm}"><b>${esc(r.who)}</b><span>${mlab(r.mm)} ${r.x.req.map(d=>`<span class="${busy(r.who,r.mm,d)?'hit':''}">${d}日${busy(r.who,r.mm,d)?'（現場あり）':''}</span>`).join('・')} を休みたい</span>${r.x.reqNote?`<span class="note" style="margin:0">「${esc(r.x.reqNote)}」</span>`:''}<span class="grow"></span>${can?`<button class="btn small primary" data-offok="${esc(r.who)}|${r.mm}">認める</button><button class="btn small" data-offng="${esc(r.who)}|${r.mm}">認めない</button>`:''}</div>`).join('');
+  const fut=m>THIS_M, sub=SEN.filter(n=>offX(n,m).at), not=SEN.filter(n=>!offX(n,m).at);
+  if(!rq&&!fut)return '';
+  return `<div class="card plan" id="planStrip" style="margin-top:10px">${fut?`<div class="pls"><b>${mlab(m)}の予定の提出</b>　<span class="vst ${not.length?'inv':'use'}"><i></i>提出済み ${sub.length}人／${SEN.length}人</span>${not.length?`　<span class="note" style="margin:0">まだ：${not.map(esc).join('・')}</span>`:''}</div>
+    ${sub.filter(n=>offX(n,m).note).map(n=>`<div class="note" style="margin:4px 0 0">${esc(n)}：「${esc(offX(n,m).note)}」</div>`).join('')}`:''}
+    ${rq?`<div class="pls" style="margin-top:${fut?8:0}px"><b>休みの希望（${reqs.length}件）</b>　<span class="note" style="margin:0">職人が業者ページから出した希望。認めると、その日が休みになる。</span></div>${rq}`:''}</div>`;
+}
 function vBoard(){
   const m=bMonth, D=daysIn(m), rows=boardRows(m), B=byId();
   const y=+m.slice(0,4), mo=+m.slice(5,7);
@@ -3060,7 +3077,7 @@ function vBoard(){
         +(rest>0?`<span class="more">＋${rest}件</span>`:'');
       return `<td class="${cls}" ${attr}>${inner}</td>`;
     }).join('');
-    return `<tr><th class="nm">${esc(w.name)}<small>${w.sen?`<button class="lnk" data-off="${esc(w.name)}" title="この月の休みを入れる">休み${w.off.length}日${w.off.length?'：'+w.off.join(',') :''} ✎</button>`:'外注'}</small></th>${tds}<td class="sm">${n}</td></tr>`;
+    return `<tr><th class="nm">${esc(w.name)}<small>${w.sen?`<button class="lnk" data-off="${esc(w.name)}" title="この月の休みを入れる">休み${w.off.length}日${w.off.length?'：'+w.off.join(',') :''} ✎</button>${offX(w.name,m).at?`<span class="plok" title="本人が業者ページから出した">本人提出 ${md(fmtD(new Date(offX(w.name,m).at)))}</span>`:''}${(offX(w.name,m).req||[]).length?'<span class="plrq">希望あり</span>':''}`:'外注'}</small></th>${tds}<td class="sm">${n}</td></tr>`;
   }).join('');
   return `<div class="bar"><h2>手配ボード</h2>
       <select id="bMonth" title="表示する月">${MONTHS.map(m=>`<option value="${m}"${m===bMonth?' selected':''}>${mlab(m)}の予定</option>`).join('')}</select>
@@ -3071,6 +3088,7 @@ function vBoard(){
       <button class="btn small primary" id="exportAll">全データをコピーする</button> <span id="exportMsg" class="note"></span></div>
     <div class="card" style="margin-top:10px"><h3 style="margin:0 0 6px">診断ログ（この端末）　端末 ${esc(DEV)}　墓標 ${Object.keys(DB.tomb||{}).length}　状態 ${esc(dbState)}</h3>
       <textarea readonly style="width:100%;height:260px;font:11px/1.4 ui-monospace,monospace">${esc(AWLOG.slice().reverse().map(r=>r.join('  ')).join('\n'))}</textarea></div>`:''}
+    ${planStrip(m)}
     <div class="legend">${Object.keys(CC).map(k=>`<span><i style="background:${col(k)}"></i>${esc(k)}</span>`).join('')}
       <span><i style="background:var(--c-other)"></i>その他</span>
       <span style="margin-left:6px">空いているマスを押すと、その職人・その日に予定を入れられる（台帳に無い話も、管理会社・物件名・メモだけで仮に置ける）。チップをドラッグすると別の職人・別の日に移せる（期間はそのまま平行移動）。「続」は前日からの続き</span></div>
@@ -5363,6 +5381,8 @@ document.addEventListener('click',e=>{
     const i=list.findIndex(c=>c.id===pCase), j=i+(e.target.id==='pNextCase'?1:-1);
     if(j>=0&&j<list.length){pCase=list[j].id;pShift=0;selProc=null;pendStart=null;render();}
     return;}
+  { const dc=e.target.closest('[data-offok],[data-offng]'); if(dc){ const ok=dc.dataset.offok!==undefined, k=ok?dc.dataset.offok:dc.dataset.offng, i=k.lastIndexOf('|'), who=k.slice(0,i), mm=k.slice(i+1); dc.disabled=true;
+      offDecide(who,mm,ok).then(()=>{ render(); toast(ok?`${who} さんの休みの希望を認めた（${mlab(mm)}の休みに入れた）`:`${who} さんの休みの希望を認めなかった`); },err=>{ toast('保存できなかった：'+((err&&err.message)||err)); render(); }); return; } }
   const ofb=e.target.closest('[data-off]'); if(ofb){askOff(ofb.dataset.off,bMonth);return;}
   const ckb=e.target.closest('[data-ck]'); if(ckb){ckScope=ckb.dataset.ck;render();return;}
   if(e.target.id==='pPrev'){pShift--;render();return;}
