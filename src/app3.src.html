@@ -266,6 +266,7 @@ td.pc.ng{outline:2px dashed var(--warn);outline-offset:-2px;background:var(--war
 .drawer{width:380px;flex:0 0 380px;position:sticky;top:62px;max-height:calc(100vh - 76px);overflow:auto;
   background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .drawer h3{font-size:15px;margin-bottom:2px}
+.drawer .fg{align-items:start}.drawer .fg>div{min-width:0}.drawer .fg label.fl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.drawer .fg label.fl .note{margin-left:6px!important;font-weight:400}.drawer .fg .fsub{display:block;font-size:10.5px;color:var(--sub);margin-top:2px;line-height:1.3}
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .fg .full{grid-column:1/-1}
 .fg input,.fg select{width:100%}
@@ -509,6 +510,10 @@ td.av .chip{height:auto;margin:1px 0;cursor:pointer}
 .ob .meta b{color:var(--sub);font-weight:700}
 .ob table{font-size:12.5px;margin-bottom:10px}
 .ob .amt{text-align:right;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;margin:0}
+.dlg.bulk{max-width:1500px;width:97vw;max-height:94vh;display:flex;flex-direction:column}.bkhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bkbody{display:flex;gap:10px;min-height:0;flex:1}.bkview{flex:0 0 44%;border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:66vh;background:#fff;position:relative}.bkzoom{position:sticky;top:0;left:0;display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.9);z-index:2;width:max-content}.bkpage canvas,.bkpage img{display:block;max-width:none}
+.bktable{flex:1;overflow:auto;max-height:66vh}.bktable table{border-collapse:collapse;font-size:12.5px}.bktable th{position:sticky;top:0;background:var(--card);text-align:left;font-size:11.5px;color:var(--sub);padding:3px 4px;z-index:1;white-space:nowrap}.bktable td{padding:1px 2px}
+.bktable td input,.bktable td select{width:100%;height:28px;font-size:12.5px;padding:2px 6px;border-radius:6px}.bktable .bkn{color:var(--sub);font-size:11px;text-align:right;padding-right:4px}.bktable tr.dup input,.bktable tr.dup select{background:#F4F1E6;color:var(--sub)}.bktable tr.ng .bks{color:var(--warn)}.bktable .bks{white-space:nowrap;padding-left:6px}
 .dlg{background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:470px;width:100%;
   padding:18px;max-height:88vh;overflow:auto;box-shadow:0 18px 50px rgba(30,42,50,.22)}
 .dlg h4{margin:0 0 10px;font-size:15px}
@@ -2503,6 +2508,7 @@ function vLedger(){
         {'すべて':'ステータス：すべて'})}</select>
       <input type="search" id="fQ" placeholder="物件名で探す" value="${esc(fQ)}" style="min-width:170px">
       <button class="btn primary" id="addCase">＋ 案件を追加</button>
+      <button class="btn" id="bulkCase" title="依頼元の一覧表を見ながら、何件かをまとめて入れて、一度に案件にする">まとめて立てる</button>
       ${canDl===false?'':'<button class="btn small" id="expCsv">CSVで出す</button>'}
     </div>
     <div class="kpi">
@@ -2538,6 +2544,97 @@ function vLedger(){
       ${list.length>400?'<p class="note">先頭400件のみ表示。絞り込みを使ってほしい。</p>':''}
       <p class="note">物件名を押すと案件ページ（工程・発注・写真・請求をまとめて見る）。行のほかの所を押すと右で中身を直せる。保存ボタンは無く、変えた瞬間に反映される。</p>
     </div>${drawer()}</div>`;
+}
+
+/* ================= まとめて案件を立てる =================
+   依頼元の一覧表（日本財託の「内装業者発注一覧表」など）を横に見ながら、何件かを1つの表で入れて、確かめてから一度に案件にする。
+   一覧表の画像・PDF は、この画面に映すだけ（どこにも送らない・保存しない）。文字は読み取らない：人が見て打つ。
+   もう台帳にある物件（依頼元の物件コードが同じ／物件名が同じ）は印を出して、立てない */
+const BULK_COLS=[['code','コード',112],['prop','物件名',190],['room','号室',58],['addr','住所',210],['cancel','解約日',84],['meet','立会日',84],['time','時刻',66],['kind','立会の種類',104],['key','鍵情報（メールボックスなど）',170],['memo','メモ',140]];
+let bulkRows=null;
+/* 日付の打ち方：26/12/03・2026-12-03・12/3（年を省くと、今日に近い方の年） */
+function bulkDate(t){
+  let s=String(t||'').trim().replace(/[０-９／．－]/g,d=>'0123456789/.-'['０１２３４５６７８９／．－'.indexOf(d)]).replace(/[.\-年月]/g,'/').replace(/日$/,''); if(!s)return '';
+  const a=s.split('/').map(x=>+x); if(a.some(x=>!Number.isFinite(x)))return null;
+  let y,m,d; if(a.length===3){ [y,m,d]=a; if(y<100)y+=2000; } else if(a.length===2){ [m,d]=a; const n=new Date(); y=n.getFullYear(); const dt=new Date(y,m-1,d); if(dt-n>200*864e5)y--; else if(n-dt>165*864e5)y++; } else return null;
+  const dt=new Date(y,m-1,d); if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d)return null;
+  return fmtD(dt);
+}
+const bulkTime=t=>{ const s=String(t||'').trim().replace(/[０-９：]/g,d=>'0123456789:'['０１２３４５６７８９：'.indexOf(d)]).replace(/時/,':').replace(/分$/,''); if(!s)return ''; const m=s.match(/^(\d{1,2})(?::(\d{1,2}))?:?$/); if(!m||+m[1]>23||+(m[2]||0)>59)return null; return String(+m[1]).padStart(2,'0')+':'+String(+(m[2]||0)).padStart(2,'0'); };
+/* その行は、もう台帳にあるか：物件コードが同じ（いちばん確か）／顧客と物件名が同じで、進行中 */
+function bulkDup(r,client){
+  const code=String(r.code||'').trim(), key=nkey([r.prop,r.room].filter(Boolean).join(' '));
+  if(code){ const c=DB.cases.find(x=>x.live!==false&&String(x.propCode||'').trim()===code&&!x.done); if(c)return {c,why:'コードが同じ'}; }
+  if(key){ const c=DB.cases.find(x=>x.live!==false&&!x.done&&(!client||!x.client||x.client===client)&&nkey(x.prop)===key); if(c)return {c,why:'物件名が同じ'}; }
+  return null;
+}
+function bulkState(r,client){
+  const used=BULK_COLS.some(([k])=>String(r[k]||'').trim()); if(!used)return {k:'blank'};
+  const errs=[]; if(!String(r.prop||'').trim())errs.push('物件名');
+  if(bulkDate(r.cancel)===null)errs.push('解約日'); if(bulkDate(r.meet)===null)errs.push('立会日'); if(bulkTime(r.time)===null)errs.push('時刻');
+  if(errs.length)return {k:'ng',t:errs.join('・')+' を直す'};
+  const d=bulkDup(r,client); if(d)return {k:'dup',t:`台帳にある（${d.why}）：${d.c.prop}`,c:d.c};
+  return {k:'ok',t:'新しく立てる'};
+}
+function bulkForm(){
+  if(!bulkRows)bulkRows=Array.from({length:15},()=>({}));
+  const el=document.createElement('div'); el.className='ask'; el.id='bulkAsk';
+  el.innerHTML=`<div class="dlg bulk"><div class="bkhead"><h4 style="margin:0">まとめて案件を立てる</h4>
+      <label class="fl" style="margin:0">顧客 ＊</label><select id="bkClient" style="width:170px">${opts(CLIENTS(),fClient!=='すべて'?fClient:'','（選ぶ）')}</select>
+      <label class="fl" style="margin:0">区分 ＊</label><select id="bkKind" style="width:130px"><option value="">（選ぶ）</option>${KINDS.map(k=>`<option>${k}</option>`).join('')}</select>
+      <span class="grow"></span><label class="btn small" style="cursor:pointer">一覧表を横に映す（画像・PDF）<input type="file" id="bkFile" accept="image/*,application/pdf,.pdf" hidden></label></div>
+    <p class="note" style="margin:6px 0 8px">依頼元の一覧表を見ながら、1行に1件ずつ入れる。金額は入れない（あとから届く発注書で決まる）。日付は「12/3」「26/12/03」のように打てる。Excel の表は、コピーして左上のマスに貼り付けられる。<b>映した一覧表は、この画面に出すだけで、どこにも送らない。</b></p>
+    <div class="bkbody"><div class="bkview" id="bkView" hidden><div class="bkzoom"><button class="btn small" data-bkz="-1">−</button><button class="btn small" data-bkz="1">＋</button><button class="btn small" id="bkHide">閉じる</button></div><div class="bkpage" id="bkPage"></div></div>
+      <div class="bktable"><table><thead><tr><th style="width:26px"></th>${BULK_COLS.map(([k,l,w])=>`<th style="min-width:${w}px">${l}${k==='prop'?' ＊':''}</th>`).join('')}<th style="min-width:190px">この行は</th></tr></thead><tbody id="bkBody"></tbody></table>
+        <button class="btn small" id="bkMore" style="margin-top:8px">＋ 5行足す</button></div></div>
+    <div class="askbtn" style="margin-top:10px"><button class="btn small" id="askNo">やめる（入れた内容は残す）</button><button class="btn small" id="bkClear">表を空にする</button><span class="grow"></span><span class="note" id="bkSum" style="margin:0 8px 0 0"></span><button class="btn primary" id="bkGo" disabled>案件にする</button></div></div>`;
+  document.body.appendChild(el);
+  const g=s=>el.querySelector(s), client=()=>g('#bkClient').value;
+  const cell=(r,i,k)=>k==='kind'?`<select data-bk="${i}|kind"><option value=""></option>${MEETK.map(x=>`<option${x===r.kind?' selected':''}>${x}</option>`).join('')}</select>`
+    :`<input type="text" data-bk="${i}|${k}" value="${esc(r[k]||'')}"${k==='cancel'||k==='meet'?' placeholder="12/3" inputmode="numeric"':k==='time'?' placeholder="10:00"':''}>`;
+  const stHtml=s=>s.k==='blank'?'':`<span class="vst ${s.k==='ok'?'use':s.k==='dup'?'inv':'late'}"><i></i>${esc(s.t)}</span>`;
+  const drawRows=()=>{ g('#bkBody').innerHTML=bulkRows.map((r,i)=>`<tr data-bkr="${i}"><td class="bkn">${i+1}</td>${BULK_COLS.map(([k])=>`<td>${cell(r,i,k)}</td>`).join('')}<td class="bks"></td></tr>`).join(''); sum(); };
+  const sum=()=>{ const cl=client(); let ok=0,dup=0,ng=0;
+    bulkRows.forEach((r,i)=>{ const s=bulkState(r,cl); if(s.k==='ok')ok++; else if(s.k==='dup')dup++; else if(s.k==='ng')ng++;
+      const tr=g(`tr[data-bkr="${i}"]`); if(tr){ tr.querySelector('.bks').innerHTML=stHtml(s); tr.className=s.k==='dup'?'dup':s.k==='ng'?'ng':''; } });
+    const need=[!cl&&'顧客',!g('#bkKind').value&&'区分'].filter(Boolean);
+    g('#bkSum').innerHTML=`新しく立てる <b>${ok}件</b>${dup?`・台帳にある ${dup}件（立てない）`:''}${ng?`　<b style="color:var(--warn)">直す所のある行が ${ng}件</b>`:''}${need.length?`　<b style="color:var(--warn)">${need.join('・')}を選んでください</b>`:''}`;
+    g('#bkGo').disabled=!ok||!!ng||!!need.length; g('#bkGo').textContent=ok?`${ok}件を案件にする`:'案件にする'; };
+  el.addEventListener('input',e=>{ const t=e.target; if(!t.dataset||!t.dataset.bk)return; const [i,k]=t.dataset.bk.split('|'); bulkRows[+i][k]=t.value; sum(); });
+  el.addEventListener('change',e=>{ const t=e.target; if(t.id==='bkClient'||t.id==='bkKind'){ sum(); return; }
+    if(t.dataset&&t.dataset.bk){ const [i,k]=t.dataset.bk.split('|'); bulkRows[+i][k]=t.value;
+      if(k==='cancel'||k==='meet'){ const d=bulkDate(t.value); if(d){ t.value=md(d); t.title=d; } } if(k==='time'){ const tm=bulkTime(t.value); if(tm)t.value=tm; } bulkRows[+i][k]=t.value; sum(); return; }
+    if(t.id==='bkFile'&&t.files&&t.files[0])bulkShow(t.files[0],g('#bkView'),g('#bkPage')); });
+  /* Excel からの貼り付け：タブ区切りの何行かを、押していたマスから右・下へ流し込む */
+  el.addEventListener('paste',e=>{ const t=e.target; if(!t.dataset||!t.dataset.bk)return; const txt=(e.clipboardData||window.clipboardData).getData('text'); if(!/[\t\n]/.test(txt.replace(/\n$/,'')))return;
+    e.preventDefault(); const [i0,k0]=t.dataset.bk.split('|'), c0=BULK_COLS.findIndex(x=>x[0]===k0);
+    txt.replace(/\r/g,'').replace(/\n$/,'').split('\n').forEach((ln,ri)=>{ const i=+i0+ri; while(bulkRows.length<=i)bulkRows.push({});
+      ln.split('\t').forEach((v,ci)=>{ const col=BULK_COLS[c0+ci]; if(col)bulkRows[i][col[0]]=col[0]==='kind'?(MEETK.indexOf(v.trim())>=0?v.trim():''):v.trim(); }); });
+    drawRows(); });
+  el.addEventListener('click',e=>{ const t=e.target;
+    if(t.id==='askNo'){ el.remove(); return; }
+    if(t.id==='bkMore'){ for(let i=0;i<5;i++)bulkRows.push({}); drawRows(); return; }
+    if(t.id==='bkClear'){ if(!bulkRows.some(r=>bulkState(r,'').k!=='blank')||confirm('表に入れた内容を、全部消しますか？')){ bulkRows=Array.from({length:15},()=>({})); drawRows(); } return; }
+    if(t.id==='bkHide'){ g('#bkView').hidden=true; el.querySelector('.dlg').classList.remove('withview'); return; }
+    if(t.dataset&&t.dataset.bkz){ const pg=g('#bkPage'), z=Math.min(3,Math.max(0.5,(+pg.dataset.z||1)+(+t.dataset.bkz)*0.25)); pg.dataset.z=z; pg.querySelectorAll('canvas,img').forEach(x=>{ x.style.width=(z*100)+'%'; }); return; }
+    if(t.id==='bkGo'){ const cl=client(), kind=g('#bkKind').value, rows=bulkRows.filter(r=>bulkState(r,cl).k==='ok'); if(!rows.length||!cl||!kind)return;
+      if(!confirm(`${cl} の案件を ${rows.length}件、新しく立てますか？`))return;
+      snap(); const made=[];
+      rows.forEach(r=>{ DB.seq++; const id='N'+DB.seq+DEV, prop=[String(r.prop||'').trim(),String(r.room||'').trim()].filter(Boolean).join(' ');
+        DB.cases.unshift({id,client:cl,prop,kind,addr:String(r.addr||'').trim(),madori:'',kisan:'',want:'',memo:String(r.memo||'').trim(),keyInfo:String(r.key||'').trim(),
+          cancelDate:bulkDate(r.cancel)||'',outDate:'',meetDate:bulkDate(r.meet)||'',meetTime:bulkTime(r.time)||'',meetKind:r.kind||'',propCode:String(r.code||'').trim(),
+          st:STATUS[0]||'受付',live:true,ord:'未',sales:0,add:0,bill:'',done:'',plan:'',report:'',photo:'未',src:'一覧表'}); made.push(id); });
+      bulkRows=null; el.remove(); save(); render(); toast(`${cl} の案件を ${made.length}件 立てた`,undo); return; } });
+  drawRows();
+}
+/* 一覧表を横に映す：画像はそのまま、PDF は1〜3ページを絵にして出す。読み取りはしない・どこにも送らない */
+async function bulkShow(file,view,page){
+  view.hidden=false; view.closest('.dlg').classList.add('withview'); page.innerHTML='<p class="note">映しています…</p>'; page.dataset.z=1;
+  try{
+    if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name||'')){ const {L,base}=await loadPdfJs(); const doc=await L.getDocument({data:new Uint8Array(await file.arrayBuffer()),cMapUrl:base+'cmaps/',cMapPacked:true}).promise; page.innerHTML='';
+      for(let n=1;n<=Math.min(doc.numPages,3);n++){ const pg=await doc.getPage(n), vp=pg.getViewport({scale:2}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height; cv.style.width='100%'; await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise; page.appendChild(cv); } }
+    else { const im=new Image(); im.src=URL.createObjectURL(file); im.style.width='100%'; page.innerHTML=''; page.appendChild(im); }
+  }catch(e){ page.innerHTML='<p class="note" style="color:var(--warn)">この一覧表は映せなかった。紙や別の画面で見ながら入れてください。</p>'; }
 }
 
 /* ================= 右ドロワー（入力） ================= */
@@ -2594,10 +2691,8 @@ function drawer(){
     <div class="dwsec"><b>いま決めること</b><span class="note" style="margin:0">日程・状態・金額</span></div>
     <div class="fg" style="margin-top:6px">
       <div><label class="fl"><i class="fdot r"></i>起算日（次回入居日）</label><input type="date" data-f="kisan" value="${esc(c.kisan||'')}"></div>
-      <div><label class="fl" title="検査のボリューム（大・中・小）に使う">間取り${(m=>m.guess?`<small style="color:var(--sub);font-weight:400">（推測：${esc(m.v)}）</small>`:'')(madoriOf(c))}</label>
-        <select data-f="madori"><option value="">${madoriOf(c).guess?'（推測を使う）':'（未設定）'}</option>${MADORI.map(x=>`<option${x===c.madori?' selected':''}>${x}</option>`).join('')}</select></div>
       <div><label class="fl"><i class="fdot b"></i>完了希望日（依頼元）</label><input type="date" data-f="want" value="${esc(c.want||'')}"></div>
-      <div><label class="fl"><i class="fdot y"></i>完了予定日（弊社）<span class="note" style="margin:0">${c.planManual?'手入力':'工程の最終日から自動'}</span></label><input type="date" data-f="plan" value="${esc(c.plan||'')}"></div>
+      <div><label class="fl"><i class="fdot y"></i>完了予定日（弊社）</label><input type="date" data-f="plan" value="${esc(c.plan||'')}"><small class="fsub">${c.planManual?'手入力（空にすると自動に戻る）':'工程の最終日から自動'}</small></div>
       <div><label class="fl">完了日</label><input type="date" data-f="done" value="${esc(c.done||'')}"></div>
       ${c.want&&c.plan&&c.plan>c.want?`<p class="note full" style="color:var(--warn);margin:0">
         弊社の完了予定 ${md(c.plan)} が、依頼元の希望 ${md(c.want)} より後になっている</p>`:''}
@@ -2618,6 +2713,8 @@ function drawer(){
       <div><label class="fl">報告日</label><input type="date" data-f="report" value="${esc(c.report||'')}"></div>
       <div><label class="fl">請求月</label><input type="month" data-f="bill" value="${esc(ym(c.bill))}"></div>
       <div><label class="fl">写真UP</label><select data-f="photo">${opts(['済','未'],c.photo||'未')}</select></div>
+      <div><label class="fl" title="検査のボリューム（大・中・小）に使う">間取り${(m=>m.guess?`<small style="color:var(--sub);font-weight:400">（推測：${esc(m.v)}）</small>`:'')(madoriOf(c))}</label>
+        <select data-f="madori"><option value="">${madoriOf(c).guess?'（推測を使う）':'（未設定）'}</option>${MADORI.map(x=>`<option${x===c.madori?' selected':''}>${x}</option>`).join('')}</select></div>
       <div class="full"><label class="fl">現場住所<span class="note" style="margin:0">発注書と職人ページに載る</span></label>
         <input type="text" data-f="addr" value="${esc(c.addr||'')}"></div>
       <div class="full"><label class="fl">鍵情報<span class="note" style="margin:0">発注書に載る（キーボックスの場所・番号など）</span></label>
@@ -5508,6 +5605,7 @@ document.addEventListener('click',e=>{
     if(c){snap(); if(c.done)setDone(c,''); else setDone(c,planOf(c)||fmtD(new Date()));
       save();render();} return;}
   if(e.target.id==='addCase'){ newCaseForm(); return; }
+  if(e.target.id==='bulkCase'){ bulkForm(); return; }
   if(e.target.id==='hideOn'){ if(confirm(`今ある案件 ${DB.cases.length.toLocaleString()} 件を、このブラウザの画面から隠します。\nデータは消えません。これから作る案件だけが表示されます。\n「全部表示に戻す」でいつでも戻せます。`))setHideOld(true); return; }
   if(e.target.id==='hideOff'){ setHideOld(false); return; }
   if(e.target.id==='addProc'&&selCase){
