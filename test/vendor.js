@@ -88,6 +88,24 @@ const VT='aa11bb22cc33dd44ee55ff66';
   // マスタ
   await p.click('#tabs [data-t="master"]'); await p.waitForTimeout(300);
   ok('マスタには顧客と単価が残り、発注先は「協力業者」へ案内', (await T('#main')).includes('発注先は「協力業者」へ')&&!(await p.$('tr[data-v]')));
+  // 職種：できるものにチェック（AW検査も同じ並び）。「主」の印
+  await q("update vendors set def_kind='清掃', kinds='' where id='V1'"); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(900);
+  await p.evaluate(()=>{ tab='vendor'; vpId='V1'; vpTab='基本情報'; render(); }); await p.waitForTimeout(400);
+  ok('職種はチェックで選ぶ：区分が全部並び、今の職種に印と「主」。別枠の「検査もする」は無い', (await p.$$('.vkbox [data-vf="kindOn"]')).length===9&&await p.$eval('.vkbox [data-vf="kindOn"][value="清掃"]',x=>x.checked)&&(await p.$$('.vkbox .vkm.on')).length===1&&!(await p.$('[data-vf="insp"]'))&&!(await p.$('[data-vf="defKind"]')));
+  await p.check('.vkbox [data-vf="kindOn"][value="AW検査"]'); await saved(); await p.check('.vkbox [data-vf="kindOn"][value="内装"]'); await saved();
+  let vk=(await q("select def_kind,kinds from vendors where id='V1'"))[0];
+  ok('チェックを足すと、できる職種が増える（主は変わらない）。AW検査も同じ並びで選べ、検査を頼める人になる', vk.def_kind==='清掃'&&vk.kinds.split(',').sort().join()===['AW検査','内装'].sort().join()&&await p.evaluate(()=>canInspect(vendorOf('長沼俊介'))), vk);
+  await p.click('.vkbox [data-vkmain="内装"]'); await saved();
+  vk=(await q("select def_kind,kinds from vendors where id='V1'"))[0];
+  ok('「主」を押すと、主な職種が変わる（前の主は、できる職種に残る）', vk.def_kind==='内装'&&vk.kinds.split(',').indexOf('清掃')>=0&&await p.$eval('.vkbox [data-vkmain="内装"]',x=>x.classList.contains('on')), vk);
+  await p.screenshot({path:__dirname+'/vendor-kinds.png'});
+  await p.uncheck('.vkbox [data-vf="kindOn"][value="内装"]'); await saved();
+  vk=(await q("select def_kind,kinds from vendors where id='V1'"))[0];
+  ok('主な職種のチェックを外すと、残りの1つが主になる', vk.def_kind!=='内装'&&vk.kinds.split(',').indexOf('内装')<0&&['清掃','AW検査'].indexOf(vk.def_kind)>=0, vk);
+  const rest=vk.def_kind==='清掃'?'AW検査':'清掃';
+  await p.uncheck(`.vkbox [data-vf="kindOn"][value="${rest}"]`); await saved(); await p.click(`.vkbox [data-vf="kindOn"][value="${vk.def_kind}"]`); await p.waitForTimeout(600);
+  const vk2=(await q("select def_kind,kinds from vendors where id='V1'"))[0];
+  ok('最後の1つは外せない', vk2.def_kind===vk.def_kind&&vk2.kinds===''&&(await T('#toast')).includes('1つは選んで'), vk2);
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();

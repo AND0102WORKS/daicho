@@ -133,6 +133,8 @@ tr.vrow{cursor:pointer}tr.vrow td{padding:9px 10px}tr.vrow .nm b{font-size:13.5p
 .vpact{float:right;display:flex;gap:6px;align-items:center}.cphead .vst{vertical-align:3px}
 .vgrid .cpform{grid-template-columns:1fr 1fr}.vpact a.btn{text-decoration:none}
 .vlock{background:var(--card2);border:1px dashed var(--line);border-radius:8px;padding:8px 12px;color:var(--sub);font-size:12.5px}
+.vkbox{display:flex;flex-wrap:wrap;gap:6px}.vk{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:13px;cursor:pointer;background:var(--card);min-height:32px}.fg .vkbox .vk input,.vkbox .vk input[type=checkbox]{width:auto;margin:0;flex:none}.vk.on{border-color:transparent;font-weight:700}.vk.main{outline:2px solid var(--acc);outline-offset:-2px}
+.vkm{border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.7);border-radius:6px;font-size:11px;font-weight:700;padding:1px 6px;cursor:pointer;color:var(--sub);font-family:inherit}.vkm.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .vname{display:flex;align-items:center;gap:10px}.vname b{font-size:15px}
 .chk{display:flex;align-items:center;gap:6px;font-size:13px;min-height:34px;line-height:1.4}
 .fg .chk input,.chk input[type=checkbox]{width:auto;flex:none;margin:0}   /* 入力欄の「幅いっぱい」がチェックにも効いて、印が真ん中に浮いていた */
@@ -3779,8 +3781,8 @@ function vVendorPage(v){
       <div class="card"><h3 class="cph">基本情報</h3><div class="fg cpform">
         ${F('名前（台帳での呼び名）',`<div class="vname"><b>${esc(nm)}</b><button class="btn small" id="vRename" title="工程・発注・完了報告・請求書・支払の記録も、新しい名前に一緒に変わる">名前を変える</button></div>`,1)}
         ${F('正式名称（発注書・請求書に出る）',T('full'),1)}
-        ${F('区分',`<select data-vf="type">${opts(VTYPES,vType(v))}</select>`)}${F('職種（既定の工程区分）',`<select data-vf="defKind">${opts(PKINDS,v.defKind||'内装')}</select>`)}
-        ${F('検査もする',isInsp(v.defKind)?'<div class="note" style="margin:6px 0 0">検査担当</div>':`<label class="chk"><input type="checkbox" data-vf="insp"${canInspect(v)?' checked':''}> AW検査も頼む</label>`)}${F('担当者',T('contact'))}
+        ${F('区分',`<select data-vf="type">${opts(VTYPES,vType(v))}</select>`)}${F('担当者',T('contact'))}
+        ${F('職種（できるものにチェック。「主」は、工程を入れるときに最初に選ばれる職種）',`<div class="vkbox">${[...PKINDS,...vendorKinds(v).filter(k=>PKINDS.indexOf(k)<0)].map(k=>{ const on=vendorKinds(v).indexOf(k)>=0, mn=on&&v.defKind===k; return `<label class="vk${on?' on':''}${mn?' main':''}" style="${on?'background:'+kcol(k):''}"><input type="checkbox" data-vf="kindOn" value="${esc(k)}"${on?' checked':''}>${esc(k)}${on?`<button type="button" class="vkm${mn?' on':''}" data-vkmain="${esc(k)}" title="${mn?'主な職種':'押すと、主な職種になる'}">主</button>`:''}</label>`; }).join('')}</div>`,1)}
         ${F('予定を管理する',`<label class="chk"><input type="checkbox" data-vf="sched"${v.sched?' checked':''}> 手配ボードにいつも出す・休みを入れられるようにする</label>`,1)}
         ${F('電話',T('phone'))}${F('メール（発注書の送り先）',T('email','未登録'))}
         ${F('住所',T('addr'),1)}
@@ -5362,6 +5364,7 @@ document.addEventListener('click',e=>{
     if((x=c('tr[data-bcl]'))){ bCl=x.dataset.bcl; bView='case'; render(); return; } }
   if(e.target.id==='vAdd'){ vAddDialog(); return; }
   if(e.target.id==='vpBack'){ vpId=''; render(); return; }
+  { const vm=e.target.closest&&e.target.closest('[data-vkmain]'); if(vm&&tab==='vendor'&&vpId){ e.preventDefault(); const v=DB.vendors.find(x=>x.id===vpId), k=vm.dataset.vkmain; if(v&&v.defKind!==k){ snap('vendor:'+v.id+':main'); const ks=vendorKinds(v); v.defKind=k; v.kinds=ks.filter(x=>x!==k).join(','); save(); render(); } return; } }
   if(e.target.id==='vRename'){ const v=DB.vendors.find(x=>x.id===vpId); if(v)vRenameAsk(v); return; }
   { const t=e.target, vi=t.closest&&t.closest('[data-vinvite]'); if(vi){ vInvite(vi.dataset.vinvite); return; }
     const vt=t.closest&&t.closest('[data-vptab]'); if(vt){ vpTab=vt.dataset.vptab; render(); return; }
@@ -5705,6 +5708,9 @@ document.addEventListener('change',e=>{
     if(f==='close'||f==='site')v[f]=+el.value||30; else if(f==='taxable')v[f]=el.value!=='0';
     else if(f==='payM'||f==='payD'){ const t=vPayTerm(v.name); v.payM=f==='payM'?+el.value:t.m; v.payD=f==='payD'?Math.min(31,Math.max(1,+el.value||31)):t.d; }
     else if(f==='insp'){ const ks=String(v.kinds||'').split(/[,、\s]+/).filter(k=>k&&!isInsp(k)); if(el.checked)ks.push('AW検査'); v.kinds=ks.join(','); }
+    else if(f==='kindOn'){ let ks=vendorKinds(v); const k=el.value; if(el.checked){ if(ks.indexOf(k)<0)ks.push(k); } else ks=ks.filter(x=>x!==k);
+      if(!ks.length){ toast('職種は、1つは選んでください'); renderSoon(); return; }
+      if(ks.indexOf(v.defKind)<0)v.defKind=ks[0]; v.kinds=ks.filter(x=>x!==v.defKind).join(','); }
     else if(f==='sched'){ v.sched=!!el.checked; if(!v.sched&&vpTab==='休み')vpTab=VPTABS[0]; senRefresh(); }
     else v[f]=String(el.value).trim();
     save(); renderSoon(); return; }
