@@ -33,8 +33,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('ファイルは、入れたフォルダの中に出る', (await inF('図面'))==='間取り図.pdf'&&(await inF('依頼元の発注書'))==='発注書_日本財託.pdf'&&(await inF('その他'))==='社内メモ.txt'&&(await inF('見積書'))==='');
   // データの置き場の側でも、社内だけのフォルダのファイルは見せられない
   const po=(await one("select id from case_files where kind='依頼元の発注書'")).id;
-  let blocked=false; try{ await q("update case_files set share=true where id=$1",[po]); }catch(e){ blocked=true; }
-  ok('データの置き場：依頼元の発注書を「見せる」にしようとしても止まる', blocked);
+  await p.evaluate(id=>sb.rpc('staff_set_file',{p_id:id,p_kind:'依頼元の発注書',p_name:'発注書_日本財託.pdf',p_share:true}),po); await p.waitForTimeout(600);
+  ok('データの置き場：依頼元の発注書を「見せる」で保存しようとしても、社内だけのまま（フォルダで決まる）', (await one("select share from case_files where id=$1",[po])).share===false);
   // ほかのフォルダに移す：見えるかどうかも一緒に変わる
   const zu=(await one("select id from case_files where kind='図面'")).id, memo=(await one("select id from case_files where kind='その他'")).id;
   await p.selectOption(`tr[data-cf="${memo}"] .cfk`,'現場資料'); await saved();   // 見える方へ移すときは、確かめの窓（自動で「はい」）

@@ -51,7 +51,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('.cptabs [data-cptab="工程"]'); await p.waitForTimeout(400);
   ok('工程タブも、開いている物件のもの', await p.evaluate(()=>pCase==='C2'));
   // 写真・完了報告／請求・再読み込み
-  await p.click('.cptabs [data-cptab="写真"]'); await p.waitForTimeout(300); ok('写真タブ', (await T('.cpbody')).includes('パソコンから入れる'));
+  await p.click('.cptabs [data-cptab="写真"]'); await p.waitForTimeout(300); ok('写真タブ', (await T('.cpbody')).includes('写真を入れる'));
   await p.click('.cptabs [data-cptab="完了報告・請求"]'); await p.waitForTimeout(300); ok('完了報告・請求タブ', (await T('.cpbody')).includes('請求・支払'));
   await p.reload(); await p.waitForTimeout(1500);
   ok('再読み込みしても、同じ物件・同じタブ', await p.evaluate(()=>tab==='case'&&cpCase==='C2'&&cpTab==='完了報告・請求'));
