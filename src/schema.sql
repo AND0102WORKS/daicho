@@ -1342,3 +1342,6 @@ language sql security definer stable set search_path = public as $$
 
 -- 単価表：販売単価（顧客へ）の列。price は下代（業者への発注単価）
 alter table prices add column if not exists sell int default 0;
+
+-- 明細：実行予算の単価（見積のときに決めた原価）。空なら price と同じ。price は実際原価（業者への発注単価）
+alter table lines add column if not exists budget int;
