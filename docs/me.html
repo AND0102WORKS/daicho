@@ -322,6 +322,8 @@ async function loadAll(){
     else if(r&&r.st==='承認')k=(r.billed||iv)?(iv&&iv.st==='支払済'?'paid':'billed'):'okd';
     else if(p.prog==='完了')k='done';
     else k=!s||today<s?'soon':today<=p.e?'now':'due';
+    /* 発注書の出ていない工程（予定だけ／発注を取り消したもの）には、完了報告を求めない：日が過ぎたものは一覧に出さず、当日は現場の案内だけ出す */
+    if(!o&&!r){ if(k==='due')return; p.noord=1; }
     out.push({k,p,iv}); });
   ALL=out; out.forEach(x=>{ ROWS[x.p.proc_id]=x.p; });
   drawAll();
@@ -341,7 +343,7 @@ function jcard(x){
   else if(x.k==='soon'||x.k==='tent') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+ordLink(p)+`<div class="row">${info}${map}</div>`;
   else if(x.k==='now'||x.k==='due'||x.k==='back'||x.k==='chk'||x.k==='okd')
     act=(x.k==='now'&&p.addr?`<div class="addr">${esc(p.addr)}</div>`:'')+(x.k==='now'&&p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')
-      +`<div class="row">${info}${x.k==='now'?map:''}<button class="sub" type="button" data-photo="1">写真</button>${repBox(p)}</div>`;
+      +`<div class="row">${info}${x.k==='now'?map:''}<button class="sub" type="button" data-photo="1">写真</button>${p.noord?'':repBox(p)}</div>`;
   else act=`<div class="row">${info}</div>`;
   const amt=+p.amt||0, ex=r&&+r.extra?`<small style="color:var(--sub)">（追加 ${yen(r.extra)}${r.st==='承認'?'':'・申請中'}）</small>`:'';
   return `<div class="job jc k-${x.k}${x.k==='ask'?' askc':''}" data-id="${pid}"><div class="jtop"><span class="jst ${col}">${lab}</span>${esc(sub)}</div>

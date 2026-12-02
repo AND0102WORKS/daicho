@@ -57,7 +57,7 @@ const VT='toke2e00000000000000001';
   ok('5 工程に「受けてもらえた」', (await L.textContent('.askline.ok')).includes('受けてもらえた'));
   await L.click('.askline.ok [data-ocopen]'); await L.waitForTimeout(500);
   ok('5 「発注書を作る」で物件の中の見積・発注タブへ', await L.evaluate(()=>tab==='case'&&cpTab==='見積・発注'));
-  await L.click('tr[data-l] .lchk'); await L.waitForTimeout(300); await L.click('#mkOrder'); await L.waitForTimeout(400);
+  ok('5 その職種の行にチェックが付いて、発注の窓がすぐ開く', await L.evaluate(()=>Object.keys(oSel).filter(k=>oSel[k]).length>=1&&!!document.querySelector('.ask #oqWho')));
   ok('5 発注の画面に、工程で決めた業者と日が入っている', (await L.$eval('#oqWho',x=>x.value))==='長沼俊介'&&(await L.$eval('#oqS',x=>x.value))===day);
   await L.click('#askYes'); await L.waitForTimeout(1500);
   ok('5 発注書（下書き）が開く。20,000＋消費税', (t=>t.includes('まだ下書き')&&t.includes('22,000'))(await L.textContent('.ob')));
