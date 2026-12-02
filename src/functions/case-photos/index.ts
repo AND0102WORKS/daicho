@@ -14,10 +14,16 @@ function client(schema: string | null) {
 }
 // その業者の、その工程の案件 id（無ければ null）
 async function caseOf(db: ReturnType<typeof client>["db"], token: string, proc: string) {
-  const { data: v } = await db.from("vendors").select("name").eq("token", token).eq("active", true).maybeSingle();
+  const { data: v } = await db.from("vendors").select("name,org").eq("token", token).eq("active", true).maybeSingle();
   if (!v) return null;
   const { data: p } = await db.from("procs").select("case_id").eq("id", proc).eq("who", v.name).maybeSingle();
-  return p ? { case_id: p.case_id as string, name: v.name as string } : null;
+  return p ? { case_id: p.case_id as string, name: v.name as string, org: v.org as string } : null;
+}
+// 「社内だけ」にした写真の区分（設定 → ファイル・写真）。その区分の写真は業者に渡さない（本人が入れた写真は別）
+async function hiddenCats(db: ReturnType<typeof client>["db"], org: string) {
+  const { data } = await db.from("settings").select("value").eq("org", org).eq("key", "photo_cats").maybeSingle();
+  const v = data && Array.isArray(data.value) ? data.value : [];
+  return new Set<string>(v.filter((x: { hide?: boolean }) => x && x.hide).map((x: { n?: string }) => String(x.n)));
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -35,8 +41,8 @@ Deno.serve(async (req) => {
         return new Response(fb, { headers: { ...cors, "Content-Type": cf.mime || fb.type || "application/octet-stream",
           "Content-Disposition": "inline; filename*=UTF-8''" + encodeURIComponent(cf.name || "file"), "Cache-Control": "private, max-age=600" } });
       }
-      const { data: f } = await db.from("photos").select("path").eq("id", i).eq("case_id", c.case_id).maybeSingle();
-      if (!f) return new Response("not found", { status: 404, headers: cors });
+      const { data: f } = await db.from("photos").select("path,cat,who").eq("id", i).eq("case_id", c.case_id).maybeSingle();
+      if (!f || (f.who !== c.name && (await hiddenCats(db, c.org)).has(f.cat))) return new Response("not found", { status: 404, headers: cors });
       const { data: blob } = await db.storage.from(bucket).download(f.path);
       if (!blob) return new Response("not found", { status: 404, headers: cors });
       return new Response(blob, { headers: { ...cors, "Content-Type": blob.type || "image/jpeg", "Cache-Control": "private, max-age=3600" } });
@@ -46,7 +52,8 @@ Deno.serve(async (req) => {
     const c = token && proc ? await caseOf(db, token, proc) : null;
     if (!c) return json({ photos: [] });
     const { data: ph } = await db.from("photos").select("id,cat,phase,who,created_at").eq("case_id", c.case_id).order("created_at").limit(600);
-    return json({ photos: (ph || []).map((r) => ({ id: r.id, cat: r.cat, phase: r.phase, mine: r.who === c.name })) });
+    const hid = await hiddenCats(db, c.org);
+    return json({ photos: (ph || []).filter((r) => r.who === c.name || !hid.has(r.cat)).map((r) => ({ id: r.id, cat: r.cat, phase: r.phase, mine: r.who === c.name })) });
   } catch (_e) {
     return json({ photos: [], error: "failed" });
   }

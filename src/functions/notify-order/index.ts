@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
     // 発注（orders）か、日程の打診（procs。打診中のものだけ）か
     let o: { id: string; org: string; no: string; who: string; case_id: string; start_date: string | null; end_date: string | null; token?: string; kind?: string };
     const isAsk = !order_id;
+    let isAfter = false;   // アフター対応（手直し・入居中修繕）の発注か。発注書の見出しと同じ決め方（order_staff）
     if (isAsk) {
       const { data: p } = await me.from("procs").select("id,org,who,kind,ask,case_id,start_date,end_date").eq("id", proc_id).maybeSingle();
       if (!p || p.ask !== "打診中" || !p.who) return json({ ok: false, reason: "not_ready" });
@@ -46,6 +47,7 @@ Deno.serve(async (req) => {
       if (!od) return json({ ok: false, reason: "no_order" }, 404);
       if (od.st === "下書き" || !od.token) return json({ ok: false, reason: "draft" });
       o = od;
+      try { const { data: os } = await db.rpc("order_staff", { p_token: od.token }); isAfter = !!(os && (os as { after?: boolean }).after); } catch (_e) { /* 見出しだけの話。分からなければ普通の発注として知らせる */ }
     }
 
     const { data: v } = await db.from("vendors").select("id,name,full_name,email,active,token").eq("org", o.org).eq("name", o.who).maybeSingle();
@@ -68,7 +70,7 @@ Deno.serve(async (req) => {
       pushTotal = (subs || []).length;
       const payload = JSON.stringify(isAsk
         ? { title: `${company}：日程のご相談です`, body: `${prop}${term ? "（" + term + "）" : ""} ${o.kind || ""}\n「受けられる／都合が悪い」を押してください`, url: link }
-        : { title: `${company}：発注書が届きました`, body: `${prop}${term ? "（" + term + "）" : ""}\n内容を確かめて「承諾」を押してください`, url: link });
+        : { title: isAfter ? `${company}：アフター対応の依頼が届きました` : `${company}：発注書が届きました`, body: `${prop}${term ? "（" + term + "）" : ""}\n内容を確かめて「承諾」を押してください`, url: link });
       for (const s of subs || []) {
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 24 * 3 });
@@ -90,10 +92,10 @@ Deno.serve(async (req) => {
         const text = (isAsk
           ? [`${v.full_name || v.name} 様`, "", `いつもお世話になっております。${company}です。`, "下記の日程でお願いできるか、リンク先で「受けられる／都合が悪い」を押してください。", "",
             `現場：${prop}`, `作業：${o.kind || ""}`, `日程：${term || "未定"}`, "", `ご返事はこちら：${link}`, "", company]
-          : [`${v.full_name || v.name} 様`, "", `いつもお世話になっております。${company}です。`, "下記の工事を発注いたします。リンク先で内容をご確認のうえ、「承諾」を押してください。", "",
+          : [`${v.full_name || v.name} 様`, "", `いつもお世話になっております。${company}です。`, (isAfter ? "下記のアフター対応（手直し・修繕）をお願いいたします。" : "下記の工事を発注いたします。") + "リンク先で内容をご確認のうえ、「承諾」を押してください。", "",
             `発注No：${o.no}`, `現場：${prop}`, `工期：${term || "未定"}`, "", `発注書：${link}`, "", company]).join("\n");
         const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ from, to: [v.email], subject: isAsk ? `【日程のご相談】${term} ${prop}` : `【発注書】${o.no} ${prop}`, text }) });
+          body: JSON.stringify({ from, to: [v.email], subject: isAsk ? `【日程のご相談】${term} ${prop}` : `${isAfter ? "【アフター対応依頼】" : "【発注書】"}${o.no} ${prop}`, text }) });
         mail = r.ok ? "sent" : "failed";
         log.push({ org: o.org, ...lid, vendor_id: v.id, kind: "mail", ok: r.ok, detail: r.ok ? "" : "HTTP " + r.status });
       }

@@ -214,7 +214,7 @@ async function load(){
   const {data,error}=await sb.rpc('order_view',{p_token:token});
   if(error||!data||!data.length){ el.innerHTML='<div class="err">発注書が見つかりません。リンクを確認してください。</div>'; return; }
   O=data[0];
-  try{ const r=await sb.rpc('order_staff',{p_token:token}); const s=(r&&r.data)||{}; O.rep=s.rep||''; O.mgr=s.mgr||''; }catch(e){}   /* この現場の担当（営業担当・施工管理） */
+  try{ const r=await sb.rpc('order_staff',{p_token:token}); const s=(r&&r.data)||{}; O.rep=s.rep||''; O.mgr=s.mgr||''; O.after=!!s.after; if(O.after)document.title='アフター対応依頼'; }catch(e){}   /* この現場の担当（営業担当・施工管理） */
   const all=O.lines||[], ls=all.filter(l=>!l.np), others=all.filter(l=>l.np);   /* ls＝この発注の明細（金額あり）／others＝この現場のほかの工事（検査の発注書に、金額なしで載る） */
   const NP=!ls.length&&(others.length>0||/検査/.test(O.kind||''));   /* 金額を載せない発注書（社内の検査） */
   /* この現場の全体の工事（検査の発注書に載せる。金額なし・業者の名前つき） */
@@ -229,7 +229,7 @@ async function load(){
   const term=md(O.start_date)+(O.end_date&&O.end_date!==O.start_date?` 〜 ${md(O.end_date)}`:'');
   const info=[['現場',O.prop],['工期',O.start_date?term:''],['住所',O.addr],['回答期限',O.due?md(O.due):''],['工事区分',O.kind],['依頼元',O.client],['営業担当',O.rep],['施工管理',O.mgr],['鍵情報',O.key_info]].filter(r=>r[1]);
   document.title=['発注書',O.order_no,O.prop].filter(Boolean).join('_');   // PDF 保存時のファイル名になる
-  el.innerHTML=`<div class="top"><h1>発注書</h1><div class="no"><span class="k">発注No.</span><b>${esc(O.order_no||'—')}</b></div></div>
+  el.innerHTML=`<div class="top"><h1>${O.after?'アフター対応依頼':'発注書'}</h1><div class="no"><span class="k">発注No.</span><b>${esc(O.order_no||'—')}</b></div></div>
     <div class="party">
       <div><div class="to">${esc(O.who)} 様</div><div class="lead">${NP?'下記の現場の検査をお願いいたします。この現場の全体の工事は、下の一覧のとおりです。':'下記のとおり発注いたします。'+(others.length?'この現場の全体の工事は、下の一覧のとおりです。':'')}</div></div>
       <div class="from"><div class="k">発注元</div><b>アンドワークス株式会社</b><br>東京都江戸川区</div>

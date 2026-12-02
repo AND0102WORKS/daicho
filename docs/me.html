@@ -596,7 +596,7 @@ let RP=null;   /* {pid, keep:[以前の形で報告に付けた写真の場所]}
 /* 区分の一覧は、会社の設定（写真の区分）から読む。無ければ下の既定。k＝職種に合わせて最初に選ぶ区分を決める役目 */
 const P_DEF=[{k:'survey',n:'現地調査'},{k:'clean',n:'清掃',ph:true},{k:'naiso',n:'クロス貼替',ph:true},{k:'repair',n:'リペア',ph:true},{k:'suido',n:'水道設備',ph:true},{k:'denki',n:'電気設備',ph:true},{k:'other',n:'その他'},{k:'insp',n:'完了検査'},{k:'fix',n:'是正',ph:true}];
 let PCATS=[], PHASED=[], PCK={};
-function pcSet(list){ const L=Array.isArray(list)&&list.length?list:P_DEF; PCATS=L.map(x=>x.n); PHASED=L.filter(x=>x.ph).map(x=>x.n); PCK={}; L.forEach(x=>{ if(x.k)PCK[x.k]=x.n; }); }
+function pcSet(list){ const L=(Array.isArray(list)&&list.length?list:P_DEF).filter(x=>!x.hide);   /* 「社内だけ」の区分は、業者ページに出さない */ PCATS=L.map(x=>x.n); PHASED=L.filter(x=>x.ph).map(x=>x.n); PCK={}; L.forEach(x=>{ if(x.k)PCK[x.k]=x.n; }); }
 pcSet(null);
 async function loadPhotoCats(){ try{ const {data}=await sb.rpc('my_photo_cats',{p_token:token}); pcSet(data); }catch(e){} }
 const KIND_PK={'現地調査':'survey','清掃':'clean','内装':'naiso','リペア補修':'repair','水道設備':'suido','電気設備':'denki','AW検査':'insp'};   /* 昔からの職種の名前 → 写真の区分の役目 */
