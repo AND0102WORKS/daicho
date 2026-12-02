@@ -1,6 +1,7 @@
 -- ---------- 案件のファイル（見積書・依頼元の発注書・図面・資料）。1案件に何個でも ----------
 -- 置き場は保存領域 reports の staff/<案件>/files/。読み書きは下の関数からだけ（表を直接は触らせない）。
--- share＝業者に見せる。見積書・依頼元の発注書は、業者に見せられない（下の check で止める）。
+-- フォルダ（kind）ごとに、業者に見えるかどうかが決まる：図面・現場資料＝見える。見積書・依頼元の発注書・その他＝社内だけ。
+-- share はその写し（下の check で、ほかのフォルダは見せられないように止める）。
 create table if not exists case_files (
   id text primary key default ('CF'||substr(replace(gen_random_uuid()::text,'-',''),1,12)),
   org text not null default 'hq' references orgs(id),
@@ -13,7 +14,7 @@ create table if not exists case_files (
   share boolean not null default false,
   who text default '',
   created_at timestamptz default now(),
-  constraint case_files_share_ok check (not share or kind not in ('見積書','依頼元の発注書'))
+  constraint case_files_share_ok check (not share or kind in ('図面','現場資料'))
 );
 create index if not exists case_files_case on case_files(case_id);
 alter table case_files enable row level security;
@@ -35,7 +36,7 @@ begin
   select coalesce(nullif(name,''),email,'スタッフ') into w from profiles where id=auth.uid();
   insert into case_files(org,case_id,kind,name,path,size,mime,share,who)
   values(c.org,c.id,k,left(coalesce(nullif(p_name,''),'（名前なし）'),200),p_path,coalesce(p_size,0),coalesce(p_mime,''),
-         coalesce(p_share,false) and k not in ('見積書','依頼元の発注書'),coalesce(w,'スタッフ'))
+         k in ('図面','現場資料'),coalesce(w,'スタッフ'))   -- 業者に見えるかどうかは、フォルダ（種類）で決まる
   on conflict (path) do nothing returning id into nid;
   return nid;
 end $$;
@@ -46,7 +47,7 @@ declare k text := coalesce(nullif(p_kind,''),'その他'); n int;
 begin
   if my_role() not in ('hq','staff') then return false; end if;
   update case_files f set kind=k, name=left(coalesce(nullif(p_name,''),'（名前なし）'),200),
-         share=coalesce(p_share,false) and k not in ('見積書','依頼元の発注書')
+         share=k in ('図面','現場資料')
    where f.id=p_id and (my_role()='hq' or f.org=my_org());
   get diagnostics n = row_count; return n>0;
 end $$;
