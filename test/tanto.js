@@ -45,7 +45,15 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.check('tr[data-l="LT9"] .lchk').catch(()=>{}); await w(); await p.click('#mkOrder'); await w(); await p.click('.ask #askYes'); await saved();
   const c9=await one("select sales_rep,site_mgr from cases where id='CT9'");
   ok('発注を作ると、施工管理が空なら、発注した人（hq）が入る', c9.sales_rep==='hq'&&c9.site_mgr==='hq'&&(await q("select 1 from orders where case_id='CT9'")).length===1, c9);
+  const sh=await T('.ob');
+  ok('台帳の発注書に、営業担当と施工管理の名前が載る', sh.includes('営業担当 hq')&&sh.includes('施工管理 hq'), sh.slice(0,160));
   await p.click('.ask #askNo').catch(()=>{}); await w();
+  const o9=await one("select id,token from orders where case_id='CT9'"); await q("update orders set st='送付済' where id=$1",[o9.id]);
+  const v=await b.newPage({viewport:{width:900,height:1000}}); v.on('pageerror',e=>errs.push(e.message));
+  await v.goto('http://localhost:8787/order.html?t='+o9.token); await v.waitForTimeout(1500);
+  const vt=((await v.textContent('#sheet'))||'').replace(/\s+/g,' ');
+  ok('業者の発注書にも、営業担当と施工管理の名前が載る', vt.includes('営業担当')&&vt.includes('施工管理')&&(vt.match(/hq/g)||[]).length>=2, vt.slice(0,200));
+  await v.screenshot({path:__dirname+'/tanto2.png'}); await v.close();
   // 新しい案件の画面に営業担当
   await p.evaluate(()=>{ tab='ledger'; render(); newCaseForm(); }); await w();
   ok('新しい案件の画面に「営業担当」の欄がある（空でも作れる）', !!(await p.$('#ncRep')));

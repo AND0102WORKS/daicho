@@ -2497,6 +2497,7 @@ function orderSheet(oid){
       <b>発注先</b><span>${esc(v.full||o.who||'業者未定')} 御中</span>
       <b>件名</b><span>${esc(o.name||'')}</span>
       <b>現場</b><span>${esc(c.prop||'')}</span>
+      ${c.rep||c.mgr?`<b>担当</b><span>${[c.rep&&'営業担当 '+esc(c.rep),c.mgr&&'施工管理 '+esc(c.mgr)].filter(Boolean).join('　／　')}</span>`:''}
       <b>工期</b><span>${o.start?spanLabel({date:o.start,end:o.end}):'—'}</span>
       <b>工事内容</b><span>${esc(o.naiyo||'—')}</span>
       <b>伝達事項</b><span style="white-space:pre-wrap">${esc(o.memo||'—')}</span>

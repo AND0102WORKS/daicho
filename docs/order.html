@@ -213,7 +213,9 @@ async function load(){
   if(!token){ el.innerHTML='<div class="err">このページは発注元から送られた専用のリンクで開いてください。</div>'; return; }
   const {data,error}=await sb.rpc('order_view',{p_token:token});
   if(error||!data||!data.length){ el.innerHTML='<div class="err">発注書が見つかりません。リンクを確認してください。</div>'; return; }
-  O=data[0]; const all=O.lines||[], ls=all.filter(l=>!l.np), others=all.filter(l=>l.np);   /* ls＝この発注の明細（金額あり）／others＝この現場のほかの工事（検査の発注書に、金額なしで載る） */
+  O=data[0];
+  try{ const r=await sb.rpc('order_staff',{p_token:token}); const s=(r&&r.data)||{}; O.rep=s.rep||''; O.mgr=s.mgr||''; }catch(e){}   /* この現場の担当（営業担当・施工管理） */
+  const all=O.lines||[], ls=all.filter(l=>!l.np), others=all.filter(l=>l.np);   /* ls＝この発注の明細（金額あり）／others＝この現場のほかの工事（検査の発注書に、金額なしで載る） */
   const NP=!ls.length&&(others.length>0||/検査/.test(O.kind||''));   /* 金額を載せない発注書（社内の検査） */
   /* この現場の全体の工事（検査の発注書に載せる。金額なし・業者の名前つき） */
   const worksTable=()=>`<table class="lines"><thead><tr><th>区分</th><th>業者</th><th>場所</th><th>内容（この現場の全体の工事）</th><th class="r">数量</th><th class="c">単位</th></tr></thead><tbody>
@@ -225,7 +227,7 @@ async function load(){
   const acc=O.st==='承諾'||O.st==='完了'||O.st==='請求済';
   const accAt=O.accepted_at?new Date(O.accepted_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   const term=md(O.start_date)+(O.end_date&&O.end_date!==O.start_date?` 〜 ${md(O.end_date)}`:'');
-  const info=[['現場',O.prop],['工期',O.start_date?term:''],['住所',O.addr],['回答期限',O.due?md(O.due):''],['工事区分',O.kind],['依頼元',O.client],['鍵情報',O.key_info]].filter(r=>r[1]);
+  const info=[['現場',O.prop],['工期',O.start_date?term:''],['住所',O.addr],['回答期限',O.due?md(O.due):''],['工事区分',O.kind],['依頼元',O.client],['営業担当',O.rep],['施工管理',O.mgr],['鍵情報',O.key_info]].filter(r=>r[1]);
   document.title=['発注書',O.order_no,O.prop].filter(Boolean).join('_');   // PDF 保存時のファイル名になる
   el.innerHTML=`<div class="top"><h1>発注書</h1><div class="no"><span class="k">発注No.</span><b>${esc(O.order_no||'—')}</b></div></div>
     <div class="party">
