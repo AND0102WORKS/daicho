@@ -71,6 +71,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const mt=await T('#repMonthT'), yt=await T('#repYearT');
   ok('月次に「担当ごと」。営業担当ごとに、今月の件数・売上・原価・粗利・粗利率が出る', mt.includes('hq')&&mt.includes('160,000')&&mt.includes('90,000')&&mt.includes('70,000')&&mt.includes('43.8%')&&mt.includes('見本太郎')&&mt.includes('80,000'), mt.slice(0,200));
   ok('年度の表：担当ごとに12か月と年度の合計', yt.includes('年度の売上')&&yt.includes('160,000')&&yt.includes('合計'), yt.slice(-120));
+  const tt=await T('#repTotalT');
+  ok('その下に「年度の合計」：件数・売上・粗利率と、予算との差額・期日・事故と苦情', tt.includes('予算との差額')&&tt.includes('期日を守った割合')&&tt.includes('事故・苦情')&&tt.includes('hq')&&tt.includes('見本太郎'), tt.slice(0,160));
   const hd=await T('#repMonthT thead'), hr=await p.$$eval('#repMonthT tbody tr',a=>a.map(r=>r.textContent.replace(/\s+/g,' ')));
   ok('担当ごとの表に、予算との差額・期日を守った割合・事故と苦情 の列がある', hd.includes('予算との差額')&&hd.includes('期日を守った割合')&&hd.includes('事故・苦情'), hd);
   ok('営業担当 hq：予算との差額 ＋2,000（＋5,000 と −3,000）、期日は2件のうち1件（50%）', hr[0].includes('2,000')&&hr[0].includes('50%')&&hr[0].includes('1/2'), hr[0]);
