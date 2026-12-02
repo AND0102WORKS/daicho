@@ -15,7 +15,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.evaluate(()=>{ tab='proc'; render(); }); await p.waitForTimeout(300);
   ok('工程を組むにも出ない', await p.evaluate(()=>!document.querySelector('.pcw')||document.body.innerText.indexOf('プレール')<0));
   await p.evaluate(()=>{ tab='ledger'; render(); }); await p.waitForTimeout(300);
-  await p.click('#addCase'); await p.fill('#ncProp','新しい物件 201'); await p.selectOption('#ncClient',{index:1}); await p.selectOption('#ncKind','清掃のみ');
+  await p.click('#addCase'); await p.fill('#ncProp','新しい物件 201'); await p.selectOption('#ncClient',{index:1}); await p.selectOption('#ncKind','清掃・修繕');
   await p.click('#askYes'); await p.waitForTimeout(2000);
   ok('新しく作った案件は出る', (await rows())===1);
   await p.screenshot({path:__dirname+'/hide.png',clip:{x:0,y:0,width:1300,height:420}});

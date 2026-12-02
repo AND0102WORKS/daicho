@@ -12,7 +12,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 新しい案件：一覧表を見ながら、コード・解約日・立会日などを入れて立てる（金額は入れない）
   await p.evaluate(()=>newCaseForm()); await w();
   ok('新しい案件の窓に、解約日・退去日・立会日（時刻）・立会の種類・依頼元の物件コードの欄がある', !!(await p.$('#ncCancel'))&&!!(await p.$('#ncOut'))&&!!(await p.$('#ncMeet'))&&!!(await p.$('#ncMeetT'))&&!!(await p.$('#ncCode'))&&(await p.$$eval('#ncMeetK option',a=>a.map(o=>o.textContent))).join()==='（未設定）,室内確認,立会委託');
-  await p.fill('#ncProp','見本ロード北千住 204'); await p.fill('#ncAddr','東京都足立区見本1-20-9'); await p.selectOption('#ncClient','日本財託'); await p.selectOption('#ncKind','工事一式');
+  await p.fill('#ncProp','見本ロード北千住 204'); await p.fill('#ncAddr','東京都足立区見本1-20-9'); await p.selectOption('#ncClient','日本財託'); await p.selectOption('#ncKind','原状回復工事一式');
   await p.fill('#ncCancel','2026-12-03'); await p.fill('#ncMeet','2026-12-04'); await p.fill('#ncMeetT','10:00'); await p.selectOption('#ncMeetK','室内確認'); await p.fill('#ncCode','001612-0204'); await p.fill('#ncKey','右2回3・左1回5');
   await p.screenshot({path:__dirname+'/iriguchi1.png'});
   await p.click('#askYes'); await saved();

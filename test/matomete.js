@@ -24,7 +24,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await fill(1,{code:'005086-0502',prop:'ミホンハウスノガタ',room:'502'});                      // コードが同じ（名前の書き方は違う）
   await fill(2,{prop:'見本グレイス新宿',room:'602'});                                          // コード無し・物件名が同じ
   await fill(3,{code:'007588-0103',prop:'見本パーク堀切',room:'103',meet:'13/45'});            // 日付がおかしい
-  await p.selectOption('#bkClient','日本財託'); await p.selectOption('#bkKind','工事一式'); await w();
+  await p.selectOption('#bkClient','日本財託'); await p.selectOption('#bkKind','原状回復工事一式'); await w();
   const st=await p.$$eval('#bkBody tr',a=>a.slice(0,5).map(x=>x.querySelector('.bks').textContent.replace(/\s+/g,' ')));
   ok('行ごとに印：新しく立てる／台帳にある（コードが同じ・物件名が同じ）／直す所／空の行は何も出ない', st[0].includes('新しく立てる')&&st[1].includes('台帳にある（コードが同じ）')&&st[2].includes('台帳にある（物件名が同じ）')&&st[3].includes('立会日 を直す')&&st[4]==='', st);
   ok('直す所のある行があるあいだは、案件にできない', await p.$eval('#bkGo',x=>x.disabled)&&(await T('#bkSum')).includes('直す所のある行が 1件'));
@@ -42,12 +42,12 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // やめても、入れた内容は残る
   await p.click('#askNo'); await w(); await p.click('#bulkCase'); await w();
   ok('「やめる」で閉じても、入れた内容は残っている', (await p.inputValue('[data-bk="0|prop"]'))==='見本ロード北千住'&&(await p.inputValue('[data-bk="5|prop"]'))==='見本シア幡ヶ谷'&&(await one("select count(*)::int n from cases")).n===n0);
-  await p.selectOption('#bkClient','日本財託'); await p.selectOption('#bkKind','工事一式'); await w();
+  await p.selectOption('#bkClient','日本財託'); await p.selectOption('#bkKind','原状回復工事一式'); await w();
   await p.click('#bkGo'); await saved();
   const made=await q("select prop,addr,prop_code,cancel_date::text cd,out_date::text od,meet_date::text md,meet_time,meet_kind,key_info,memo,st,sales,client,kind,src from cases where src='一覧表' order by prop_code");
   ok('4件が案件になる（台帳にあった2件は立てない）', made.length===4&&(await one("select count(*)::int n from cases")).n===n0+4, made.map(x=>x.prop));
   const m0=made.find(x=>x.prop_code==='001612-0204');
-  ok('入れた項目が案件に入る：物件名＋号室・住所・コード・解約日・立会日・時刻・種類・鍵情報・メモ。退去日と金額は空・状態は受付', !!m0&&m0.prop==='見本ロード北千住 204'&&m0.addr==='東京都足立区見本1-20-9'&&m0.cd===iso(d3)&&m0.od===null&&m0.md===iso(d4)&&m0.meet_time==='10:00'&&m0.meet_kind==='室内確認'&&m0.key_info==='右2回3・左1回5'&&m0.memo==='当社'&&m0.st==='受付'&&m0.sales===0&&m0.client==='日本財託'&&m0.kind==='工事一式', m0);
+  ok('入れた項目が案件に入る：物件名＋号室・住所・コード・解約日・立会日・時刻・種類・鍵情報・メモ。退去日と金額は空・状態は受付', !!m0&&m0.prop==='見本ロード北千住 204'&&m0.addr==='東京都足立区見本1-20-9'&&m0.cd===iso(d3)&&m0.od===null&&m0.md===iso(d4)&&m0.meet_time==='10:00'&&m0.meet_kind==='室内確認'&&m0.key_info==='右2回3・左1回5'&&m0.memo==='当社'&&m0.st==='受付'&&m0.sales===0&&m0.client==='日本財託'&&m0.kind==='原状回復工事一式', m0);
   ok('立てたあと、案件台帳に出る', (await T('#main')).includes('見本ロード北千住 204')&&(await T('#toast')).includes('4件 立てた'));
   // もう一度開くと、空の表から
   await p.click('#bulkCase'); await w();

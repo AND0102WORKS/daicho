@@ -20,10 +20,10 @@ const sp=__dirname+'/';
   ok('空のまま作ると止まる', (await p.textContent('#ncErr')).includes('物件名'));
   await p.screenshot({path:sp+'fix5-newcase.png'});
   await p.fill('#ncProp','テスト物件 101'); await p.fill('#ncAddr','東京都江東区1-1');
-  await p.selectOption('#ncClient',{index:1}); await p.selectOption('#ncKind','清掃のみ');
+  await p.selectOption('#ncClient',{index:1}); await p.selectOption('#ncKind','清掃・修繕');
   await p.click('#askYes'); await p.waitForTimeout(500);
   const nc=await p.evaluate(()=>DB.cases.find(x=>x.prop==='テスト物件 101'));
-  ok('入れてから案件ができる', !!nc&&nc.addr==='東京都江東区1-1'&&nc.kind==='清掃のみ'&&!!nc.client, nc&&[nc.client,nc.kind]);
+  ok('入れてから案件ができる', !!nc&&nc.addr==='東京都江東区1-1'&&nc.kind==='清掃・修繕'&&!!nc.client, nc&&[nc.client,nc.kind]);
   // 4) 再読み込みで同じ画面
   await p.evaluate(()=>{ tab='proc'; pCase='C1302'; render(); }); await p.waitForTimeout(300);
   await p.reload(); await p.waitForTimeout(1500);

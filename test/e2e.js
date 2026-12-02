@@ -18,7 +18,7 @@ const VT='toke2e00000000000000001';
   // 1) 新しい案件
   await L.goto('http://localhost:8787/'); await L.waitForTimeout(1500);
   await L.click('#addCase'); await L.fill('#ncProp','通しテスト 101'); await L.fill('#ncAddr','東京都港区1-2-3'); await L.fill('#ncKey','キーボックス 0000');
-  await L.selectOption('#ncClient',{index:1}); await L.selectOption('#ncKind','清掃のみ'); await L.click('#askYes'); await L.waitForTimeout(800);
+  await L.selectOption('#ncClient',{index:1}); await L.selectOption('#ncKind','清掃・修繕'); await L.click('#askYes'); await L.waitForTimeout(800);
   const cid=await L.evaluate(()=>DB.cases.find(x=>x.prop==='通しテスト 101').id);
   await L.click(`[data-cpage="${cid}"]`); await L.waitForTimeout(500);
   ok('1 案件を作って物件のページを開く。次にやること＝見積', (await todo()).some(t=>t.includes('見積を作って')), await todo());
