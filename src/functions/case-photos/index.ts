@@ -2,6 +2,7 @@
 // 呼び出しは業者ページのリンク（vendors.token）と工程 id。その業者の工程（打診中も含む）の案件の写真だけ返す。
 //   POST {token, proc}            → 写真の一覧 {photos:[{id,cat,phase,mine}]}
 //   GET  ?t=<token>&p=<proc>&i=<写真 id> → 写真そのもの（画像）
+//   GET  ?t=<token>&p=<proc>&f=<ファイル id> → 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ。一覧は RPC my_case_files
 // 写真の場所（path）や期限つきリンクは返さない：場所にはほかの業者のフォルダ名（＝その業者のリンク）が入っているため、画像はここを通して渡す。
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -22,10 +23,18 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     if (req.method === "GET") {
-      const u = new URL(req.url), t = u.searchParams.get("t") || "", p = u.searchParams.get("p") || "", i = u.searchParams.get("i") || "";
+      const u = new URL(req.url), t = u.searchParams.get("t") || "", p = u.searchParams.get("p") || "", i = u.searchParams.get("i") || "", fid = u.searchParams.get("f") || "";
       const { db, bucket } = client(u.searchParams.get("s"));
-      const c = t && p && i ? await caseOf(db, t, p) : null;
+      const c = t && p && (i || fid) ? await caseOf(db, t, p) : null;
       if (!c) return new Response("not found", { status: 404, headers: cors });
+      if (fid) {   // 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ
+        const { data: cf } = await db.from("case_files").select("path,name,mime").eq("id", fid).eq("case_id", c.case_id).eq("share", true).maybeSingle();
+        if (!cf) return new Response("not found", { status: 404, headers: cors });
+        const { data: fb } = await db.storage.from(bucket).download(cf.path);
+        if (!fb) return new Response("not found", { status: 404, headers: cors });
+        return new Response(fb, { headers: { ...cors, "Content-Type": cf.mime || fb.type || "application/octet-stream",
+          "Content-Disposition": "inline; filename*=UTF-8''" + encodeURIComponent(cf.name || "file"), "Cache-Control": "private, max-age=600" } });
+      }
       const { data: f } = await db.from("photos").select("path").eq("id", i).eq("case_id", c.case_id).maybeSingle();
       if (!f) return new Response("not found", { status: 404, headers: cors });
       const { data: blob } = await db.storage.from(bucket).download(f.path);
