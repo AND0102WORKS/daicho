@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
       if (!od) return json({ ok: false, reason: "no_order" }, 404);
       if (od.st === "下書き" || !od.token) return json({ ok: false, reason: "draft" });
       o = od;
-      try { const { data: os } = await db.rpc("order_staff", { p_token: od.token }); isAfter = !!(os && (os as { after?: boolean }).after); } catch (_e) { /* 見出しだけの話。分からなければ普通の発注として知らせる */ }
+      try { const { data: os } = await me.rpc("order_staff", { p_token: od.token }); isAfter = !!(os && (os as { after?: boolean }).after); } catch (_e) { /* 見出しだけの話。分からなければ普通の発注として知らせる */ }
     }
 
     const { data: v } = await db.from("vendors").select("id,name,full_name,email,active,token").eq("org", o.org).eq("name", o.who).maybeSingle();
