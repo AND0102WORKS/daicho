@@ -147,8 +147,12 @@ button.sub{padding:9px 12px;border-radius:8px;border:1px solid var(--line);backg
 .pseg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .pseg button{padding:8px 12px;border-radius:18px;border:1px solid var(--line);background:var(--card);font-size:14px;color:var(--ink)}
 .pseg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.msheet label.pick{display:block;margin-top:14px;padding:14px;border:2px dashed var(--acc);border-radius:10px;text-align:center;color:var(--acc);font-weight:700}
-.msheet label.pick input{margin:8px auto 0;border:0;padding:0;font-size:13px}
+.msheet label.pick{display:block;margin-top:14px;position:relative;text-align:center}
+.msheet label.pick .pickb{display:block;padding:15px 10px;border-radius:12px;background:var(--acc);color:#fff;font-weight:800;font-size:17px}
+.msheet label.pick .pickn{display:block;margin-top:6px;font-size:12.5px;color:var(--sub);font-weight:400}
+.msheet label.pick input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0}
+.pseg button.more{border-style:dashed;color:var(--sub)}
+.rphoto .rpn{font-weight:800;font-size:14px}.rphoto .rpn.none{color:var(--warn)}.rphoto .thumbs .t{width:64px;height:64px}
 .rphoto{margin-top:12px;font-size:13px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .thumbs .tst{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:11px;text-align:center;padding:2px 0}
 .thumbs .tst.ok{background:var(--ok);left:auto;right:auto;width:22px;border-radius:0 8px 0 0}
@@ -223,7 +227,7 @@ button.sub{padding:9px 12px;border-radius:8px;border:1px solid var(--line);backg
   <h3>写真</h3><div class="meta" id="pProp"></div>
   <label>区分</label><div class="pseg" id="pCats"></div>
   <div id="pPhase"><label id="pPhLab">施工前・施工後</label><div class="pseg"><button type="button" data-pph="前">施工前</button><button type="button" data-pph="後">施工後</button></div></div>
-  <label class="pick">写真を選ぶ（何枚でも。選ぶとすぐ送り始めます）<input type="file" id="pFiles" accept="image/*" multiple></label>
+  <label class="pick"><span class="pickb">＋ 写真を選ぶ</span><span class="pickn">何枚でも選べます。選ぶとすぐ送り始めます</span><input type="file" id="pFiles" accept="image/*" multiple></label>
   <div class="hint" id="pUp" style="margin:6px 0 0"></div>
   <div id="pMine"></div>
   <div class="btns"><button type="button" id="pClose">閉じる</button></div>
@@ -612,12 +616,24 @@ async function openReport(pid){
   document.getElementById('rBase').value=p.amt?yen(p.amt)+'（税抜）':'（会社にご確認ください）';
   document.getElementById('rExtra').value=r.extra||'';
   document.getElementById('rExtraNote').value=r.extra_note||'';
-  document.getElementById('rPhotoNote').innerHTML=`写真は工程の「写真」から入れてください（区分・施工前後を選べます）。<button type="button" class="sub" data-photo="1" data-pid="${esc(pid)}">写真を入れる</button>`;
+  document.getElementById('rPhotoNote').innerHTML=`<div class="rpn">写真を確かめている…</div>`;
   document.getElementById('rm').hidden=false;
+  repPhotos(pid);
 }
-async function openPhotos(pid){
+/* 完了報告の中に、この工程で入れた写真を出す（入れ忘れに気づけるように） */
+async function repPhotos(pid){
+  const box=document.getElementById('rPhotoNote'); if(!box)return;
+  let mine=[], urls={}; try{ const {data}=await sb.rpc('my_photos',{p_token:token,p_proc:pid}); mine=data||[]; urls=await signed(mine.map(x=>x.path)); }catch(e){}
+  if(!RP||RP.pid!==pid)return;
+  const g={}; mine.forEach(x=>{ const k=x.cat+(x.phase?'（'+phLabel(x.cat,x.phase)+'）':''); (g[k]=g[k]||[]).push(x); });
+  box.innerHTML=(mine.length?`<div class="rpn">入れた写真　${mine.length}枚</div><div class="meta">${Object.entries(g).map(([k,xs])=>`${esc(k)} ${xs.length}枚`).join('　')}</div>
+      <div class="thumbs">${mine.slice(0,12).map(x=>`<div class="t"><img src="${esc(urls[x.path]||'')}" alt="" loading="lazy"></div>`).join('')}${mine.length>12?`<div class="t" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--sub)">＋${mine.length-12}</div>`:''}</div>`
+      :`<div class="rpn none">写真がまだ入っていません</div><div class="meta">施工前・施工後の写真を入れてから、報告を送ってください</div>`)
+    +`<button type="button" class="sub" data-photo="1" data-fromrep="1" data-pid="${esc(pid)}" style="margin-top:8px">${mine.length?'写真を足す・外す':'写真を入れる'}</button>`;
+}
+async function openPhotos(pid,fromRep){
   const p=ROWS[pid]; if(!p)return;
-  PS={pid,cat:catOfKind(p.kind),phase:'前',ups:[],mine:[]};
+  PS={pid,cat:catOfKind(p.kind),def:catOfKind(p.kind),phase:'前',ups:[],mine:[],more:false,back:!!fromRep};
   document.getElementById('pProp').textContent=`${p.prop}　${p.kind||''}`;
   document.getElementById('pm').hidden=false;
   drawPS(); await loadMine();
@@ -628,7 +644,9 @@ async function loadMine(){
 }
 function drawPS(){
   if(!PS)return;
-  document.getElementById('pCats').innerHTML=PCATS.map(k=>`<button type="button" data-pcat="${k}" class="${k===PS.cat?'on':''}">${k}</button>`).join('');
+  const used=PS.mine.map(x=>x.cat).concat(PS.ups.map(u=>u.cat)), main=PCATS.filter(k=>k===PS.def||k===PS.cat||used.indexOf(k)>=0), rest=PCATS.filter(k=>main.indexOf(k)<0);
+  document.getElementById('pCats').innerHTML=(PS.more?PCATS:main).map(k=>`<button type="button" data-pcat="${esc(k)}" class="${k===PS.cat?'on':''}">${esc(k)}</button>`).join('')
+    +(rest.length?`<button type="button" class="more" data-pmore="1">${PS.more?'たたむ':'ほかの区分（'+rest.length+'）'}</button>`:'');
   document.getElementById('pPhase').hidden=PHASED.indexOf(PS.cat)<0;
   document.getElementById('pPhLab').textContent=phLabel(PS.cat,'前')+'・'+phLabel(PS.cat,'後');
   document.querySelectorAll('[data-pph]').forEach(b=>{ b.textContent=phLabel(PS.cat,b.dataset.pph); });
@@ -846,8 +864,9 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='rClose'){ document.getElementById('rm').hidden=true; return; }
   if(e.target.id==='rSend'){ sendReport(); return; }
   /* 写真 */
-  const pb=e.target.closest('[data-photo]'); if(pb){ const pid=pb.dataset.pid||pb.closest('.job').dataset.id; document.getElementById('rm').hidden=true; openPhotos(pid); return; }
-  const pc=e.target.closest('[data-pcat]'); if(pc&&PS){ PS.cat=pc.dataset.pcat; drawPS(); return; }
+  const pb=e.target.closest('[data-photo]'); if(pb){ const pid=pb.dataset.pid||pb.closest('.job').dataset.id; document.getElementById('rm').hidden=true; openPhotos(pid,!!pb.dataset.fromrep); return; }
+  const pc=e.target.closest('[data-pcat]'); if(pc&&PS){ PS.cat=pc.dataset.pcat; PS.more=false; drawPS(); return; }
+  if(e.target.closest('[data-pmore]')&&PS){ PS.more=!PS.more; drawPS(); return; }
   const pp=e.target.closest('[data-pph]'); if(pp&&PS){ PS.phase=pp.dataset.pph; drawPS(); return; }
   const rt=e.target.closest('[data-retry]'); if(rt&&PS){ upStart(PS.ups[+rt.dataset.retry]); drawPS(); return; }
   if(e.target.id==='pUp'&&PS){ PS.ups.filter(u=>u.st==='ng').forEach(upStart); drawPS(); return; }
@@ -856,7 +875,9 @@ document.addEventListener('click',async e=>{
     if(data===true)await sb.storage.from('reports').remove([dp.dataset.path]); else alert('外せませんでした（完了報告が承認済みの写真は外せません）');
     loadMine(); return; }
   if(e.target.id==='pClose'){ if(PS&&PS.ups.some(u=>u.st==='up')&&!confirm('まだ送信中の写真があります。閉じると送信が止まることがあります。閉じますか？'))return;
-    document.getElementById('pm').hidden=true; PS=null; return; }
+    const back=PS&&PS.back&&RP?RP.pid:''; document.getElementById('pm').hidden=true; PS=null;
+    if(back){ document.getElementById('rm').hidden=false; repPhotos(back); }   /* 完了報告から開いたときは、完了報告に戻る（書きかけはそのまま） */
+    return; }
   const cb=e.target.closest('[data-cancel]'); if(cb&&!busy){ const job=cb.closest('.job');
     if(!confirm('「'+(job.querySelector('.prop').textContent||'この工程')+'」の完了報告を取り消しますか？'))return;
     busy=true; const {data,error}=await sb.rpc('cancel_report',{p_token:token,p_proc:job.dataset.id}); busy=false;
