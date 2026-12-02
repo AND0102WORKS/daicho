@@ -120,13 +120,14 @@ const ok=(name,cond,extra)=>{ console.log((cond?'OK  ':'NG  ')+name+(extra!==und
   const cp=(await L.textContent('#main'))+(await go('完了報告・請求'));
   ok('案件ページが開く（概要の次にやること・工程と進み具合・請求支払）',['次にやること','工程と進み具合','請求・支払'].every(x=>cp.includes(x)));
   ok('案件ページに業者ごとの完了報告の状態',cp.includes('承認済み'));
-  ok('写真タブにパソコンから入れる欄',(await go('写真')).includes('パソコンから入れる'));
-  await L.selectOption('#cpCat','現地調査'); await L.waitForTimeout(300);
-  await L.setInputFiles('#cpFiles',[img('s1'),img('s2')]); await L.waitForTimeout(2500);
+  ok('写真タブ：区分ごとに入れる所がある',(await go('写真')).includes('写真を入れる')&&!!(await L.$('.phin[data-k="現地調査"]')));
+  await L.setInputFiles('.phin[data-k="現地調査"]',[img('s1'),img('s2')]); await L.waitForTimeout(2500);
   const sp=await q("select cat,who,path from photos where path like 'staff/%'");
   ok('パソコンから写真を入れた（現地調査2枚・スタッフ名）',sp.length===2&&sp.every(x=>x.cat==='現地調査'&&x.who==='hq'),sp);
   await L.waitForTimeout(800); await L.evaluate(()=>render()); await L.waitForTimeout(300);
-  ok('案件ページの写真に現地調査2枚',(await L.textContent('#main')).includes('現地調査 2枚'));
+  await L.waitForTimeout(1500);
+  ok('案件ページの写真：「現地調査」のフォルダに、小さい写真が2枚並ぶ',(await L.$$('.phfold[data-phk="現地調査"] .phth img')).length===2&&(await L.textContent('.phfold[data-phk="現地調査"] .cfh')).includes('2枚'));
+  ok('業者が入れた写真も、区分ごとのフォルダに並ぶ',(await L.$$('.cfold.phfold')).length>=2, await L.$$eval('.cfold.phfold .cfh',a=>a.map(x=>x.textContent.replace(/\s+/g,' ').slice(0,30))));
   await L.screenshot({path:'case-page.png',fullPage:true});
   await go('見積・発注'); await L.click('[data-estimate]'); await L.waitForTimeout(500);
   const est=await L.textContent('.ask');

@@ -368,6 +368,9 @@ a.cplink:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .cfv{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 8px;background:#E2DFD6;color:#55616B}.cfv.on{background:#17683a;color:#fff}
 .cft{width:100%;border-collapse:collapse;table-layout:fixed}.cft td{padding:5px 10px;border-top:1px solid var(--line);font-size:12.5px}.cft .cfn{width:100%;height:28px;font-size:12.5px}.cft .cfk{height:28px;font-size:12px;color:var(--sub)}
 .cfe{padding:8px 14px;font-size:12px;color:var(--sub)}
+.phsep{color:#99a;margin:0 -2px}.phths{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
+.phth{width:92px;height:92px;border:1px solid var(--line);border-radius:6px;background:#EEECE6;overflow:hidden;cursor:pointer;display:block}.phth img{width:100%;height:100%;object-fit:cover;display:block}.phth:hover{outline:2px solid var(--acc)}
+.phempty{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.phadd{border:1px dashed #B9B4A6;border-radius:8px;padding:4px 10px;font-size:12px;color:var(--sub);cursor:pointer;background:#fff}.phadd:hover,.phadd.drag{border-color:var(--acc);color:var(--acc);background:var(--ok-bg)}
 .help{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);
   color:var(--sub);font-size:12px;font-weight:700;cursor:help;flex:0 0 auto}
 .ohead{margin-bottom:6px;padding-top:9px;padding-bottom:9px}
@@ -4511,15 +4514,7 @@ function vCase(){
     body=caseFilePanel(c);
   } else if(cpTab==='写真'){
   /* 写真（見る・まとめてダウンロード・パソコンから入れる） */
-  const phT=`<div class="card"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">写真</h3>
-      ${ph?`<span class="note" style="margin:0">${ph.length}枚</span>`:'<span class="note" style="margin:0">読み込み中…</span>'}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${PCATS.filter(k=>phN[k]).map(k=>`<button class="btn small" data-phcat="${esc(c.id)}|${esc(k)}">${esc(k)} ${phN[k]}枚</button>`).join('')||'<span class="note" style="margin:0">まだありません</span>'}</div>
-    <div class="cpup" id="cpDrop">
-      <div class="bar" style="margin:0;gap:6px"><b style="font-size:13px">パソコンから入れる</b>
-        <select id="cpCat">${PCATS.map(k=>`<option${k===cpUpCat?' selected':''}>${k}</option>`).join('')}</select>
-        ${PHASED.indexOf(cpUpCat)>=0?`<select id="cpPh">${['前','後'].map(x=>`<option value="${x}"${x===cpUpPh?' selected':''}>${phLabel(cpUpCat,x)}</option>`).join('')}</select>`:''}
-        <label class="btn small primary" style="cursor:pointer">写真を選ぶ<input type="file" id="cpFiles" accept="image/*" multiple hidden></label>
-        <span class="note" style="margin:0">またはここに写真をドラッグ＆ドロップ</span><span class="note" style="margin:0" id="cpUpMsg">${cpUpMsg()}</span></div></div></div>`;
+  const phT=casePhotoPanel(c,ph);
   /* 請求・支払 */
   const billT=`<div class="card"><h3 class="cph">請求・支払</h3><div class="cpkvs">
       ${kv('依頼元への請求（税込）',yen(salesOf(c)))}${kv('請求月',c.bill?mlabel(c.bill):'')}${kv('完了日',md(c.done))}</div>
@@ -4570,8 +4565,8 @@ async function shrinkImg(file){
     cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
     return await new Promise(res=>cv.toBlob(b=>res(b||file),'image/jpeg',0.7)); }catch(e){ return file; }
 }
-function cpAddFiles(files){
-  const cid=cpCase, cat=cpUpCat, phase=PHASED.indexOf(cat)>=0?cpUpPh:'';
+function cpAddFiles(files,k,p){
+  const cid=cpCase, cat=k||cpUpCat, phase=PHASED.indexOf(cat)>=0?(k?(p||''):cpUpPh):'';
   files=Array.from(files||[]).filter(f=>/^image\//.test(f.type)); if(!files.length||!cid)return;
   cpUps.n+=files.length; files.forEach(f=>cpQ.push({f,cid,cat,phase})); cpPump(); cpShowMsg();
 }
@@ -4703,6 +4698,34 @@ async function cfView(id){
   const r=((CASEFL[cpCase]||{}).rows||[]).find(x=>x.id===id); if(!r||!sb)return;
   const {data,error}=await sb.storage.from('reports').createSignedUrl(r.path,3600);
   if(error||!data||!data.signedUrl){ toast('開けなかった'); return; } window.open(data.signedUrl,'_blank','noopener');
+}
+/* 写真のタブ：フォルダの形。区分（› 施工前・施工後）ごとに見出しを付けて、小さい写真を並べる。写真を押すと大きく見られる */
+function casePhotoUrls(cid,rows){
+  const h=CASEPH[cid]; if(!h||!rows||!rows.length||!sb)return {};
+  const key=rows.map(r=>r.id).join(','); if(h.ukey===key&&h.urls&&Date.now()-h.uat<50*60000)return h.urls;
+  if(h.ubusy===key)return h.urls||{};
+  h.ubusy=key;
+  sb.storage.from('reports').createSignedUrls(rows.map(r=>r.path),3600).then(({data})=>{ const u={}; (data||[]).forEach((d,i)=>{ if(d&&d.signedUrl)u[rows[i].path]=d.signedUrl; });
+    const h2=CASEPH[cid]; if(h2){ h2.urls=u; h2.ukey=key; h2.uat=Date.now(); h2.ubusy=''; } if(tab==='case'&&cpCase===cid&&cpTab==='写真')renderIdle(); });
+  return h.urls||{};
+}
+function casePhotoPanel(c,ph){
+  const ro=!ME||ME.role==='viewer', urls=casePhotoUrls(c.id,ph);
+  const cats=PCATS.concat([...new Set((ph||[]).map(r=>r.cat))].filter(k=>PCATS.indexOf(k)<0));
+  const secs=[]; cats.forEach(k=>{ (PHASED.indexOf(k)>=0?['前','後','']:['']).forEach(p=>secs.push({k,p,rows:(ph||[]).filter(r=>r.cat===k&&(PHASED.indexOf(k)>=0?(r.phase||'')===p:true))})); });
+  const lab=x=>`<b>${esc(x.k)}</b>${x.p?`<span class="phsep">›</span><b>${esc(phLabel(x.k,x.p))}</b>`:PHASED.indexOf(x.k)>=0?'<span class="phsep">›</span><b>前後の区別なし</b>':''}`;
+  const inp=(x,t)=>ro?'':`<label class="btn small" style="cursor:pointer">${t}<input type="file" class="phin" data-k="${esc(x.k)}" data-p="${esc(x.p)}" accept="image/*" multiple hidden></label>`;
+  const full=secs.filter(x=>x.rows.length), empty=secs.filter(x=>!x.rows.length&&!(PHASED.indexOf(x.k)>=0&&x.p===''));
+  return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">写真</h3>
+      ${ph?`<span class="note" style="margin:0">${ph.length}枚</span>`:'<span class="note" style="margin:0">読み込み中…</span>'}<span class="note" style="margin:0" id="cpUpMsg">${cpUpMsg()}</span><span class="grow"></span>
+      <span class="note" style="margin:0">写真は、この案件に工程が入っている業者・職人にも見える</span></div>
+    ${full.map(x=>`<div class="cfold sh phfold" data-phk="${esc(x.k)}" data-php="${esc(x.p)}">
+      <div class="cfh"><span class="cfi">📁</span>${lab(x)}<span class="note" style="margin:0">${x.rows.length}枚</span><span class="grow"></span>
+        <button class="btn small" data-phcat="${esc(c.id)}|${esc(x.k)}">大きく見る・ダウンロード</button>${inp(x,'＋ 写真を入れる')}</div>
+      <div class="phths">${x.rows.map(r=>`<a class="phth" data-phcat="${esc(c.id)}|${esc(x.k)}" title="${esc((r.who||'')+'　'+String(r.created_at||'').slice(0,10))}">${urls[r.path]?`<img loading="lazy" src="${esc(urls[r.path])}" alt="">`:''}</a>`).join('')}</div></div>`).join('')}
+    ${ph&&!full.length?'<p class="note">この案件の写真は、まだありません。</p>':''}
+    ${ro||!empty.length?'':`<div class="phempty"><span class="note" style="margin:0">まだ写真の無い区分：</span>${empty.map(x=>`<label class="phadd phfold" data-phk="${esc(x.k)}" data-php="${esc(x.p)}" title="押して写真を選ぶ。写真をこの上に落としても入る">＋ ${esc(x.k)}${x.p?' '+esc(phLabel(x.k,x.p)):''}<input type="file" class="phin" data-k="${esc(x.k)}" data-p="${esc(x.p)}" accept="image/*" multiple hidden></label>`).join('')}</div>`}
+    <p class="note" style="margin:8px 0 0">写真を入れるには、入れたい区分の「＋ 写真を入れる」を押すか、その区分の上にドラッグ＆ドロップします。</p></div>`;
 }
 function loadCasePhotos(cid,force){
   const h=CASEPH[cid]; if(!sb||(!force&&h&&(h.busy||Date.now()-h.at<60000)))return h&&h.rows;
@@ -5565,11 +5588,13 @@ document.addEventListener('drop',e=>{
 const isFileDrag=e=>!dragId&&e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf('Files')>=0;
 document.addEventListener('dragover',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
   const z=document.getElementById('cpDrop'); if(z)z.classList.toggle('drag',!!e.target.closest('#cpDrop'));
-  document.querySelectorAll('.cfold').forEach(f=>f.classList.toggle('drag',f===e.target.closest('.cfold'))); });
+  document.querySelectorAll('.cfold,.phadd').forEach(f=>f.classList.toggle('drag',f===e.target.closest('.cfold,.phadd'))); });
 document.addEventListener('dragleave',e=>{ const z=document.getElementById('cpDrop'); if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag'); });
 document.addEventListener('drop',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
   const z=document.getElementById('cpDrop'); if(z)z.classList.remove('drag');
-  if(document.querySelector('.cfold')){ document.querySelectorAll('.cfold').forEach(f=>f.classList.remove('drag')); const fo=e.target.closest('.cfold'); if(fo)cfAdd(e.dataTransfer.files,fo.dataset.cfold); else toast('ファイルは、入れたいフォルダの上に落としてください'); return; }
+  document.querySelectorAll('.cfold,.phadd').forEach(f=>f.classList.remove('drag'));
+  if(cpTab==='ファイル'){ const fo=e.target.closest('.cfold'); if(fo)cfAdd(e.dataTransfer.files,fo.dataset.cfold); else toast('ファイルは、入れたいフォルダの上に落としてください'); return; }
+  if(cpTab==='写真'){ const fo=e.target.closest('.phfold'); if(fo)cpAddFiles(e.dataTransfer.files,fo.dataset.phk,fo.dataset.php); else toast('写真は、入れたい区分の上に落としてください'); return; }
   if(e.target.closest('#cpDrop'))cpAddFiles(e.dataTransfer.files); else toast('写真は「パソコンから入れる」の枠の中に落としてください'); });
 /* ================= events ================= */
 document.addEventListener('click',e=>{
@@ -5965,6 +5990,7 @@ document.addEventListener('change',e=>{
   if(el.id==='cpCat'){cpUpCat=el.value;render();return;}
   if(el.id==='cpPh'){cpUpPh=el.value;return;}
   if(el.id==='cpFiles'){cpAddFiles(el.files); el.value=''; return;}
+  if(el.classList&&el.classList.contains('phin')){cpAddFiles(el.files,el.dataset.k,el.dataset.p); el.value=''; return;}
   if(el.classList&&el.classList.contains('cfin')){cfAdd(el.files,el.dataset.k); el.value=''; return;}
   if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }
   if(el.id==='mTab'){mTab=el.value;mQ='';render();return;}
