@@ -594,7 +594,7 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 
 /* ---- 表と JS 項目の対応 ---- */
 const TABLES={
-  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr'],
+  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles'],
           map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
   procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at'],
           map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
@@ -643,6 +643,7 @@ function recToRow(t,rec){
     else if(['sales','add_amt','est_amt','amt','sell','price','close_day','site','base','extra','subtotal','tax','total'].indexOf(c)>=0||(t==='lines'&&c==='no')) v=(v===''||v==null)?(c==='no'?null:0):Math.round(+v||0);   /* DB は int。小数だと保存が全部止まる */
     else if(c==='qty') v=(v===''||v==null)?0:(+v||0);
     else if(c==='cost_qty') v=(v===''||v==null)?null:(+v||0);
+    else if(c==='troubles') v=Array.isArray(v)?v:[];   /* 事故・苦情の記録。空は [] */
     else if(c==='budget') v=(v===''||v==null)?null:Math.round(+v||0);   /* 実行予算の単価。空＝実際原価と同じ */
     else if(c==='pay_m'||c==='pay_d') v=(v===''||v==null)?null:Math.round(+v||0);   /* 支払日（何か月後の何日）。空＝サイトから決める */   /* 空＝販売の数量と同じ */
     else if(v===null) v='';
@@ -1142,6 +1143,9 @@ const meetLabel=c=>c&&(c.meetDate||c.meetKind)?[c.meetKind||'',c.meetDate?md(c.m
 let STAFFN=null, staffnBusy=false;
 function staffnLoad(force){ if(!sb||staffnBusy||(STAFFN&&!force))return; staffnBusy=true;
   sb.rpc('staff_names',{}).then(({data})=>{ staffnBusy=false; STAFFN=Array.isArray(data)?data.filter(Boolean):[]; renderSoon(); },()=>{ staffnBusy=false; STAFFN=STAFFN||[]; }); }
+/* 事故・苦情の記録（案件ごと。[{d:日付,k:種類,t:内容,by:入れた人}]）。月次の「担当ごと」で件数を数える */
+const TR_KINDS=['事故','苦情','その他'];
+const troublesOf=c=>Array.isArray(c&&c.troubles)?c.troubles:[];
 const REPS=()=>{ if(!STAFFN)staffnLoad(); const a=(STAFFN||[]).slice(); if(ME&&ME.name&&a.indexOf(ME.name)<0)a.push(ME.name); return a; };
 const repReq=()=>!!(DB.reps&&DB.reps.req);   /* 営業担当が空の案件を止めるか（設定 → 利用者） */
 const repSel=(v,at)=>`<select ${at}>${opts(REPS(),v||'','（未設定）')}${v&&REPS().indexOf(v)<0?`<option selected>${esc(v)}</option>`:''}</select>`;
@@ -4706,7 +4710,10 @@ function vCase(){
         ${F('起算日（次回入居日）',D('kisan'))}${F('完了希望日（依頼元）',D('want'))}${F('完了予定日（弊社）'+(c.planManual?' 手入力':' 工程の最終日から自動'),D('plan'))}${F('完了日',D('done'))}
         ${F('売上（税抜）',`<input type="number" data-cf="sales" value="${c.sales||0}" step="100">`)}${F('追加受注（税抜）',`<input type="number" data-cf="add" value="${c.add||0}" step="100">`)}
         ${F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`)}${F('報告日',D('report'))}</div>
-        <p class="note" style="margin:10px 0 0">案件の番号 ${esc(c.id)}${c.caseNo||c.recv?'　受注受付 '+esc(c.caseNo||c.recv):''}　変えた瞬間に保存される。</p></div>`;
+        <p class="note" style="margin:10px 0 0">案件の番号 ${esc(c.id)}${c.caseNo||c.recv?'　受注受付 '+esc(c.caseNo||c.recv):''}　変えた瞬間に保存される。</p></div>
+      <div class="card" id="trCard"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">事故・苦情</h3><span class="note" style="margin:0">${troublesOf(c).length?troublesOf(c).length+'件':'記録なし'}</span><span class="grow"></span><span class="note" style="margin:0">この現場で起きた事故・苦情を残す。月次の「担当ごと」で件数が出る</span></div>
+        ${troublesOf(c).length?`<table class="cft" style="margin-bottom:8px"><tbody>${troublesOf(c).map((x,i)=>`<tr><td style="width:70px">${md(x.d)||'—'}</td><td style="width:70px"><b style="color:var(--warn)">${esc(x.k||'')}</b></td><td>${esc(x.t||'')}</td><td style="width:110px">${esc(x.by||'')}</td><td style="width:60px">${ME&&ME.role!=='viewer'?`<button class="btn small danger" data-trdel="${i}">外す</button>`:''}</td></tr>`).join('')}</tbody></table>`:''}
+        ${ME&&ME.role!=='viewer'?`<div class="bar" style="margin:0;gap:6px"><input type="date" id="trD" value="${fmtD(new Date())}"><select id="trK">${opts(TR_KINDS,'苦情')}</select><input type="text" id="trT" placeholder="内容（例：近隣から騒音の苦情。作業時間を変更して対応）" style="flex:1;min-width:240px"><button class="btn small" id="trAdd">記録する</button></div>`:''}</div>`;
   } else if(cpTab==='見積・発注'){
     oCase=c.id; oView='make'; body=`<div class="cpembed">${orderPanel(c)}</div>`;
   } else if(cpTab==='工程'){
@@ -5309,14 +5316,20 @@ function vPl(){
     /* 担当ごとの売上・粗利（完工した月などの計上基準は、月次の表と同じ）。管理者は全員、ほかの人は自分の分だけ */
     const hq=ME&&ME.role==='hq', me=(ME&&ME.name)||'', NONE='（未設定）';
     const who=c=>(repBy==='rep'?c.rep:c.mgr)||NONE;
-    const R={}; DB.cases.forEach(c=>{ const m=mOf(c); if(!agg[m])return; const w=who(c); if(!hq&&w!==me)return; const r=R[w]=R[w]||{t:{s:0,c:0,n:0},m:{}}; const x=r.m[m]=r.m[m]||{s:0,c:0,n:0}, s=salesEx(c), k=costOf(c.id);
-      x.s+=s; x.c+=k; x.n++; r.t.s+=s; r.t.c+=k; r.t.n++; });
+    /* 評価の数字：b＝実行予算 − 実際原価（プラス＝予算より安く収めた）／wn＝完了希望日のある完工済みの件数、wo＝そのうち期日までに完工した件数／tr＝事故・苦情の件数 */
+    const Z=()=>({s:0,c:0,n:0,b:0,wn:0,wo:0,tr:0});
+    const evalOf=c=>{ const ls=linesOf(c.id), b=ls.reduce((a,l)=>a+lineBud(l)-lineAmt(l),0), has=!!(c.done&&c.want); return {b,wn:has?1:0,wo:has&&String(c.done).slice(0,10)<=String(c.want).slice(0,10)?1:0,tr:troublesOf(c).length}; };
+    const bcell=x=>`<td class="r" style="color:${x.b<0?'var(--warn)':x.b>0?'var(--ok)':'inherit'}" title="実行予算 − 実際原価。マイナス＝予算を超えた">${x.b?yen(x.b):'—'}</td>`;
+    const wcell=x=>`<td class="r" title="完了希望日のある完工済み ${x.wn}件のうち、期日までに完工 ${x.wo}件" style="color:${x.wn&&x.wo<x.wn?'var(--warn)':'inherit'}">${x.wn?Math.round(x.wo/x.wn*100)+'%<small style="color:var(--sub);margin-left:4px">'+x.wo+'/'+x.wn+'</small>':'—'}</td>`;
+    const tcell=x=>`<td class="r" style="color:${x.tr?'var(--warn)':'inherit'};font-weight:${x.tr?700:400}">${x.tr||'—'}</td>`;
+    const R={}; DB.cases.forEach(c=>{ const m=mOf(c); if(!agg[m])return; const w=who(c); if(!hq&&w!==me)return; const r=R[w]=R[w]||{t:Z(),m:{}}; const x=r.m[m]=r.m[m]||Z(), s=salesEx(c), k=costOf(c.id), e=evalOf(c);
+      [x,r.t].forEach(o=>{ o.s+=s; o.c+=k; o.n++; o.b+=e.b; o.wn+=e.wn; o.wo+=e.wo; o.tr+=e.tr; }); });
     const names=REPS().filter(n=>R[n]).concat(Object.keys(R).filter(n=>REPS().indexOf(n)<0&&n!==NONE).sort()).concat(R[NONE]?[NONE]:[]);
     if(!repMonth||!agg[repMonth])repMonth=agg[nowM]?nowM:MS[0];
     const gp=x=>x.s-x.c, rate=x=>x.s?((x.s-x.c)/x.s*100).toFixed(1)+'%':'—', low=x=>x.s>0&&(x.s-x.c)/x.s*100<PL_LOW;
-    const tot=m=>{ const t={s:0,c:0,n:0}; names.forEach(n=>{ const x=m?R[n].m[m]:R[n].t; if(x){ t.s+=x.s; t.c+=x.c; t.n+=x.n; } }); return t; };
+    const tot=m=>{ const t=Z(); names.forEach(n=>{ const x=m?R[n].m[m]:R[n].t; if(x)Object.keys(t).forEach(k=>{ t[k]+=x[k]; }); }); return t; };
     const mcell=(x,m)=>`<td class="r${m===repMonth?' sel':''}${m===nowM?' cur':''}" data-repm="${m}">${x&&x.n?`<span class="v">${num(x.s)}</span><small class="${low(x)?'low':''}">${num(gp(x))}</small>`:'<span class="z">—</span>'}</td>`;
-    const mrow=n=>{ const x=R[n].m[repMonth]||{s:0,c:0,n:0}; return `<tr><td>${n===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(n)}</td><td class="r">${x.n||'—'}</td><td class="r">${yen(x.s)}</td><td class="r">${yen(x.c)}</td><td class="r" style="color:${gp(x)<0?'var(--warn)':'inherit'}">${yen(gp(x))}</td><td class="r" style="font-weight:700;color:${low(x)?'var(--warn)':'inherit'}">${rate(x)}</td></tr>`; };
+    const mrow=n=>{ const x=R[n].m[repMonth]||Z(); return `<tr><td>${n===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(n)}</td><td class="r">${x.n||'—'}</td><td class="r">${yen(x.s)}</td><td class="r">${yen(x.c)}</td><td class="r" style="color:${gp(x)<0?'var(--warn)':'inherit'}">${yen(gp(x))}</td><td class="r" style="font-weight:700;color:${low(x)?'var(--warn)':'inherit'}">${rate(x)}</td>${bcell(x)}${wcell(x)}${tcell(x)}</tr>`; };
     const mt=tot(repMonth), yt=tot('');
     const list=DB.cases.filter(c=>mOf(c)===repMonth&&(hq||who(c)===me)).map(c=>({c,s:salesEx(c),k:costOf(c.id)})).sort((a,b)=>who(a.c).localeCompare(who(b.c),'ja')||b.s-a.s);
     return `<div class="bar"><h2>月次</h2>${viewSeg}
@@ -5324,16 +5337,17 @@ function vPl(){
         <span class="bseg"><button class="${repBy==='rep'?'on':''}" data-repby="rep">営業担当</button><button class="${repBy==='mgr'?'on':''}" data-repby="mgr">施工管理</button></span>
         <span class="grow"></span><span class="note" style="margin:0">${hq?'管理者：全員の分が見える':'自分の分だけが見える'}　計上：${DB.basis==='請求'?'請求月':'完工した月'}</span></div>
       ${names.length?`<div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${repMonth.slice(0,4)}年${+repMonth.slice(5,7)}月　${repBy==='rep'?'営業担当':'施工管理'}ごと</h3><span class="note" style="margin:0">下の年度の表で月を押すと、その月に変わる</span></div>
-        <div class="tw" style="max-height:none"><table id="repMonthT"><thead><tr><th>担当</th><th class="r">件数</th><th class="r">売上（税抜）</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th></tr></thead><tbody>
-          ${names.map(mrow).join('')}${names.length>1?`<tr class="sum"><td><b>合計</b></td><td class="r"><b>${mt.n}</b></td><td class="r"><b>${yen(mt.s)}</b></td><td class="r"><b>${yen(mt.c)}</b></td><td class="r"><b>${yen(gp(mt))}</b></td><td class="r"><b>${rate(mt)}</b></td></tr>`:''}</tbody></table></div></div>
+        <div class="tw" style="max-height:none"><table id="repMonthT"><thead><tr><th>担当</th><th class="r">件数</th><th class="r">売上（税抜）</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r" title="実行予算 − 実際原価">予算との差額</th><th class="r" title="完了希望日までに完工した割合">期日を守った割合</th><th class="r">事故・苦情</th></tr></thead><tbody>
+          ${names.map(mrow).join('')}${names.length>1?`<tr class="sum"><td><b>合計</b></td><td class="r"><b>${mt.n}</b></td><td class="r"><b>${yen(mt.s)}</b></td><td class="r"><b>${yen(mt.c)}</b></td><td class="r"><b>${yen(gp(mt))}</b></td><td class="r"><b>${rate(mt)}</b></td>${bcell(mt)}${wcell(mt)}${tcell(mt)}</tr>`:''}</tbody></table></div>
+        <p class="note" style="margin:8px 0 0">予算との差額＝実行予算 − 実際原価（プラスは、予算より安く収めた分。マイナスは赤）。期日を守った割合＝完了希望日のある完工済みの案件のうち、その日までに完工した割合。事故・苦情＝案件ページの「案件情報」に記録した件数。</p></div>
       <div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${plFy}年度　${repBy==='rep'?'営業担当':'施工管理'}ごと</h3><span class="note" style="margin:0">上の数字＝売上、下の小さい数字＝粗利（税抜・円）。粗利率が ${PL_LOW}% 未満は赤</span></div>
-        <div class="plw"><table class="plt" id="repYearT"><thead><tr><th class="g">担当</th>${MS.map(m=>`<th class="r${m===repMonth?' sel':''}${m===nowM?' cur':''}" data-repm="${m}">${m.slice(5,7)==='01'||m===MS[0]?`<small>${m.slice(0,4)}年</small>`:''}${+m.slice(5,7)}月</th>`).join('')}<th class="r ptot">年度の売上</th><th class="r ptot">粗利</th><th class="r ptot">粗利率</th><th class="r ptot">件数</th></tr></thead><tbody>
-          ${names.map(n=>`<tr><td class="g">${n===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(n)}</td>${MS.map(m=>mcell(R[n].m[m],m)).join('')}<td class="r ptot"><span class="v">${num(R[n].t.s)}</span></td><td class="r ptot"><span class="v">${num(gp(R[n].t))}</span></td><td class="r ptot" style="font-weight:700;color:${low(R[n].t)?'var(--warn)':'inherit'}">${rate(R[n].t)}</td><td class="r ptot">${R[n].t.n}</td></tr>`).join('')}
-          ${names.length>1?`<tr class="band gross"><td class="g">合計</td>${MS.map(m=>mcell(tot(m),m)).join('')}<td class="r ptot"><span class="v">${num(yt.s)}</span></td><td class="r ptot"><span class="v">${num(gp(yt))}</span></td><td class="r ptot">${rate(yt)}</td><td class="r ptot">${yt.n}</td></tr>`:''}</tbody></table></div></div>
+        <div class="plw"><table class="plt" id="repYearT"><thead><tr><th class="g">担当</th>${MS.map(m=>`<th class="r${m===repMonth?' sel':''}${m===nowM?' cur':''}" data-repm="${m}">${m.slice(5,7)==='01'||m===MS[0]?`<small>${m.slice(0,4)}年</small>`:''}${+m.slice(5,7)}月</th>`).join('')}<th class="r ptot">年度の売上</th><th class="r ptot">粗利</th><th class="r ptot">粗利率</th><th class="r ptot">件数</th><th class="r ptot">予算との差額</th><th class="r ptot">期日</th><th class="r ptot">事故・苦情</th></tr></thead><tbody>
+          ${names.map(n=>`<tr><td class="g">${n===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(n)}</td>${MS.map(m=>mcell(R[n].m[m],m)).join('')}<td class="r ptot"><span class="v">${num(R[n].t.s)}</span></td><td class="r ptot"><span class="v">${num(gp(R[n].t))}</span></td><td class="r ptot" style="font-weight:700;color:${low(R[n].t)?'var(--warn)':'inherit'}">${rate(R[n].t)}</td><td class="r ptot">${R[n].t.n}</td>${bcell(R[n].t)}${wcell(R[n].t)}${tcell(R[n].t)}</tr>`).join('')}
+          ${names.length>1?`<tr class="band gross"><td class="g">合計</td>${MS.map(m=>mcell(tot(m),m)).join('')}<td class="r ptot"><span class="v">${num(yt.s)}</span></td><td class="r ptot"><span class="v">${num(gp(yt))}</span></td><td class="r ptot">${rate(yt)}</td><td class="r ptot">${yt.n}</td>${bcell(yt)}${wcell(yt)}${tcell(yt)}</tr>`:''}</tbody></table></div></div>
       <div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${repMonth.slice(0,4)}年${+repMonth.slice(5,7)}月の案件　${list.length}件</h3></div>
-        ${list.length?`<div class="tw" style="max-height:420px"><table><thead><tr><th>${repBy==='rep'?'営業担当':'施工管理'}</th><th>物件</th><th>依頼元</th><th>状態</th><th class="r">売上</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th></tr></thead><tbody>
+        ${list.length?`<div class="tw" style="max-height:420px"><table><thead><tr><th>${repBy==='rep'?'営業担当':'施工管理'}</th><th>物件</th><th>依頼元</th><th>状態</th><th class="r">売上</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r">予算との差額</th><th>完了希望日 → 完了日</th><th class="r">事故・苦情</th></tr></thead><tbody>
           ${list.map(({c,s,k})=>`<tr><td>${who(c)===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(who(c))}</td><td><a class="cplink" data-cpage="${c.id}">${esc(c.prop||'（物件未入力）')}</a></td><td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td><span class="st ${stCls(c.st)}">${esc(c.st)}</span></td>
-            <td class="r">${yen(s)}</td><td class="r">${yen(k)}</td><td class="r" style="color:${s-k<0?'var(--warn)':'inherit'}">${yen(s-k)}</td><td class="r">${s?((s-k)/s*100).toFixed(1)+'%':'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:0">この月の案件は無い。</p>'}</div>`
+            <td class="r">${yen(s)}</td><td class="r">${yen(k)}</td><td class="r" style="color:${s-k<0?'var(--warn)':'inherit'}">${yen(s-k)}</td><td class="r">${s?((s-k)/s*100).toFixed(1)+'%':'—'}</td>${bcell(evalOf(c))}<td>${c.want?md(c.want):'—'} → ${c.done?md(c.done):'—'}${c.done&&c.want?(String(c.done).slice(0,10)<=String(c.want).slice(0,10)?' <span style="color:var(--ok)">○</span>':' <span style="color:var(--warn);font-weight:700">遅れ</span>'):''}</td>${tcell(evalOf(c))}</tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:0">この月の案件は無い。</p>'}</div>`
       :`<div class="card empty">${hq?'この年度に、数える案件が無い。':`この年度に、${esc(me||'あなた')} さんが${repBy==='rep'?'営業担当':'施工管理'}の案件は無い。`}<br>担当は、案件ページの「案件情報」で入れる。担当者の名前の一覧は、設定 →「利用者」で決める。</div>`}`;
   }
   return `<div class="bar"><h2>月次</h2>${viewSeg}
@@ -5912,6 +5926,9 @@ document.addEventListener('click',e=>{
   if(e.target.dataset&&e.target.dataset.plview){ plView=e.target.dataset.plview; render(); return; }
   if(e.target.dataset&&e.target.dataset.repby){ repBy=e.target.dataset.repby; render(); return; }
   { const rm=e.target.closest&&e.target.closest('[data-repm]'); if(rm){ repMonth=rm.dataset.repm; render(); return; } }
+  if(e.target.id==='trAdd'&&cpCase){ const c=DB.cases.find(x=>x.id===cpCase), t=(document.getElementById('trT').value||'').trim(); if(!c)return; if(!t){ toast('内容を入れてください'); return; }
+    setField(c.id,'troubles',troublesOf(c).concat([{d:document.getElementById('trD').value||fmtD(new Date()),k:document.getElementById('trK').value,t,by:(ME&&ME.name)||''}])); render(); toast('事故・苦情を記録した',undo); return; }
+  if(e.target.dataset&&e.target.dataset.trdel!=null&&cpCase){ const c=DB.cases.find(x=>x.id===cpCase); if(!c||!confirm('この記録を外しますか？'))return; setField(c.id,'troubles',troublesOf(c).filter((x,i)=>i!==+e.target.dataset.trdel)); render(); toast('記録を外した',undo); return; }
   if(e.target.id==='repReq'){ DB.reps={req:!!e.target.checked}; save(); render(); toast(e.target.checked?'営業担当が空の案件は、先に進めないようにした':'営業担当が空でも、先に進められるようにした'); return; }
   if(e.target.dataset&&e.target.dataset.plfy){ plFy=(plFy||+THIS_M.slice(0,4))+(+e.target.dataset.plfy); render(); return; }
   if(e.target.id==='menuFold'){ const on=document.body.classList.toggle('slim'); try{ localStorage.setItem('aw-slim',on?'1':''); }catch(x){} render(); return; }

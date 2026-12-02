@@ -11,6 +11,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
     ('CT1','日本財託','担当見本 101','工事一式','完工',true,100000,0,current_date,current_date,'hq','見本太郎'),
     ('CT2','日本財託','担当見本 102','工事一式','完工',true,50000,10000,current_date,current_date,'hq','hq'),
     ('CT3','日本財託','担当見本 103','工事一式','完工',true,80000,0,current_date,current_date,'見本太郎','')`);
+  // 評価の材料：CT1＝期日どおり・予算より 5,000 安い／CT2＝1日遅れ・予算を 3,000 超えた／CT3＝完了希望日なし
+  await q("update cases set want=current_date+1 where id='CT1'"); await q("update cases set want=current_date-1 where id='CT2'");
+  await q("insert into lines(id,case_id,no,name,qty,unit,sell,price,budget,kind) values ('LE1','CT1',1,'クロス貼替',10,'㎡',10000,5500,6000,'内装'),('LE2','CT2',1,'クロス貼替',10,'㎡',6000,3300,3000,'内装')");
   await q("insert into procs(id,case_id,kind,who,start_date,end_date,amt) values ('PT1','CT1','内装','FORCE-ONE',current_date,current_date,60000),('PT2','CT2','内装','FORCE-ONE',current_date,current_date,30000),('PT3','CT3','内装','FORCE-ONE',current_date,current_date,70000)");
   const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
   const b=await chromium.launch({args:['--no-proxy-server']}); const p=await b.newPage({viewport:{width:1600,height:1000},deviceScaleFactor:1});
@@ -68,6 +71,17 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const mt=await T('#repMonthT'), yt=await T('#repYearT');
   ok('月次に「担当ごと」。営業担当ごとに、今月の件数・売上・原価・粗利・粗利率が出る', mt.includes('hq')&&mt.includes('160,000')&&mt.includes('90,000')&&mt.includes('70,000')&&mt.includes('43.8%')&&mt.includes('見本太郎')&&mt.includes('80,000'), mt.slice(0,200));
   ok('年度の表：担当ごとに12か月と年度の合計', yt.includes('年度の売上')&&yt.includes('160,000')&&yt.includes('合計'), yt.slice(-120));
+  const hd=await T('#repMonthT thead'), hr=await p.$$eval('#repMonthT tbody tr',a=>a.map(r=>r.textContent.replace(/\s+/g,' ')));
+  ok('担当ごとの表に、予算との差額・期日を守った割合・事故と苦情 の列がある', hd.includes('予算との差額')&&hd.includes('期日を守った割合')&&hd.includes('事故・苦情'), hd);
+  ok('営業担当 hq：予算との差額 ＋2,000（＋5,000 と −3,000）、期日は2件のうち1件（50%）', hr[0].includes('2,000')&&hr[0].includes('50%')&&hr[0].includes('1/2'), hr[0]);
+  // 事故・苦情を記録する
+  await p.evaluate(()=>openCasePage('CT2','案件情報')); await w();
+  ok('案件情報に「事故・苦情」の欄がある（最初は記録なし）', (await T('#trCard')).includes('記録なし'));
+  await p.selectOption('#trK','苦情'); await p.fill('#trT','近隣から騒音の苦情。作業時間を変更して対応'); await p.click('#trAdd'); await saved();
+  const tr=(await one("select troubles from cases where id='CT2'")).troubles;
+  ok('事故・苦情を記録できる（日付・種類・内容・入れた人）', tr.length===1&&tr[0].k==='苦情'&&tr[0].t.includes('騒音')&&!!tr[0].d&&tr[0].by==='hq', tr);
+  await p.evaluate(()=>{ tab='pl'; plView='担当'; repBy='rep'; render(); }); await w();
+  ok('記録すると、担当ごとの表の「事故・苦情」に件数が出る', /1\s*$/.test((await p.$$eval('#repMonthT tbody tr',a=>a.map(r=>r.textContent.replace(/\s+/g,' ').trim())))[0]), await T('#repMonthT tbody tr'));
   await p.click('[data-repby="mgr"]'); await w();
   const mg=await T('#repMonthT');
   ok('「施工管理」に切り替えると、施工管理ごとの表になる（未設定も出る）', mg.includes('見本太郎')&&mg.includes('100,000')&&mg.includes('（未設定）'), mg.slice(0,200));

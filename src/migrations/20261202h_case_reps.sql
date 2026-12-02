@@ -16,3 +16,5 @@ create or replace function staff_names() returns jsonb language sql stable secur
       where trim(coalesce(x.name,''))<>'' and x.role in ('hq','staff','viewer') and (my_role()='hq' or x.org=my_org())) q),'[]'::jsonb) end $$;
 revoke execute on function staff_names() from public, anon;
 grant execute on function staff_names() to authenticated;
+-- 案件：事故・苦情の記録（[{d,k,t,by}]）。月次の「担当ごと」で件数を数える
+alter table cases add column if not exists troubles jsonb default '[]'::jsonb;
