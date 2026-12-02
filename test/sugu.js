@@ -33,6 +33,16 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.setViewportSize({width:1440,height:640}); await w(); await p.evaluate(()=>{ fitLnw(); }); await w();
   const vis=await p.evaluate(()=>{ const t=document.querySelector('.lnw'), r=t.getBoundingClientRect(), tr=t.querySelector('tbody tr[data-l]'); return {h:Math.round(tr.getBoundingClientRect().height),win:innerHeight}; });
   ok('明細の1行の高さは 27px 以下（低い画面でも行がたくさん見える）', vis.h<=27, vis);
+  // 販売・原価・粗利は、合計の行の左に出る（右上には出さない）。「表を広げる」で、上の欄をかくして表を画面いっぱいに
+  const sk=await T('#sumK');
+  ok('合計の行の左に、販売・原価・粗利が出る。上の右端には出ない', sk.includes('販売')&&sk.includes('原価')&&sk.includes('粗利')&&!(await p.$('.okpi')), sk);
+  const rows=()=>p.evaluate(()=>{ const f=document.querySelector('.lnw tfoot').getBoundingClientRect(), h=document.querySelector('.lnw thead').getBoundingClientRect(); return {top:Math.round(document.querySelector('.lnw').getBoundingClientRect().top),h:Math.round(f.top-h.bottom)}; });
+  const r0=await rows(); await p.click('#lnMaxB'); await w(); const r1=await rows();
+  ok('「表を広げる」：表が画面の上まで広がる。物件名は表の上に残る', r1.top<r0.top-80&&(await T('.lnzone.max h3')).includes((await one("select prop from cases where id='C1302'")).prop), {r0,r1});
+  await p.reload(); await p.waitForTimeout(1800); await p.evaluate(()=>{ openCasePage('C1302','見積・発注'); }); await w();
+  ok('押した状態は、読み直しても覚えている。「元の大きさに戻す」で戻る', !!(await p.$('.lnzone.max'))&&(await T('#lnMaxB')).includes('元の大きさに戻す'));
+  await p.click('#lnMaxB'); await w();
+  ok('戻すと、上の欄がまた出る', !(await p.$('.lnzone.max'))&&(await rows()).top===r0.top, await rows());
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();
