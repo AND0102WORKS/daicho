@@ -14,7 +14,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const T=s=>p.textContent(s).then(t=>t.replace(/\s+/g,' '));
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(1500);
   await p.click('[data-cpage="C1302"]'); await p.waitForTimeout(400);
-  ok('物件名を押すと案件ページ（概要）が開き、タブが6つ', (await p.$$eval('.cptabs button',a=>a.map(x=>x.childNodes[0].textContent)).then(a=>a.join('|')))==='概要|案件情報|見積・発注|工程|写真|完了報告・請求');
+  ok('物件名を押すと案件ページ（概要）が開き、タブが7つ', (await p.$$eval('.cptabs button',a=>a.map(x=>x.childNodes[0].textContent)).then(a=>a.join('|')))==='概要|案件情報|見積・発注|工程|写真|ファイル|完了報告・請求');
   let t=await T('.cpbody');
   ok('概要：次にやること（住所・鍵が未入力／業者が決まっていない）', t.includes('次にやること')&&t.includes('鍵情報が未入力')&&t.includes('清掃の業者が決まっていない'), t.slice(0,200));
   await p.screenshot({path:__dirname+'/cpage1.png'});
