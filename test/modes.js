@@ -23,7 +23,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   l=await L(); ok('原価だけ 1式×18,000 に。販売は 20㎡×1,500 のまま', l.amt===18000&&l.sell===30000&&+l.qty===20&&l.unit==='㎡'&&l.cunit==='式', l);
   k=await kpi(); ok('原価を直すと合計の行の粗利も変わる（91,500−22,000−18,000）', k.includes('51,500'), k);
   await p.click('[data-omode="発注"]'); await p.waitForTimeout(300);
-  ok('発注の形：左に販売（20 ㎡ 1,500 30,000）が見える', (await p.textContent('tr[data-l="LM1"]')).replace(/\s+/g,' ').includes('30,000'));
+  ok('発注の形：左は実行予算（見るだけ）。販売の金額（30,000）は出ない', (await p.textContent('.lnw thead')).includes('実行予算')&&(await p.textContent('.lnw thead')).includes('実際原価')&&!(await p.textContent('tr[data-l="LM1"]')).replace(/\s+/g,' ').includes('30,000'));
   ok('発注の形：原価の数量・単位・単価と区分', await p.$$eval('tr[data-l="LM1"] [data-lf]',a=>a.map(x=>x.dataset.lf).join(','))==='spec,name,kind,cqty,cunit,price,memo');
   await p.screenshot({path:__dirname+'/modes-order.png',clip:{x:0,y:120,width:1440,height:500}});
   // 発注を作る → 発注書・業者ページは原価の数量・単位

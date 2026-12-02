@@ -57,6 +57,11 @@ pg.connect().then(()=>pg.query("select set_config('request.jwt.claim.sub','00000
       res.setHeader('ETag','"v'+v+'"'); res.end(); return; }
     if(req.method==='GET'&&req.url.startsWith('/functions/v1/case-photos')){   // 画像そのもの（Edge Function の GET のまね）
       const u=new URL(req.url,'http://x'), g=k=>u.searchParams.get(k)||'';
+      if(g('f')){   // 案件のファイル：「業者に見せる」が付いたものだけ
+        q('select f.path,f.mime from vendors v join procs p on p.who=v.name join case_files f on f.case_id=p.case_id and f.share where v.token=$1 and v.active and p.id=$2 and f.id=$3',[g('t'),g('p'),g('f')]).then(r=>{
+          const f=r.rows.length&&path.join(STORE,'reports',r.rows[0].path);
+          if(f&&fs.existsSync(f)){ res.setHeader('Content-Type',r.rows[0].mime||'application/octet-stream'); res.end(fs.readFileSync(f)); } else { res.statusCode=404; res.end(); } }).catch(()=>{ res.statusCode=404; res.end(); });
+        return; }
       q('select f.path from vendors v join procs p on p.who=v.name join photos f on f.case_id=p.case_id where v.token=$1 and v.active and p.id=$2 and f.id=$3',[g('t'),g('p'),g('i')]).then(r=>{
         const f=r.rows.length&&path.join(STORE,'reports',r.rows[0].path);
         if(f&&fs.existsSync(f)){ res.setHeader('Content-Type','image/jpeg'); res.end(fs.readFileSync(f)); } else { res.statusCode=404; res.end(); } }).catch(()=>{ res.statusCode=404; res.end(); });

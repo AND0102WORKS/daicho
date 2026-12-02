@@ -4509,7 +4509,7 @@ function openCasePage(id,t){ if(tab!=='case')cpBack=tab; if(cpCase!==id||t)cpTab
 const RST={'報告済':['確認待ち','wip'],'承認':['承認済み','done'],'差し戻し':['差し戻し','']};
 /* ---- 案件ページ：物件が主役。物件の下にタブ（概要／案件情報／見積・発注／工程／写真／完了報告・請求）。
    見積・発注と工程は、上の大きなタブと同じ部品（orderPanel・procPanel）をそのまま出す（同じデータ・同じ操作） ---- */
-const CPTABS=['概要','案件情報','見積・発注','工程','写真','完了報告・請求'];
+const CPTABS=['概要','案件情報','見積・発注','工程','写真','ファイル','完了報告・請求'];
 const inOrder=()=>tab==='order'||(tab==='case'&&cpTab==='見積・発注');
 const inProc=()=>tab==='proc'||(tab==='case'&&cpTab==='工程');
 /* 次にやること：この案件で、いま止まっている所。t＝直しに行くタブ、lv＝warn（急ぎ）／wait（待ち）／todo */
@@ -4608,6 +4608,8 @@ function vCase(){
     oCase=c.id; oView='make'; body=`<div class="cpembed">${orderPanel(c)}</div>`;
   } else if(cpTab==='工程'){
     if(pCase!==c.id){ pCase=c.id; pShift=0; } body=`<div class="cpembed">${procPanel(c)}</div>`;
+  } else if(cpTab==='ファイル'){
+    body=caseFilePanel(c);
   } else if(cpTab==='写真'){
   /* 写真（見る・まとめてダウンロード・パソコンから入れる） */
   const phT=`<div class="card"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">写真</h3>
@@ -4742,6 +4744,66 @@ function volumeOf(c){
 const PCATS=['現地調査','清掃','クロス貼替','リペア','水道設備','電気設備','その他','完了検査','是正'];
 const phLabel=(cat,ph)=>ph?(cat==='是正'?'是正':'施工')+ph:'';   /* 是正は「是正前・是正後」 */
 let CASEPH={};   /* 案件 id → {at, rows}。写真は件数が多いので、開いた案件の分だけ読む */
+/* ---- 案件のファイル（図面・現場資料・見積書・依頼元の発注書）。1案件に何個でも置ける ----
+   置き場は写真と同じ（非公開）。「業者に見せる」を付けたものだけ、その案件の工程を持つ業者の業者ページに出る。
+   見積書・依頼元の発注書は、業者に見せられない（データの置き場の側でも止めている）。 */
+const FKINDS=['図面','現場資料','見積書','依頼元の発注書','その他'], FLOCK=['見積書','依頼元の発注書'];
+const CASEFL={}; let cfKind='図面', cfShare=true, cfBusy=0;
+const fsize=n=>!(+n)?'':n<1024*1024?Math.max(1,Math.round(n/1024))+' KB':(Math.round(n/1024/1024*10)/10)+' MB';
+function loadCaseFiles(cid,force){
+  const h=CASEFL[cid]; if(!sb||(!force&&h&&(h.busy||Date.now()-h.at<60000)))return h&&h.rows;
+  CASEFL[cid]={at:Date.now(),busy:true,rows:h&&h.rows};
+  sb.rpc('case_files',{p_case:cid}).then(({data,error})=>{ CASEFL[cid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='case'&&cpCase===cid&&cpTab==='ファイル')renderIdle(); });
+  return h&&h.rows;
+}
+function caseFilePanel(c){
+  const rows=loadCaseFiles(c.id), ro=!ME||ME.role==='viewer';
+  const est=c.estFile&&!(rows||[]).some(r=>r.path===c.estFile);   /* 見積の段で付けた見積書も、ここに並べる */
+  const n=(rows||[]).length+(est?1:0);
+  return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">ファイル</h3>
+      <span class="note" style="margin:0">${rows?n+'個':'読み込み中…'}</span><span class="grow"></span>
+      <span class="note" style="margin:0">見積書・依頼元の発注書は、業者には見えない</span></div>
+    ${n?`<div class="tw"><table><thead><tr><th style="width:130px">種類</th><th>名前</th><th class="r" style="width:80px">大きさ</th><th style="width:120px">入れた人</th><th style="width:90px">日付</th><th style="width:130px">業者に見せる</th><th style="width:130px"></th></tr></thead><tbody>
+      ${est?`<tr data-cfest="1"><td>見積書</td><td>見積書のファイル<small class="tx">「見積・発注」の見積の段で付けたもの</small></td><td class="r">—</td><td>—</td><td>${md(c.estDate)||'—'}</td><td><span class="note" style="margin:0">見せない</span></td><td><button class="btn small" data-estview="${c.id}">見る</button></td></tr>`:''}
+      ${(rows||[]).map(r=>`<tr data-cf="${esc(r.id)}">
+        <td>${ro?esc(r.kind):`<select class="cfk" style="height:28px;font-size:12.5px">${opts(FKINDS,r.kind)}</select>`}</td>
+        <td>${ro?esc(r.name):`<input type="text" class="cfn" value="${esc(r.name)}" style="width:100%;height:28px;font-size:12.5px">`}</td>
+        <td class="r">${fsize(r.size)||'—'}</td><td>${esc(r.who||'')}</td><td>${md(String(r.created_at||'').slice(0,10))}</td>
+        <td>${FLOCK.indexOf(r.kind)>=0?'<span class="note" style="margin:0">見せない</span>':`<label style="font-size:12.5px;white-space:nowrap"><input type="checkbox" class="cfs" ${r.share?'checked':''} ${ro?'disabled':''}> ${r.share?'<b style="color:var(--ok)">見せる</b>':'見せない'}</label>`}</td>
+        <td style="white-space:nowrap"><button class="btn small" data-cfview="${esc(r.id)}">見る</button>${ro?'':` <button class="btn small danger" data-cfdel="${esc(r.id)}">外す</button>`}</td></tr>`).join('')}
+      </tbody></table></div>`:(rows?'<p class="note">この案件のファイルは、まだありません。</p>':'')}
+    ${ro?'':`<div class="cpup" id="cfDrop" style="margin-top:10px"><div class="bar" style="margin:0;gap:8px"><b style="font-size:13px">ファイルを入れる</b>
+      <select id="cfKind">${opts(FKINDS,cfKind)}</select>
+      ${FLOCK.indexOf(cfKind)>=0?'<span class="note" style="margin:0">業者には見せない</span>':`<label style="font-size:12.5px"><input type="checkbox" id="cfShare" ${cfShare?'checked':''}> 業者に見せる</label>`}
+      <label class="btn small primary" style="cursor:pointer">ファイルを選ぶ<input type="file" id="cfFiles" multiple hidden></label>
+      <span class="note" style="margin:0">またはここにドラッグ＆ドロップ（1個 20MB まで）</span><span class="note" style="margin:0" id="cfMsg">${cfBusy?`${cfBusy}個 送っている…`:''}</span></div></div>`}
+    <p class="note" style="margin:8px 0 0">「業者に見せる」を付けたファイルは、この案件の工程を持つ業者の業者ページ（案件の詳細）に出ます。現地調査の写真は「写真」のタブに入れると、業者も見られます。</p></div>`;
+}
+async function cfAdd(files){
+  const cid=cpCase, kind=cfKind, share=FLOCK.indexOf(kind)<0&&cfShare; files=Array.from(files||[]); if(!files.length||!cid||!sb)return;
+  for(const f of files){
+    if(f.size>20*1024*1024){ toast(`「${f.name}」は大きすぎる（20MBまで）`); continue; }
+    cfBusy++; { const m=document.getElementById('cfMsg'); if(m)m.textContent=`${cfBusy}個 送っている…`; }
+    try{ const ext=((f.name.split('.').length>1?f.name.split('.').pop():'')||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
+      const path=`staff/${cid}/files/${Date.now()}-${Math.random().toString(36).slice(2,6)}.${ext}`;
+      const {error}=await sb.storage.from('reports').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false}); if(error)throw error;
+      const {data,error:e2}=await sb.rpc('staff_add_file',{p_case:cid,p_kind:kind,p_name:f.name,p_path:path,p_size:f.size,p_share:share,p_mime:f.type||''}); if(e2||!data)throw (e2||new Error('登録できなかった'));
+    }catch(e){ toast(`「${f.name}」を入れられなかった：${(e&&e.message)||e}`); alog('file up ERR',(e&&e.message)||e); }
+    cfBusy--;
+  }
+  loadCaseFiles(cid,true); toast('ファイルを入れた');
+}
+function cfSet(id,patch){
+  const cid=cpCase, r=((CASEFL[cid]||{}).rows||[]).find(x=>x.id===id); if(!r||!sb)return;
+  const n=Object.assign({},r,patch); if(FLOCK.indexOf(n.kind)>=0)n.share=false;
+  Object.assign(r,n); render();
+  sb.rpc('staff_set_file',{p_id:id,p_kind:n.kind,p_name:n.name,p_share:!!n.share}).then(({data,error})=>{ if(error||!data)toast('直せなかった'); loadCaseFiles(cid,true); });
+}
+async function cfView(id){
+  const r=((CASEFL[cpCase]||{}).rows||[]).find(x=>x.id===id); if(!r||!sb)return;
+  const {data,error}=await sb.storage.from('reports').createSignedUrl(r.path,3600);
+  if(error||!data||!data.signedUrl){ toast('開けなかった'); return; } window.open(data.signedUrl,'_blank','noopener');
+}
 function loadCasePhotos(cid,force){
   const h=CASEPH[cid]; if(!sb||(!force&&h&&(h.busy||Date.now()-h.at<60000)))return h&&h.rows;
   CASEPH[cid]={at:Date.now(),busy:true,rows:h&&h.rows};
@@ -5603,10 +5665,12 @@ document.addEventListener('drop',e=>{
 /* 案件ページ：パソコンの写真をドラッグ＆ドロップで入れる（工程のチップのドラッグとは別。ファイルの時だけ） */
 const isFileDrag=e=>!dragId&&e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf('Files')>=0;
 document.addEventListener('dragover',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
-  const z=document.getElementById('cpDrop'); if(z)z.classList.toggle('drag',!!e.target.closest('#cpDrop')); });
+  const z=document.getElementById('cpDrop'); if(z)z.classList.toggle('drag',!!e.target.closest('#cpDrop'));
+  const z2=document.getElementById('cfDrop'); if(z2)z2.classList.toggle('drag',!!e.target.closest('#cfDrop')); });
 document.addEventListener('dragleave',e=>{ const z=document.getElementById('cpDrop'); if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag'); });
 document.addEventListener('drop',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
   const z=document.getElementById('cpDrop'); if(z)z.classList.remove('drag');
+  const z2=document.getElementById('cfDrop'); if(z2){ z2.classList.remove('drag'); if(e.target.closest('#cfDrop'))cfAdd(e.dataTransfer.files); else toast('ファイルは「ファイルを入れる」の枠の中に落としてください'); return; }
   if(e.target.closest('#cpDrop'))cpAddFiles(e.dataTransfer.files); else toast('写真は「パソコンから入れる」の枠の中に落としてください'); });
 /* ================= events ================= */
 document.addEventListener('click',e=>{
@@ -5766,6 +5830,9 @@ document.addEventListener('click',e=>{
   const phc=e.target.closest('[data-phcat]'); if(phc){ const [cid,k]=phc.dataset.phcat.split('|'); showCasePhotos(cid,k); return; }
   const pht=e.target.closest('[data-phtab]'); if(pht&&PHV){ showCasePhotos(PHV.cid,pht.dataset.phtab); return; }
   const phz=e.target.closest('[data-phzip]'); if(phz){ zipCasePhotos(phz.dataset.phzip); return; }
+  { const cv=e.target.closest('[data-cfview]'); if(cv){ cfView(cv.dataset.cfview); return; }
+    const cd=e.target.closest('[data-cfdel]'); if(cd&&sb){ if(!confirm('このファイルを外しますか？（元に戻せません）'))return; const cid=cpCase;
+      sb.rpc('staff_del_file',{p_id:cd.dataset.cfdel}).then(async({data})=>{ if(data){ await sb.storage.from('reports').remove([data]); toast('ファイルを外した'); } else toast('外せなかった'); loadCaseFiles(cid,true); }); return; } }
   const phd=e.target.closest('[data-phdel]'); if(phd&&PHV){ if(!confirm('この写真を外しますか？（元に戻せません）'))return;
     const {cid,cat}=PHV; sb.rpc('staff_del_photo',{p_id:phd.dataset.phdel}).then(async({data})=>{
       if(data){ await sb.storage.from('reports').remove([data]); } else toast('外せなかった');
@@ -5996,6 +6063,10 @@ document.addEventListener('change',e=>{
   if(el.id==='cpCat'){cpUpCat=el.value;render();return;}
   if(el.id==='cpPh'){cpUpPh=el.value;return;}
   if(el.id==='cpFiles'){cpAddFiles(el.files); el.value=''; return;}
+  if(el.id==='cfFiles'){cfAdd(el.files); el.value=''; return;}
+  if(el.id==='cfKind'){cfKind=el.value; cfShare=cfKind==='図面'||cfKind==='現場資料';   /* 図面・現場資料は、最初から業者に見せる */ render(); return;}
+  if(el.id==='cfShare'){cfShare=el.checked; return;}
+  if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn')||el.classList.contains('cfs'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:el.classList.contains('cfn')?{name:el.value.trim()||'（名前なし）'}:{share:el.checked}); return; }
   if(el.id==='mTab'){mTab=el.value;mQ='';render();return;}
   if(el.dataset&&el.dataset.uf){ const tr=el.closest('tr[data-uem]'), u=tr&&(uList||[]).find(x=>x.email===tr.dataset.uem); if(!u)return;
     const nm=tr.querySelector('[data-uf="name"]').value.trim(), rs=tr.querySelector('[data-uf="role"]'), role=rs?rs.value:u.role, fin=tr.querySelector('[data-uf="fin"]').checked;
