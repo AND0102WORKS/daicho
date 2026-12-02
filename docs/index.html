@@ -388,15 +388,16 @@ select.fsel{height:32px;font-size:12.5px;font-weight:700;border-radius:8px;borde
 .omemo{margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;line-height:1.5}
 .omemo.open{white-space:normal}
 table.ln{font-size:12.5px;min-width:1260px}
-table.ln tbody td{padding:2px 6px}
-table.ln input,table.ln select{height:28px;font-size:12.5px;padding:0 6px;width:100%}
+table.ln tbody td{padding:1px 5px}
+table.ln input,table.ln select{height:24px;font-size:12.5px;padding:0 5px;width:100%}   /* 行を低くして、低い画面でも明細がたくさん見えるように */
+table.ln thead th{padding:4px 7px}table.ln tr.ghead .btn{padding:2px 10px;min-height:0;line-height:1.5}table.ln tr.ghead select{height:22px}
 table.ln input[type=checkbox]{width:16px;height:16px;padding:0;accent-color:var(--acc)}
 table.ln td.n{width:30px;text-align:center}
 table.ln th.nmcol,table.ln td.nmcol{min-width:230px}
 table.ln .x{border:none;background:none;color:var(--warn);font-weight:900;cursor:pointer;font-size:15px;padding:0}
 table.ln .x.pk{color:var(--sub);font-weight:600;font-size:11px;margin-left:3px;border:1px solid var(--line);border-radius:4px;padding:1px 4px;vertical-align:middle}
 table.ln .x.pk:hover{color:var(--ink);border-color:var(--ink)}
-table.ln tr.ghead td{background:#F3EFE7;border-top:2px solid var(--line);padding:3px 8px}
+table.ln tr.ghead td{background:#F3EFE7;border-top:2px solid var(--line);padding:1px 8px}
 /* 列の固定（ピン） */
 table.ln td.pinc{position:sticky;z-index:2;background:var(--card)}table.ln thead th.pinc{z-index:6}
 table.ln tr.cutln td.pinc{background:var(--warn-bg)}table.ln tbody tr.on td.pinc{background:var(--ok-bg)}
@@ -2480,7 +2481,10 @@ function orderPanel(c){
   /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
   const foot=lineHints()+`<div class="obot"><div class="obrow">
       <button class="btn small" id="addLine">＋ 1行足す</button>
-      ${ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length?`<button class="btn small" id="applyPrice">単価表から単価を入れる（${ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length}行）</button>`:''}
+      ${(()=>{ const np=ls.filter(l=>!l.order&&+l.qty>0&&!l.price).length, na=ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length;
+        /* 発注のタブ：実際原価が空の行に、単価表の原価をまとめて入れる。見積のタブ：販売価格と原価 */
+        return oMode==='発注'?(np?`<button class="btn small primary" id="applyPrice" title="実際原価の単価が空の行に、単価表の原価をまとめて入れる（名称が単価表と同じ行）">単価表から実際原価をまとめて入れる（${np}行）</button>`:'')
+          :(na?`<button class="btn small" id="applyPrice">単価表から単価を入れる（${na}行）</button>`:''); })()}
       ${selIds.length?'':(free.length?'<span class="note" style="margin:0">行の左の□にチェックを入れると、その行で発注を作れる。区分の見出しの「この区分で発注」でも作れる。</span>':'')}
       ${inspFree(c.id).map(p=>`<button class="btn small" data-inspord="${p.id}" title="金額は載せない。この現場の全体の工事と工程表が載る">${esc(p.kind)}の発注書を作る（${esc(p.who)}${p.date?' '+md(p.date):''}）</button>`).join('')}
       <span class="grow"></span>
@@ -2546,7 +2550,7 @@ function askImport(cid){
     addLines(cid,rows); render(); toast(`${rows.length}行 取り込んだ`, undo);};
   setTimeout(()=>{const t=el.querySelector('#impT'); if(t)t.focus();},0);
 }
-function askOrder(cid,who0){
+function askOrder(cid,who0,pid0){
   if(!repGuard(cid,'発注を作ってください'))return;
   const c=DB.cases.find(x=>x.id===cid); if(!c)return;
   const ids=linesOf(cid).filter(l=>!l.order&&oSel[l.id]).map(l=>l.id);
@@ -2560,7 +2564,7 @@ function askOrder(cid,who0){
   const whos=[...new Set(sel.map(l=>l.who).filter(Boolean))];
   const who1=who0||(whos.length===1?whos[0]:'');
   const k1=kinds.filter(Boolean)[0]||'';
-  const pick=(who1&&freeP.find(p=>p.who===who1))||freeP.find(p=>p.kind===k1&&(!p.who||!who1||p.who===who1))||freeP.find(p=>p.kind===k1)||(k1?null:(freeP.find(p=>p.who&&p.date)||freeP[0]))||null;   /* 行に区分があるのに、その区分の工程が無いときは選ばない（別の業者・別の区分の発注になってしまうのを防ぐ） */
+  const pick=(pid0&&freeP.find(p=>p.id===pid0))||(who1&&freeP.find(p=>p.who===who1))||freeP.find(p=>p.kind===k1&&(!p.who||!who1||p.who===who1))||freeP.find(p=>p.kind===k1)||(k1?null:(freeP.find(p=>p.who&&p.date)||freeP[0]))||null;   /* 行に区分があるのに、その区分の工程が無いときは選ばない（別の業者・別の区分の発注になってしまうのを防ぐ） */
   const vd=who1?vendorOf(who1):null;
   const P=p=>p?{who:p.who||who1,kind:p.kind,start:p.date||base,end:p.end||p.date||base}
               :{who:who1,kind:k1||(vd&&vd.defKind)||KK.naiso,start:base,end:base};
@@ -3303,7 +3307,7 @@ function askLine(p){
   if(p.ask==='打診中')return `<div class="askline wait"><b>打診中</b>　${esc(p.who)} さんに ${p.date?md(p.date):''} を聞いています。業者ページで「受けられる／都合が悪い」を押すと、ここに返事が出ます。
     <button class="btn small" data-askre="${p.id}" title="業者の携帯にもう一度通知する（通知が未設定なら、文面をコピーできる）">もう一度知らせる</button><button class="btn small" data-askclr="${p.id}">打診を取り消す</button></div>`;
   if(p.ask==='受諾')return `<div class="askline ok"><b>受けてもらえた</b>　${esc(p.who)} さん ${p.date?md(p.date):''}。次は発注書を送る。
-    ${p.order?'':`<button class="btn small primary" data-ocopen="${p.case}">発注書を作る →</button>`}<button class="btn small" data-askclr="${p.id}">印を外す</button></div>`;
+    ${p.order?'':`<button class="btn small primary" data-ocopen="${p.case}" data-ocproc="${p.id}" title="この職種の明細にチェックを付けて、発注の窓を開く">発注書を作る →</button>`}<button class="btn small" data-askclr="${p.id}">印を外す</button></div>`;
   if(String(p.ask).startsWith('辞退'))return `<div class="askline ng"><b>${esc(p.ask.slice(3))} さんは都合が悪い</b>　予定表で別の人の日付を押して、もう一度打診する。
     <button class="btn small" data-askclr="${p.id}">印を外す</button></div>`;
   return '';
@@ -6208,8 +6212,17 @@ document.addEventListener('click',e=>{
   const ov=e.target.closest('[data-ov]'); if(ov){oView=ov.dataset.ov;render();return;}
   const oc=e.target.closest('[data-oc]'); if(oc){oCase=oc.dataset.oc;oSel={};render();return;}
   const oco=e.target.closest('[data-ocopen]');
-  if(oco){ if(tab==='case'&&oco.dataset.ocopen===cpCase){ cpTab='見積・発注'; oSel={}; render(); window.scrollTo(0,0); return; }
-    oCase=oco.dataset.ocopen;oView='make';oSel={};tab='order';render();return;}
+  if(oco){ const pr=oco.dataset.ocproc?DB.procs.find(x=>x.id===oco.dataset.ocproc&&!x.order):null;
+    if(tab==='case'&&oco.dataset.ocopen===cpCase){ cpTab='見積・発注'; oSel={}; }
+    else { oCase=oco.dataset.ocopen;oView='make';oSel={};tab='order'; }
+    if(pr){   /* 承諾された工程から来たとき：その職種の、まだ発注していない行にチェックを付けて、発注の窓をすぐ開く */
+      const ids=linesOf(pr.case).filter(l=>!l.order&&!l.cut&&l.kind===pr.kind).map(l=>l.id); ids.forEach(id=>{ oSel[id]=true; }); oMode='発注';
+      render(); window.scrollTo(0,0);
+      if(ids.length)askOrder(pr.case,pr.who,pr.id);
+      else if(isInsp(pr.kind)&&typeof askInspOrder==='function')askInspOrder(pr.case,pr.id);
+      else toast(`「${pr.kind}」の明細がまだ無い。行を足して、職種を「${pr.kind}」にすると発注できる`);
+      return; }
+    render(); if(tab==='case')window.scrollTo(0,0); return;}
   const lc=e.target.closest('.lchk');
   if(lc){const tr=lc.closest('[data-l]'); if(tr){oSel[tr.dataset.l]=lc.checked;render();} return;}
   const gc=e.target.classList.contains('gchk')?e.target:null;
