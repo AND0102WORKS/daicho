@@ -4638,10 +4638,10 @@ function volumeOf(c){
 const PCATS=['現地調査','清掃','クロス貼替','リペア','水道設備','電気設備','その他','完了検査','是正'];
 const phLabel=(cat,ph)=>ph?(cat==='是正'?'是正':'施工')+ph:'';   /* 是正は「是正前・是正後」 */
 let CASEPH={};   /* 案件 id → {at, rows}。写真は件数が多いので、開いた案件の分だけ読む */
-/* ---- 案件のファイル（見積書・依頼元の発注書・図面・資料）。1案件に何個でも置ける ----
+/* ---- 案件のファイル（図面・現場資料・見積書・依頼元の発注書）。1案件に何個でも置ける ----
    置き場は写真と同じ（非公開）。「業者に見せる」を付けたものだけ、その案件の工程を持つ業者の業者ページに出る。
    見積書・依頼元の発注書は、業者に見せられない（データの置き場の側でも止めている）。 */
-const FKINDS=['図面','資料','見積書','依頼元の発注書','その他'], FLOCK=['見積書','依頼元の発注書'];
+const FKINDS=['図面','現場資料','見積書','依頼元の発注書','その他'], FLOCK=['見積書','依頼元の発注書'];
 const CASEFL={}; let cfKind='図面', cfShare=true, cfBusy=0;
 const fsize=n=>!(+n)?'':n<1024*1024?Math.max(1,Math.round(n/1024))+' KB':(Math.round(n/1024/1024*10)/10)+' MB';
 function loadCaseFiles(cid,force){
@@ -5960,7 +5960,7 @@ document.addEventListener('change',e=>{
   if(el.id==='cpPh'){cpUpPh=el.value;return;}
   if(el.id==='cpFiles'){cpAddFiles(el.files); el.value=''; return;}
   if(el.id==='cfFiles'){cfAdd(el.files); el.value=''; return;}
-  if(el.id==='cfKind'){cfKind=el.value; if(cfKind==='図面')cfShare=true; else if(cfKind==='その他'||cfKind==='資料')cfShare=cfKind==='資料'; render(); return;}
+  if(el.id==='cfKind'){cfKind=el.value; cfShare=cfKind==='図面'||cfKind==='現場資料';   /* 図面・現場資料は、最初から業者に見せる */ render(); return;}
   if(el.id==='cfShare'){cfShare=el.checked; return;}
   if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn')||el.classList.contains('cfs'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:el.classList.contains('cfn')?{name:el.value.trim()||'（名前なし）'}:{share:el.checked}); return; }
   if(el.id==='mTab'){mTab=el.value;mQ='';render();return;}
