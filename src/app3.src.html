@@ -369,7 +369,7 @@ a.cplink:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .cft{width:100%;border-collapse:collapse;table-layout:fixed}.cft td{padding:5px 10px;border-top:1px solid var(--line);font-size:12.5px}.cft .cfn{width:100%;height:28px;font-size:12.5px}.cft .cfk{height:28px;font-size:12px;color:var(--sub)}
 .cfe{padding:8px 14px;font-size:12px;color:var(--sub)}
 table.aft td{vertical-align:middle;font-size:12.5px}table.aft .afi{height:28px;font-size:12.5px}table.aft tr.afdone td{opacity:.55}
-.afal{font-size:12px;color:var(--sub)}.afal.warn{color:#8A5A00;font-weight:700}.afal.ng{color:var(--warn);font-weight:800}
+.afal{font-size:12px;color:var(--sub)}.afal.warn{color:#8A5A00;font-weight:700}.afal.ng{color:var(--warn);font-weight:800}.afal.wait{color:#55616B}
 select.fsel{height:32px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid var(--line);padding:0 8px;background:#F1EFE9;color:#55616B}select.fsel.on{background:#E3F4EA;color:#17683a;border-color:#9CCDB0}
 .phsep{color:#99a;margin:0 -2px}.phths{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
 .phth{width:92px;height:92px;border:1px solid var(--line);border-radius:6px;background:#EEECE6;overflow:hidden;cursor:pointer;display:block}.phth img{width:100%;height:100%;object-fit:cover;display:block}.phth:hover{outline:2px solid var(--acc)}
@@ -1036,7 +1036,9 @@ function staffnLoad(force){ if(!sb||staffnBusy||(STAFFN&&!force))return; staffnB
    先延ばしにしないように、左のメニューに一覧を出し、終わっていない件数を数字で出す。
    目安：連絡が来てから1日以内に、こちらから最初の連絡をする（contact）。過ぎたら赤。 */
 /* アフター対応のステータス（案件のステータスとは別）。上から順に進む。「報告済み」「見送り」で閉じる（一覧から消える） */
-const AF_KINDS=['手直し','入居中修繕'], AF_STS=['受付','1次連絡済み','日程調整中','日程調整済み','対応中','対応済み','報告済み','見送り'], AF_CLOSED=['報告済み','見送り'], AF_FIXED=['対応済み','報告済み'];
+const AF_KINDS=['手直し','入居中修繕'], AF_STS=['受付','1次連絡済み','現地確認済み','見積提出・承認待ち','日程調整中','日程調整済み','部材の入荷待ち','対応中','対応済み','報告済み','保留（連絡が取れない）','見送り'], AF_CLOSED=['報告済み','見送り'], AF_FIXED=['対応済み','報告済み'];
+/* 相手や物を待っている状態（こちらの遅れではない）。期限を過ぎても赤にせず、「待ち」として分けて数える */
+const AF_WAIT={'見積提出・承認待ち':'依頼元の返事を待つ（了承が出たら、日程を調整する）','部材の入荷待ち':'部材が届いたら、日程を決める','保留（連絡が取れない）':'入居者と連絡が取れたら、再開する'};
 const afClosed=a=>AF_CLOSED.indexOf(a.st)>=0;
 let afMine=false, afShowDone=false, afKindF='すべて';
 const afList=()=>Array.isArray(DB.afters)?DB.afters:[];
@@ -1048,6 +1050,8 @@ function afAlert(a){
   const today=fmtD(new Date()), d=afDays(a.recv);
   if(a.st==='受付'||!a.contact)return d!=null&&d>=1?{lv:'ng',t:`最初の連絡がまだ（連絡が来てから${d}日）`}:{lv:'warn',t:'今日中に、最初の連絡をする'};
   if(a.st==='対応済み')return {lv:'warn',t:'依頼元へ報告して「報告済み」にする'};
+  if(AF_WAIT[a.st])return {lv:'wait',t:AF_WAIT[a.st]};
+  if(a.st==='現地確認済み')return a.due&&a.due<today?{lv:'ng',t:`期限を${afDays(a.due)}日過ぎている`}:{lv:'warn',t:'見積を出すか、日程の調整を始める'};
   if(a.due&&a.due<today)return {lv:'ng',t:`期限を${afDays(a.due)}日過ぎている`};
   if(a.st==='1次連絡済み')return {lv:'warn',t:'日程の調整を始める'};
   if(a.st==='日程調整中')return {lv:'warn',t:'日程を決めて、業者を手配する'};
@@ -1073,11 +1077,11 @@ function afRows(list,inCase){
       <td class="afal ${al.lv}">${esc(al.t)}</td>
       <td style="white-space:nowrap">${inCase||afClosed(a)||a.st==='対応済み'?'':`<button class="btn small" data-afgo="${esc(a.case)}" title="この案件の「工程」を開いて、業者を手配する">手配する</button> `}${ro?'':`<button class="x" data-afdel="${esc(a.id)}" title="この行を消す">×</button>`}</td></tr>`; }).join('');
 }
-const afHead=inCase=>`<thead><tr><th style="width:92px">種類</th>${inCase?'':'<th>物件</th>'}<th>内容</th><th style="width:96px">連絡の来た日</th><th style="width:86px">最初の連絡</th><th style="width:140px">期限</th><th style="width:104px">担当</th><th style="width:128px">ステータス</th><th>次にやること</th><th style="width:${inCase?44:136}px"></th></tr></thead>`;
+const afHead=inCase=>`<thead><tr><th style="width:92px">種類</th>${inCase?'':'<th>物件</th>'}<th>内容</th><th style="width:96px">連絡の来た日</th><th style="width:86px">最初の連絡</th><th style="width:140px">期限</th><th style="width:104px">担当</th><th style="width:168px">ステータス</th><th>次にやること</th><th style="width:${inCase?44:136}px"></th></tr></thead>`;
 function vAfter(){
   const me=(ME&&ME.name)||'', all=afList();
   let list=all.filter(a=>(afShowDone||!afClosed(a))&&(afKindF==='すべて'||a.kind===afKindF)&&(!afMine||a.rep===me));
-  const rank=a=>afClosed(a)?9:({ng:0,warn:1,'':2})[afAlert(a).lv];
+  const rank=a=>afClosed(a)?9:({ng:0,warn:1,'':2,wait:3})[afAlert(a).lv];
   list=list.slice().sort((a,b)=>rank(a)-rank(b)||String(a.recv||'9').localeCompare(String(b.recv||'9')));
   const op=afOpen(), ng=op.filter(a=>afAlert(a).lv==='ng').length, noc=op.filter(a=>a.st==='受付'||!a.contact).length;
   return `<div class="bar"><h2>アフター対応</h2><span class="note" style="margin:0">手直し・入居中修繕。先延ばしにしないための一覧</span><span class="grow"></span>
@@ -1088,6 +1092,7 @@ function vAfter(){
     <div class="kpi"><div class="k"><small>終わっていない</small><b>${op.length}件</b></div>
       <div class="k${noc?' warnk':''}"><small>最初の連絡がまだ</small><b style="color:${noc?'var(--warn)':'inherit'}">${noc}件</b></div>
       <div class="k${ng?' warnk':''}"><small>遅れている（赤）</small><b style="color:${ng?'var(--warn)':'inherit'}">${ng}件</b></div>
+      <div class="k"><small>待ち（返事・部材・連絡）</small><b>${op.filter(a=>afAlert(a).lv==='wait').length}件</b></div>
       <div class="k"><small>手直し／入居中修繕</small><b>${op.filter(a=>a.kind==='手直し').length}／${op.filter(a=>a.kind!=='手直し').length}</b></div></div>
     ${list.length?`<div class="tw" style="max-height:none"><table class="aft" id="afT">${afHead(false)}<tbody>${afRows(list,false)}</tbody></table></div>`
       :`<div class="card empty">${all.length?'いま、終わっていないアフター対応は無い。':'アフター対応は、まだ1件も無い。'}<br>依頼元から手直し・入居中修繕の連絡が来たら、右上の「＋ アフター対応を足す」で入れる。</div>`}

@@ -1484,7 +1484,7 @@ create table if not exists afters (
   recv_date date,
   contact_date date,
   due_date date,
-  st text not null default '受付',     -- 受付／1次連絡済み／日程調整中／日程調整済み／対応中／対応済み／報告済み／見送り（案件のステータスとは別）
+  st text not null default '受付',     -- 受付／1次連絡済み／現地確認済み／見積提出・承認待ち／日程調整中／日程調整済み／部材の入荷待ち／対応中／対応済み／報告済み／保留（連絡が取れない）／見送り（案件のステータスとは別）
   done_date date,
   rep text default '',
   by text default '',

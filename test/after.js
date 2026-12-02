@@ -29,7 +29,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click(`[data-afcontact="${a1.id}"]`); await saved();
   const a1b=await one("select contact_date,st from afters where id=$1",[a1.id]);
   ok('「連絡した」を押すと、最初に連絡した日が入り、ステータスが「1次連絡済み」になる', !!a1b.contact_date&&a1b.st==='1次連絡済み', a1b);
-  ok('ステータスは、案件とは別の8つ（受付〜報告済み・見送り）', (await p.$$eval(`tr[data-af="${a1.id}"] [data-aff="st"] option`,o=>o.map(x=>x.value).join(',')))==='受付,1次連絡済み,日程調整中,日程調整済み,対応中,対応済み,報告済み,見送り');
+  ok('ステータスは、案件とは別の12個', (await p.$$eval(`tr[data-af="${a1.id}"] [data-aff="st"] option`,o=>o.map(x=>x.value).join(',')))==='受付,1次連絡済み,現地確認済み,見積提出・承認待ち,日程調整中,日程調整済み,部材の入荷待ち,対応中,対応済み,報告済み,保留（連絡が取れない）,見送り');
   // 入居中修繕を足す：前の案件から住所・鍵情報を写して、新しい案件が立つ
   await p.click('#afAdd'); await w(); await p.click('.ask [data-afk="入居中修繕"]'); await w();
   await p.fill('#afCaseQ',prop+'　〔C1302〕'); await p.dispatchEvent('#afCaseQ','change'); await w();
@@ -41,6 +41,14 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('上の数字：終わっていない3件・最初の連絡がまだ2件・遅れている1件', (await T('.kpi')).replace(/\s/g,'').includes('終わっていない3件')&&(await T('.kpi')).replace(/\s/g,'').includes('最初の連絡がまだ2件')&&(await T('.kpi')).replace(/\s/g,'').includes('遅れている（赤）1件'), await T('.kpi'));
   await p.screenshot({path:__dirname+'/after.png'});
   // 状態・期限・担当を変える
+  // 待ちの状態（返事・部材・連絡）：期限を過ぎても赤にしない。「待ち」として数える
+  await q("update afters set due_date=current_date-2 where id=$1",[a1.id]); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1300); await p.evaluate(()=>render()); await w();
+  ok('期限を過ぎると赤（期限を2日過ぎている）', (await T(`tr[data-af="${a1.id}"]`)).includes('期限を2日過ぎている')&&!!(await p.$(`tr[data-af="${a1.id}"] .afal.ng`)));
+  await p.selectOption(`tr[data-af="${a1.id}"] [data-aff="st"]`,'部材の入荷待ち'); await saved();
+  ok('「部材の入荷待ち」にすると、期限を過ぎていても赤にならず、「部材が届いたら、日程を決める」と出る。上の「待ち」に数える', (await T(`tr[data-af="${a1.id}"]`)).includes('部材が届いたら')&&!!(await p.$(`tr[data-af="${a1.id}"] .afal.wait`))&&(await T('.kpi')).replace(/\s/g,'').includes('待ち（返事・部材・連絡）1件'), await T('.kpi'));
+  await p.selectOption(`tr[data-af="${a1.id}"] [data-aff="st"]`,'保留（連絡が取れない）'); await saved();
+  ok('「保留（連絡が取れない）」も待ち', (await T(`tr[data-af="${a1.id}"]`)).includes('入居者と連絡が取れたら'));
+  await q("update afters set due_date=null where id=$1",[a1.id]); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1300);
   await p.selectOption(`tr[data-af="${a1.id}"] [data-aff="st"]`,'日程調整済み'); await saved();
   ok('ステータスを変えられる（日程調整済み）', (await one("select st from afters where id=$1",[a1.id])).st==='日程調整済み');
   await p.selectOption('tr[data-af="AFold"] [data-aff="st"]','対応済み'); await saved();
