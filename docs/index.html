@@ -373,6 +373,7 @@ a.cplink:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .cfv{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 8px;background:#E2DFD6;color:#55616B}.cfv.on{background:#17683a;color:#fff}
 .cft{width:100%;border-collapse:collapse;table-layout:fixed}.cft td{padding:5px 10px;border-top:1px solid var(--line);font-size:12.5px}.cft .cfn{width:100%;height:28px;font-size:12.5px}.cft .cfk{height:28px;font-size:12px;color:var(--sub)}
 .cfe{padding:8px 14px;font-size:12px;color:var(--sub)}
+select.fsel{height:32px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid var(--line);padding:0 8px;background:#F1EFE9;color:#55616B}select.fsel.on{background:#E3F4EA;color:#17683a;border-color:#9CCDB0}
 .phsep{color:#99a;margin:0 -2px}.phths{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
 .phth{width:92px;height:92px;border:1px solid var(--line);border-radius:6px;background:#EEECE6;overflow:hidden;cursor:pointer;display:block}.phth img{width:100%;height:100%;object-fit:cover;display:block}.phth:hover{outline:2px solid var(--acc)}
 .phempty{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.phadd{border:1px dashed #B9B4A6;border-radius:8px;padding:4px 10px;font-size:12px;color:var(--sub);cursor:pointer;background:#fff}.phadd:hover,.phadd.drag{border-color:var(--acc);color:var(--acc);background:var(--ok-bg)}
@@ -3648,7 +3649,7 @@ function vFolders(){
     <p class="note" style="margin:0 0 10px">案件ページの「ファイル」のタブに出るフォルダ。足す・消す・名前を変える・並べ替えることができる。<b>業者・職人に見えるかどうかは、フォルダごとに決める。</b>「保存する」を押すまでは変わらない。</p>
     <div id="fRows">${fEd.map((x,i)=>`<div class="strow frow" data-fi="${i}"><span>${mv(i,fEd.length,'f')}</span>
       <input type="text" class="fn" value="${esc(x.n)}" ${ed?'':'disabled'} placeholder="フォルダの名前">
-      <label class="rl" style="white-space:nowrap"><input type="checkbox" class="fs" ${x.share?'checked':''} ${ed?'':'disabled'}> <b style="color:${x.share?'var(--ok)':'var(--sub)'}">${x.share?'業者・職人に見える':'社内だけ'}</b></label>
+      <select class="fs fsel${x.share?' on':''}" ${ed?'':'disabled'} title="このフォルダのファイルを、だれが見られるか"><option value="0"${x.share?'':' selected'}>社内だけ（業者には見えない）</option><option value="1"${x.share?' selected':''}>業者・職人に見える</option></select>
       <span class="rl"></span><span>${ed?`<button class="btn small danger" data-fdel="1">消す</button>`:''}</span></div>`).join('')}</div>
     <p class="note" style="margin:10px 0 0">名前を変えると、そのフォルダのファイルも一緒に移る。フォルダを消しても、中のファイルは消えない（「フォルダなし」に出て、社内だけになる）。</p>
     ${ed?`<div class="askbtn" style="margin-top:12px"><button class="btn small" id="fAdd">＋ フォルダを足す</button><span class="grow"></span><button class="btn small" id="fReset">やり直す</button><button class="btn small primary" id="fSave">保存する</button></div>`:''}</div>
@@ -3661,7 +3662,7 @@ function vFolders(){
     <p class="note" style="margin:10px 0 0">右に説明の付いた9つは、業者ページが職種に合わせて最初に選ぶ区分として使う。名前は変えられるが、消せない。足した区分は自由に消せる（その区分の写真は、写真のタブにそのまま残る）。</p>
     ${ed?`<div class="askbtn" style="margin-top:12px"><button class="btn small" id="pAdd">＋ 区分を足す</button><span class="grow"></span><button class="btn small" id="pReset">やり直す</button><button class="btn small primary" id="pSave">保存する</button></div>`:''}</div>`;
 }
-function flSync(){ document.querySelectorAll('#fRows .frow').forEach(r=>{ const x=fEd&&fEd[+r.dataset.fi]; if(x){ x.n=r.querySelector('.fn').value.trim(); x.share=r.querySelector('.fs').checked; } });
+function flSync(){ document.querySelectorAll('#fRows .frow').forEach(r=>{ const x=fEd&&fEd[+r.dataset.fi]; if(x){ x.n=r.querySelector('.fn').value.trim(); x.share=r.querySelector('.fs').value==='1'; } });
   document.querySelectorAll('#pRows .frow').forEach(r=>{ const x=pEd&&pEd[+r.dataset.pi]; if(x){ x.n=r.querySelector('.pn').value.trim(); x.ph=r.querySelector('.pp').checked; } }); }
 function flSave(which){
   flSync(); const L=which==='f'?fEd:pEd, word=which==='f'?'フォルダ':'区分';
@@ -6157,6 +6158,7 @@ document.addEventListener('change',e=>{
   if(el.id==='cpCat'){cpUpCat=el.value;render();return;}
   if(el.id==='cpPh'){cpUpPh=el.value;return;}
   if(el.id==='cpFiles'){cpAddFiles(el.files); el.value=''; return;}
+  if(el.classList&&el.classList.contains('fsel')){ el.classList.toggle('on',el.value==='1'); return; }
   if(el.classList&&el.classList.contains('phin')){cpAddFiles(el.files,el.dataset.k,el.dataset.p); el.value=''; return;}
   if(el.classList&&el.classList.contains('cfin')){cfAdd(el.files,el.dataset.k); el.value=''; return;}
   if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }

@@ -14,7 +14,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',x=>x.accept());
   const res=[]; const ok=(n,cnd,x)=>{ res.push(cnd); console.log((cnd?'OK  ':'NG  ')+n+(x!==undefined?'  '+JSON.stringify(x):'')); };
   const w=()=>p.waitForTimeout(500), saved=()=>p.waitForTimeout(1600), T=async s=>((await p.textContent(s))||'').replace(/\s+/g,' ');
-  const fn=()=>p.$$eval('#fRows .frow',a=>a.map(r=>r.querySelector('.fn').value+(r.querySelector('.fs').checked?'○':'×')).join(','));
+  const fn=()=>p.$$eval('#fRows .frow',a=>a.map(r=>r.querySelector('.fn').value+(r.querySelector('.fs').value==='1'?'○':'×')).join(','));
   const pn=()=>p.$$eval('#pRows .frow',a=>a.map(r=>r.querySelector('.pn').value+(r.querySelector('.pp').checked?'◎':'')).join(','));
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(1500);
   await p.evaluate(()=>{ tab='master'; mTab='フォルダ'; render(); }); await w();
@@ -24,7 +24,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // フォルダ：足す・名前を変える・見える／社内だけ を変える・消す
   await p.click('#fAdd'); await w(); await p.fill('#fRows .frow:last-child .fn','契約書');
   await p.fill('#fRows .frow[data-fi="0"] .fn','図面・間取り');                       // 名前を変える
-  await p.check('#fRows .frow[data-fi="4"] .fs');                                       // その他 → 見える
+  ok('見える／社内だけ は、2つから選ぶ形（チェックではない）', (await p.$$eval('#fRows .frow[data-fi="4"] .fs option',o=>o.map(x=>x.textContent).join('|')))==='社内だけ（業者には見えない）|業者・職人に見える'&&(await p.inputValue('#fRows .frow[data-fi="4"] .fs'))==='0');
+  await p.selectOption('#fRows .frow[data-fi="4"] .fs','1');                            // その他 → 見える
   await p.click('#fRows .frow[data-fi="1"] [data-fdel]'); await w();                    // 現場資料 を消す
   ok('保存を押すまでは、何も変わらない', (await q("select 1 from settings where key='file_folders'")).length===0);
   await p.click('#fSave'); await saved();
