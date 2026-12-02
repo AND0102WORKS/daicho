@@ -600,8 +600,8 @@ const TABLES={
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
   vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched'],
           map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d'}, dates:[], bools:['active','taxable','sched'], ts:['invited_at']},
-  clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls'],
-          map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d'}, dates:[], bools:[]},
+  clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls','own'],
+          map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d'}, dates:[], bools:['own']},
   prices:{cols:['id','org','name','alias','kind','unit','price','sell','who','client','memo'], map:{}, dates:[], bools:[]},
   /* 完了報告（業者ページから出る）。スタッフは承認・差し戻しだけ書く */
   reports:{cols:['id','org','proc_id','case_id','who','done_date','note','base','extra','extra_note','photos','st','reply','approved_at','invoice_id'],
@@ -1246,6 +1246,8 @@ function afAddForm(cid0){
       el.remove(); save(); render(); toast(kind==='手直し'?'手直しを足した':'入居中修繕の案件を立てて、アフター対応に足した',undo); } });
   document.body.appendChild(el); draw();
 }
+/* 自社（社内の仕事）の案件：顧客に「自社」の印が付いているもの。担当ごとの件数・売上に数えない */
+const isOwnCase=c=>{ const cl=(DB.clients||[]).find(x=>x.name===c.client); return !!(cl&&cl.own); };
 /* 事故・苦情の記録（案件ごと。[{d:日付,k:種類,t:内容,by:入れた人}]）。月次の「担当ごと」で件数を数える */
 const TR_KINDS=['事故','苦情','その他'];
 const troublesOf=c=>Array.isArray(c&&c.troubles)?c.troubles:[];
@@ -4430,7 +4432,7 @@ function vClientPage(c){
         ${F('締日（月末は31）',`<input type="number" data-klf="close" value="${c.close||31}" min="1" max="31">`)}
         ${F('入金日',`<span style="display:flex;gap:6px;align-items:center"><select data-klf="payM" style="flex:1"><option value=""${pm===''?' selected':''}>（サイトの日数で決める）</option>${[['0','当月'],['1','翌月'],['2','翌々月'],['3','3か月後']].map(([a,b])=>`<option value="${a}"${pm===a?' selected':''}>${b}</option>`).join('')}</select>
           ${pm===''?`<input type="number" data-klf="site" value="${c.site||30}" min="0" max="120" style="width:70px" title="支払サイト（日）"><small style="white-space:nowrap;color:var(--sub)">日</small>`:`<input type="number" data-klf="payD" value="${+t.payD||31}" min="1" max="31" style="width:70px"><small style="white-space:nowrap;color:var(--sub)">日（月末は31）</small>`}</span>`)}
-        ${F('請求書の様式',`<select data-klf="method">${opts(['先方規定','弊社仕様'],c.method||'弊社仕様')}</select>`)}${F('見積の作り方',`<select data-klf="estMode">${opts(EST_MODES,c.estMode||EST_MODES[0])}</select>`)}
+        ${F('自社（社内の仕事）',`<label class="chk" style="font-size:13px"><input type="checkbox" data-klf="own" ${c.own?'checked':''}> この顧客は自社。社内の仕事として扱う</label><small style="display:block;color:var(--sub);font-size:11.5px;margin-top:2px">月次の「担当ごと」の件数・売上に数えない</small>`,1)}${F('請求書の様式',`<select data-klf="method">${opts(['先方規定','弊社仕様'],c.method||'弊社仕様')}</select>`)}${F('見積の作り方',`<select data-klf="estMode">${opts(EST_MODES,c.estMode||EST_MODES[0])}</select>`)}
         ${F('メモ',T('note'),1)}
         <div class="full note" style="margin:0">${klTerm(nm)}。例：今月（${mlab(THIS_M)}）締めの入金予定日は ${md(dueOf(nm,THIS_M))}。</div></div>
         <div class="bar" style="margin:12px 0 0"><span class="grow"></span>${clientRefs(nm)?'<span class="note" style="margin:0">案件・単価のある顧客は消せない</span>':`<button class="btn small danger" data-delc="${esc(nm)}">削除</button>`}</div></div></div>`;
@@ -5429,7 +5431,8 @@ function vPl(){
     const bcell=x=>`<td class="r" style="color:${x.b<0?'var(--warn)':x.b>0?'var(--ok)':'inherit'}" title="実行予算 − 実際原価。マイナス＝予算を超えた">${x.b?yen(x.b):'—'}</td>`;
     const wcell=x=>`<td class="r" title="完了希望日のある完工済み ${x.wn}件のうち、期日までに完工 ${x.wo}件" style="color:${x.wn&&x.wo<x.wn?'var(--warn)':'inherit'}">${x.wn?Math.round(x.wo/x.wn*100)+'%<small style="color:var(--sub);margin-left:4px">'+x.wo+'/'+x.wn+'</small>':'—'}</td>`;
     const tcell=x=>`<td class="r" style="color:${x.af?'var(--warn)':'inherit'};font-weight:${x.af?700:400}" title="この担当の案件に付いた、手直しの件数">${x.af||'—'}</td><td class="r" style="color:${x.tr?'var(--warn)':'inherit'};font-weight:${x.tr?700:400}">${x.tr||'—'}</td>`;
-    const R={}; DB.cases.forEach(c=>{ const m=mOf(c); if(!agg[m])return; const w=who(c); if(!hq&&w!==me)return; const r=R[w]=R[w]||{t:Z(),m:{}}; const x=r.m[m]=r.m[m]||Z(), s=salesEx(c), k=costOf(c.id), e=evalOf(c);
+    const ownN=DB.cases.filter(c=>agg[mOf(c)]&&isOwnCase(c)).length;
+    const R={}; DB.cases.forEach(c=>{ const m=mOf(c); if(!agg[m]||isOwnCase(c))return; const w=who(c); if(!hq&&w!==me)return; const r=R[w]=R[w]||{t:Z(),m:{}}; const x=r.m[m]=r.m[m]||Z(), s=salesEx(c), k=costOf(c.id), e=evalOf(c);
       [x,r.t].forEach(o=>{ o.s+=s; o.c+=k; o.n++; o.b+=e.b; o.wn+=e.wn; o.wo+=e.wo; o.tr+=e.tr; o.af+=e.af; }); });
     const names=REPS().filter(n=>R[n]).concat(Object.keys(R).filter(n=>REPS().indexOf(n)<0&&n!==NONE).sort()).concat(R[NONE]?[NONE]:[]);
     if(!repMonth||!agg[repMonth])repMonth=agg[nowM]?nowM:MS[0];
@@ -5439,11 +5442,11 @@ function vPl(){
     const mrow=n=>trow(n,R[n].m[repMonth]||Z());
     const trow=(n,x)=>{ return `<tr><td>${n===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(n)}</td><td class="r">${x.n||'—'}</td><td class="r">${yen(x.s)}</td><td class="r">${yen(x.c)}</td><td class="r" style="color:${gp(x)<0?'var(--warn)':'inherit'}">${yen(gp(x))}</td><td class="r" style="font-weight:700;color:${low(x)?'var(--warn)':'inherit'}">${rate(x)}</td>${bcell(x)}${wcell(x)}${tcell(x)}</tr>`; };
     const mt=tot(repMonth), yt=tot('');
-    const list=DB.cases.filter(c=>mOf(c)===repMonth&&(hq||who(c)===me)).map(c=>({c,s:salesEx(c),k:costOf(c.id)})).sort((a,b)=>who(a.c).localeCompare(who(b.c),'ja')||b.s-a.s);
+    const list=DB.cases.filter(c=>mOf(c)===repMonth&&!isOwnCase(c)&&(hq||who(c)===me)).map(c=>({c,s:salesEx(c),k:costOf(c.id)})).sort((a,b)=>who(a.c).localeCompare(who(b.c),'ja')||b.s-a.s);
     return `<div class="bar"><h2>月次</h2>${viewSeg}
         <button class="btn small" data-plfy="-1" title="前の年度">◀</button><b style="font-size:14px">${plFy}年度</b><span class="note" style="margin:0">（${plFy}年${PL_FY_START}月〜${plFy+1}年${PL_FY_START-1}月）</span><button class="btn small" data-plfy="1" title="次の年度">▶</button>
         <span class="bseg"><button class="${repBy==='rep'?'on':''}" data-repby="rep">営業担当</button><button class="${repBy==='mgr'?'on':''}" data-repby="mgr">施工管理</button></span>
-        <span class="grow"></span><span class="note" style="margin:0">${hq?'管理者：全員の分が見える':'自分の分だけが見える'}　計上：${DB.basis==='請求'?'請求月':'完工した月'}</span></div>
+        <span class="grow"></span><span class="note" style="margin:0">${hq?'管理者：全員の分が見える':'自分の分だけが見える'}　計上：${DB.basis==='請求'?'請求月':'完工した月'}${ownN?`　自社（社内）の案件 ${ownN}件は数えない`:''}</span></div>
       ${names.length?`<div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${repMonth.slice(0,4)}年${+repMonth.slice(5,7)}月　${repBy==='rep'?'営業担当':'施工管理'}ごと</h3><span class="note" style="margin:0">下の年度の表で月を押すと、その月に変わる</span></div>
         <div class="tw" style="max-height:none"><table id="repMonthT"><thead><tr><th>担当</th><th class="r">件数</th><th class="r">売上（税抜）</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r" title="実行予算 − 実際原価">予算との差額</th><th class="r" title="完了希望日までに完工した割合">期日を守った割合</th><th class="r">手直し</th><th class="r">事故・苦情</th></tr></thead><tbody>
           ${names.map(mrow).join('')}${names.length>1?`<tr class="sum"><td><b>合計</b></td><td class="r"><b>${mt.n}</b></td><td class="r"><b>${yen(mt.s)}</b></td><td class="r"><b>${yen(mt.c)}</b></td><td class="r"><b>${yen(gp(mt))}</b></td><td class="r"><b>${rate(mt)}</b></td>${bcell(mt)}${wcell(mt)}${tcell(mt)}</tr>`:''}</tbody></table></div>
@@ -6387,6 +6390,7 @@ document.addEventListener('change',e=>{
   if(el.id==='vBank'&&vpId){ saveBank(vpId,el.value).then(ok=>{ if(ok)toast('振込先を保存した'); }); return; }
   if(el.id==='klQ'){ klQ=el.value; renderSoon(); return; }
   if(el.dataset&&el.dataset.klf&&tab==='client'&&klId){ const c=DB.clients.find(x=>x.id===klId); if(!c)return; const f=el.dataset.klf; snap('client:'+c.id+':'+f);
+    if(f==='own'){ c.own=!!el.checked; save(); renderSoon(); toast(c.own?'自社の顧客にした（社内の仕事として扱う）':'自社の印を外した',undo); return; }
     if(f==='close')c.close=+el.value||31; else if(f==='site')c.site=+el.value||30;
     else if(f==='payM'){ if(el.value===''){ c.payM=''; c.payD=''; } else { c.payM=+el.value; c.payD=+c.payD||31; } }
     else if(f==='payD')c.payD=Math.min(31,Math.max(1,+el.value||31)); else c[f]=String(el.value).trim();

@@ -88,6 +88,18 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const mg=await T('#repMonthT');
   ok('「施工管理」に切り替えると、施工管理ごとの表になる（未設定も出る）', mg.includes('見本太郎')&&mg.includes('100,000')&&mg.includes('（未設定）'), mg.slice(0,200));
   await p.click('[data-repby="rep"]'); await w(); await p.screenshot({path:__dirname+'/tanto.png',fullPage:true});
+  // 自社（社内の仕事）の案件は、担当ごとの件数・売上に数えない
+  await q("insert into clients(id,name,full_name) values ('CLOWN','見本の自社','見本の自社')");
+  await q("insert into cases(id,client,prop,kind,st,live,sales,done,plan,sales_rep,site_mgr) values ('CT8','見本の自社','社内作業の見本','その他','完工',true,7777,current_date,current_date,'hq','hq')");
+  await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1300); await p.evaluate(()=>{ tab='pl'; plView='担当'; repBy='rep'; render(); }); await w();
+  ok('印を付ける前は、社内作業の案件も数える', (await T('#main')).includes('社内作業の見本'));
+  await p.evaluate(()=>{ tab='client'; klId='CLOWN'; klTab=KLTABS[0]; render(); }); await w();
+  await p.evaluate(()=>{ if(!document.querySelector('[data-klf="own"]')){ klTab=KLTABS.find(t=>/基本|情報|設定/.test(t))||KLTABS[1]; render(); } }); await w();
+  await p.check('[data-klf="own"]'); await saved();
+  ok('顧客のページで「自社」の印を付けられる', (await one("select own from clients where id='CLOWN'")).own===true);
+  await p.evaluate(()=>{ tab='pl'; plView='担当'; repBy='rep'; render(); }); await w();
+  const mo=await T('#main');
+  ok('自社の顧客の案件は、担当ごとの表に出ない（件数・売上に数えない）。数えない件数は上に出る', !mo.includes('社内作業の見本')&&!mo.includes('7,777')&&mo.includes('自社（社内）の案件 1件は数えない'), mo.slice(0,200));
   // 管理者でない人：自分の分だけ
   await p.evaluate(()=>{ ME.role='staff'; ME.name='見本太郎'; render(); }); await w();
   const st=await T('#repMonthT');

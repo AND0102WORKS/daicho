@@ -1506,3 +1506,6 @@ do $$ begin
      and not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='afters') then
     execute 'alter publication supabase_realtime add table afters';
   end if; end $$;
+
+-- 顧客：自社（社内の仕事）の印。月次の「担当ごと」の件数・売上に数えない
+alter table clients add column if not exists own boolean not null default false;
