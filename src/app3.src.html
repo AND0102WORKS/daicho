@@ -1529,6 +1529,11 @@ const costQty=l=>(l.cqty===''||l.cqty==null)?(+l.qty||0):(+l.cqty||0);   /* 原�
 const costUnit=l=>l.cunit||l.unit||'式';
 const lineAmt=l=>Math.round(costQty(l)*(+l.price||0));   /* 原価（業者に払う）＝原価の数量×原価単価 */
 const lineSell=l=>Math.round((+l.qty||0)*(+l.sell||0));   /* 販売（依頼元からもらう） */
+/* 実行予算＝見積のときに決めた原価。実際原価（price）と分かれるのは、発注のタブで原価を直したときから。
+   budget が空のあいだは、実行予算＝実際原価（同じ数字）。 */
+const hasBud=l=>!(l.budget===''||l.budget==null);
+const budP=l=>hasBud(l)?(+l.budget||0):(+l.price||0);
+const lineBud=l=>Math.round(costQty(l)*budP(l));
 const lnum=id=>{const m=/^L(\d+)/.exec(String(id||'')); return m?+m[1]:0;};
 /* 明細は依頼元の行番号（no）の順、無ければ作った順（id の番号）。共有保存は id のハッシュで箱分けしているので、読んだままだと順が崩れる */
 const lineKey=l=>(l.no!=null&&l.no!==''?+l.no:1e9+lnum(l.id));
@@ -2107,21 +2112,21 @@ function orderPanel(c){
   const pinB=n=>`<button type="button" class="pinb${oPin===n?' on':''}" data-opin="${n}" title="${oPin===n?'固定を外す':'この列までを左に固定する（横に動かしても見えたままになる）'}"><svg viewBox="0 0 24 24" fill="${oPin===n?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z"/><path d="M12 15v6"/></svg></button>`;
   const pct=(sv,cs)=>sv?Math.round((sv-cs)/sv*1000)/10+'%':'—';
   const H={
-    見積:`<tr class="gh">${oPin&&oPin<5?`<th colspan="${oPin}" class="pinh"></th><th colspan="${5-oPin}"></th>`:`<th colspan="5" class="pinh"></th>`}<th colspan="4" class="gs">販売（お客様から）</th><th colspan="4" class="gc">原価（業者へ払う見込み）</th><th colspan="2" class="gp">粗利</th><th colspan="2"></th></tr>
+    見積:`<tr class="gh">${oPin&&oPin<5?`<th colspan="${oPin}" class="pinh"></th><th colspan="${5-oPin}"></th>`:`<th colspan="5" class="pinh"></th>`}<th colspan="4" class="gs">販売価格（お客様から）</th><th colspan="4" class="gc">原価（業者へ払う見込み）</th><th colspan="2" class="gp">粗利</th><th colspan="2"></th></tr>
       <tr><th class="r" style="width:46px">No</th><th style="width:30px"></th><th style="width:100px">場所${pinB(3)}</th><th class="nmcol">名称${pinB(4)}</th><th style="width:116px">工程区分${pinB(5)}</th>
       <th class="r gs" style="width:62px">数量</th><th class="gs" style="width:58px">単位</th><th class="r gs" style="width:88px">単価</th><th class="r gs" style="width:84px">金額</th>
       <th class="r gc" style="width:62px">数量</th><th class="gc" style="width:58px">単位</th><th class="r gc" style="width:108px">単価</th><th class="r gc" style="width:84px">金額</th>
       <th class="r gp" style="width:78px">粗利</th><th class="r gp" style="width:54px">率</th><th style="width:260px">備考</th><th style="width:26px"></th></tr>`,
-    発注:`<tr class="gh">${oPin&&oPin<5?`<th colspan="${oPin}" class="pinh"></th><th colspan="${5-oPin}"></th>`:`<th colspan="5" class="pinh"></th>`}<th colspan="4" class="gs">販売（お客様から・見るだけ）</th><th colspan="4" class="gc">原価（業者へ。発注書に出る）</th><th colspan="2" class="gp">粗利</th><th colspan="2"></th></tr>
+    発注:`<tr class="gh">${oPin&&oPin<5?`<th colspan="${oPin}" class="pinh"></th><th colspan="${5-oPin}"></th>`:`<th colspan="5" class="pinh"></th>`}<th colspan="4" class="gs">実行予算（見積のときの原価・見るだけ）</th><th colspan="4" class="gc">実際原価（業者へ。発注書に出る）</th><th colspan="2" class="gp">予算との差・粗利</th><th colspan="2"></th></tr>
       <tr><th class="r" style="width:46px">No</th><th style="width:30px"></th><th style="width:100px">場所${pinB(3)}</th><th class="nmcol">名称${pinB(4)}</th><th style="width:116px">工程区分${pinB(5)}</th>
       <th class="r gs" style="width:52px">数量</th><th class="gs" style="width:44px">単位</th><th class="r gs" style="width:80px">単価</th><th class="r gs" style="width:84px">金額</th>
       <th class="r gc" style="width:62px">数量</th><th class="gc" style="width:58px">単位</th><th class="r gc" style="width:108px">単価</th><th class="r gc" style="width:84px">金額</th>
-      <th class="r gp" style="width:78px">粗利</th><th class="r gp" style="width:54px">率</th><th style="width:260px">備考</th><th style="width:26px"></th></tr>`,
+      <th class="r gp" style="width:78px" title="実行予算 − 実際原価。マイナス＝予算を超えた">差額</th><th class="r gp" style="width:78px" title="販売価格 − 実際原価">粗利</th><th style="width:260px">備考</th><th style="width:26px"></th></tr>`,
     まとめ:`<tr><th class="r" style="width:34px">No</th><th style="width:8px"></th><th style="width:110px">場所${pinB(3)}</th><th class="nmcol">名称${pinB(4)}</th><th style="width:116px">工程区分${pinB(5)}</th>
       <th class="r gs" style="width:96px">販売</th><th class="r gc" style="width:96px">原価</th><th class="r gp" style="width:90px">粗利</th><th class="r gp" style="width:60px">率</th><th style="width:150px">発注</th></tr>`}[M];
   const ncol={見積:17,発注:17,まとめ:10}[M];
   const row=l=>{const o=l.order?DB.orders.find(x=>x.id===l.order):null;
-    const sv=lineSell(l), cs=lineAmt(l), cut=!(+l.qty>0);   /* 数量0＝発注に出せない行。cut は由来の印 */
+    const sv=lineSell(l), ac=lineAmt(l), bd=lineBud(l), cs=M==='見積'?bd:ac, cut=!(+l.qty>0);   /* 見積のタブの原価は実行予算、ほかは実際原価 */   /* 数量0＝発注に出せない行。cut は由来の印 */
     const no=M==='まとめ'?`<td class="r rn">${++rowNo}</td>`
       :`<td class="r rn ldrag" draggable="true" data-ldrag="${l.id}" title="つかんで上下に動かすと、行の順番を変えられる"><span class="grip">⠿</span>${++rowNo}</td>`;
     const chk=`<td class="n">${l.order||M==='まとめ'?'':`<input type="checkbox" class="lchk" ${oSel[l.id]?'checked':''}>`}</td>`;
@@ -2137,15 +2142,15 @@ function orderPanel(c){
     const diffQ=costQty(l)!==(+l.qty||0)||costUnit(l)!==(l.unit||'式');
     const cost=`<td class="gc"><input type="number" class="li${diffQ?' dq':''}" data-lf="cqty" value="${costQty(l)}" step="0.1" title="原価の数量。販売と違う数量にできる（例：販売は 20㎡、発注は 1式）"></td>
       <td class="gc"><select class="li${diffQ?' dq':''}" data-lf="cunit">${opts(UNITS,costUnit(l))}</select></td>
-      <td class="gc" style="white-space:nowrap"><input type="number" class="li" data-lf="price" value="${l.price||0}" style="width:calc(100% - 24px)">${
+      <td class="gc" style="white-space:nowrap"><input type="number" class="li${M==='発注'&&hasBud(l)&&budP(l)!==(+l.price||0)?' dq':''}" data-lf="price" value="${M==='見積'?budP(l):(l.price||0)}" style="width:calc(100% - 24px)"${M==='見積'&&hasBud(l)&&budP(l)!==(+l.price||0)?` title="実際原価は ${yen(l.price||0)}（発注のタブで直した）"`:''}>${
         l.order?'':`<button class="x pk" data-pick="${l.id}" title="単価表から選ぶ／登録する">表</button>`}</td>
       <td class="r gc">${cs?yen(cs):'—'}</td>`;
     const prof=`<td class="r gp" style="color:${sv&&sv-cs<0?'var(--warn)':'var(--sub)'}">${sv?yen(sv-cs):'—'}</td>`;
     const memo=`<td><input type="text" class="li" data-lf="memo" value="${esc(l.memo||'')}"></td>`;
     const del=`<td>${l.order?'':`<button class="x" data-dell="${l.id}">×</button>`}</td>`;
     const body=M==='見積'?no+chk+spec+name+kind+sell+cost+prof+`<td class="r gp">${pct(sv,cs)}</td>`+memo+del
-      :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${+l.qty||0}</td><td class="gs ro">${esc(l.unit||'')}</td><td class="r gs ro">${l.sell?yen(l.sell):'—'}</td><td class="r gs"><b>${sv?yen(sv):'—'}</b></td>`
-        +cost+prof+`<td class="r gp">${pct(sv,cs)}</td>`+memo+del
+      :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${costQty(l)}</td><td class="gs ro">${esc(costUnit(l))}</td><td class="r gs ro">${budP(l)?yen(budP(l)):'—'}</td><td class="r gs"><b>${bd?yen(bd):'—'}</b></td>`
+        +cost+`<td class="r gp" style="color:${bd-ac<0?'var(--warn)':'var(--sub)'}">${bd||ac?yen(bd-ac):'—'}</td>`+prof+memo+del
       :no+chk+`<td>${esc(l.spec||'')}</td><td class="nmcol">${esc(l.name)}${cut?' <span class="cl cutbadge">'+(l.cut?'依頼元が削除':'数量0')+'</span>':''}</td>
         <td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:'—'}</td>
         <td class="r gs">${sv?yen(sv):'—'}</td><td class="r gc">${cs?yen(cs):'—'}</td>${prof}<td class="r gp">${pct(sv,cs)}</td>
@@ -2158,8 +2163,11 @@ function orderPanel(c){
       const nosales=!(+c.sales)&&sellSum>0&&stIdx(c.st)>=stIdx(SK.won);
       const lab=`<td colspan="5" class="lab">合計（税抜）　${ls.length}行${nosales?`<small class="w" title="請求・月次・案件台帳の売上は「受注額」を使う。明細の販売の合計は自動では入らない">受注額が未入力（このままだと請求は ¥0）</small><button class="btn small" data-setsales="${c.id}" style="margin-left:8px">明細の合計 ${yen(sellSum)} を受注額に入れる</button>`:''}${diff?`<small class="w" title="受注受付の売上（税抜）${yen(c.sales)} と、明細の販売の合計が違う">受注額 ${yen(c.sales)} と ${yen(Math.abs(sellSum-(+c.sales)))} 違う</small>`:''}${
         sb_&&caseP!==rowP?`<small class="cprof" title="${sales?'売上':'明細の販売計'} ${yen(sb_)} −（発注済みの原価 ${yen(pcost)} ＋ 未発注の明細の原価 ${yen(freeCost)}）">案件の粗利（見込み） <b style="color:${caseP<0?'var(--warn)':'var(--ok)'}">${yen(caseP)}</b> ${Math.round(caseP/sb_*1000)/10}%</small>`:''}</td>`;
-      const sv=`<td class="r gs" title="税込 ${yen(inc(sellSum))}">${sellSum?yen(sellSum):'—'}</td>`, cv=`<td class="r gc" title="明細の原価の合計">${cost?yen(Math.round(cost)):'—'}</td>`;
-      const pv=`<td class="r gp" style="color:${rowP<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(rowP)):'—'}</td><td class="r gp">${pct(sellSum,cost)}</td>`;
+      if(M==='発注'){ const bs=ls.reduce((a,l)=>a+lineBud(l),0), as=Math.round(cost);
+        return `<tr class="sumrow">${lab}<td class="gs" colspan="3"></td><td class="r gs" title="実行予算の合計">${bs?yen(bs):'—'}</td><td class="gc" colspan="3"></td><td class="r gc" title="実際原価の合計">${as?yen(as):'—'}</td><td class="r gp" style="color:${bs-as<0?'var(--warn)':'var(--ok)'}" title="実行予算 − 実際原価">${bs||as?yen(bs-as):'—'}</td><td class="r gp" style="color:${rowP<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(rowP)):'—'}</td><td colspan="2"></td></tr>`; }
+      const bsum=M==='見積'?ls.reduce((a,l)=>a+lineBud(l),0):Math.round(cost);
+      const sv=`<td class="r gs" title="税込 ${yen(inc(sellSum))}">${sellSum?yen(sellSum):'—'}</td>`, cv=`<td class="r gc" title="明細の原価の合計">${bsum?yen(bsum):'—'}</td>`;
+      const pv=`<td class="r gp" style="color:${sellSum-bsum<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(sellSum-bsum):'—'}</td><td class="r gp">${pct(sellSum,bsum)}</td>`;
       return `<tr class="sumrow">${lab}${M==='まとめ'?sv+cv+pv+'<td></td>':'<td class="gs" colspan="3"></td>'+sv+'<td class="gc" colspan="3"></td>'+cv+pv+'<td colspan="2"></td>'}</tr>`; })()}</tfoot></table></div>`
     :`<div class="card empty">この案件の明細はまだ無い。<br>
         ${poLive(po).length?`依頼元の発注書が ${poLive(po).length}行 届いている。上のボタンで取り込める。`
@@ -3663,7 +3671,7 @@ function vPrice(){
   const used=DB.lines.filter(l=>l.price).length, miss=DB.lines.filter(l=>!l.price&&!l.order).length;
   return `${mBar(0)}
     ${list.length?`<div class="tw"><table><thead><tr>
-      <th>依頼元</th><th>工事名（明細の名称と照合）</th><th>別名（／で区切る）</th><th>工程区分</th><th>単位</th><th class="r">販売単価<br><small style="font-weight:400">顧客へ</small></th><th class="r">下代<br><small style="font-weight:400">発注単価・業者へ</small></th><th class="r">粗利</th>
+      <th>依頼元</th><th>工事名（明細の名称と照合）</th><th>別名（／で区切る）</th><th>工程区分</th><th>単位</th><th class="r">販売価格<br><small style="font-weight:400">顧客へ</small></th><th class="r">原価<br><small style="font-weight:400">業者へ</small></th><th class="r">粗利</th>
       <th>発注先（空＝共通）</th><th>備考</th><th></th></tr></thead>
     <tbody>${list.map(p=>`<tr data-pr="${esc(p.id)}">
       <td><select class="mp" data-f="client" style="height:28px;font-size:12.5px;width:146px">${
@@ -3683,12 +3691,12 @@ function vPrice(){
     </tbody></table></div>`
     :`<div class="card empty">単価表がまだ登録されていない。<br>
        「＋ 行を足す」で1行ずつ、または「貼り付けて取り込む」でまとめて入れる。</div>`}
-    <p class="note"><b>販売単価</b>＝顧客への単価、<b>下代</b>＝業者への発注単価。ここに入れておくと、見積・発注の「単価表から単価を入れる」で、明細の名称が一致した行に入ります（下代は原価へ。販売単価は、手で足した行で販売が空のものだけ）。名称の候補にも出ます。<br>
+    <p class="note"><b>販売価格</b>＝顧客への単価、<b>原価</b>＝業者への単価。ここに入れておくと、見積・発注の「単価表から単価を入れる」で、明細の名称が一致した行に入ります（原価は原価へ。販売価格は、手で足した行で販売が空のものだけ）。名称の候補にも出ます。<br>
       依頼元ごとに呼び方が違う（クレアス「エアコン洗浄」＝財託「エアコン機械洗浄」など）ので、<b>別名</b>を／区切りで足しておくとそれでも引けます。よくある言い換えは最初から入っています（別名欄の薄い文字）。
       貼替／張替／貼り替え の違いは自動で吸収します。<br>
       <b>依頼元ごとに単価表が違う</b>ので、案件の依頼元と一致する行が優先され、無ければ「（共通）」の行が使われます。
       業者によって単価が違うものは「発注先」を指定した行を作ると、さらにそちらが優先されます。<br>
-      登録 ${DB.prices.length}件（うち<b style="color:var(--warn)">下代が未設定 ${DB.prices.filter(p=>!p.price).length}件</b>・販売単価が未設定 ${DB.prices.filter(p=>!p.sell).length}件）／
+      登録 ${DB.prices.length}件（うち<b style="color:var(--warn)">原価が未設定 ${DB.prices.filter(p=>!p.price).length}件</b>・販売価格が未設定 ${DB.prices.filter(p=>!p.sell).length}件）／
       原価が入っている明細 ${used}件／原価が空の明細 ${miss}件</p>`;
 }
 function parsePrices(txt){
@@ -3704,7 +3712,7 @@ function parsePrices(txt){
       if(isClient(x)){client=x;return;}
       if(isVendor(x))who=x;
     });
-    if(nums.length>=2){ sell=nums[0]; price=nums[1]; } else if(nums.length===1)price=nums[0];   /* 数字が2つ＝販売・下代の順。1つ＝下代 */
+    if(nums.length>=2){ sell=nums[0]; price=nums[1]; } else if(nums.length===1)price=nums[0];   /* 数字が2つ＝販売価格・原価の順。1つ＝原価 */
     return {name,unit,price,sell,who,client,kind:kind||guessKind(name)};
   }).filter(r=>r.name&&(r.price||r.sell));
 }
@@ -3712,7 +3720,7 @@ function askPriceImport(){
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="dlg"><h4>単価表を貼り付けて取り込む</h4>
     <p class="note" style="margin:0 0 8px">1行＝1単価。タブかカンマで区切る（Excel からそのまま貼れる）。<br>
-      並びは「工事名／単位／<b>販売単価</b>／<b>下代</b>」。数字が1つだけの行は、下代として入る。業者名を足すとその業者専用になる。</p>
+      並びは「工事名／単位／<b>販売価格</b>／<b>原価</b>」。数字が1つだけの行は、原価として入る。業者名を足すとその業者専用になる。</p>
     <textarea id="prT" placeholder="ｸﾛｽ貼替\t㎡\t1200\t850
 ﾙｰﾑｸﾘｰﾆﾝｸﾞ（1K・1R）\t式\t18000\t12000
 ｺｰｷﾝｸﾞ打替\t式\t1500
@@ -3743,7 +3751,7 @@ function askPricePick(lid){
       ${auto?`　／ 自動照合の候補：<b>${esc(auto.name)}</b>${auto.price?` ${yen(auto.price)}`:'（単価未設定）'}`:''}</p>
     <input type="text" id="ppQ" placeholder="工事名で絞り込む" value="${esc(l.name||'')}" style="width:100%;margin-bottom:6px">
     <div class="tw" style="max-height:300px;overflow:auto"><table><thead><tr>
-      <th>依頼元</th><th>工事名</th><th>単位</th><th class="r">販売単価</th><th class="r">下代</th><th>発注先</th><th></th></tr></thead>
+      <th>依頼元</th><th>工事名</th><th>単位</th><th class="r">販売価格</th><th class="r">原価</th><th>発注先</th><th></th></tr></thead>
       <tbody id="ppList"></tbody></table></div>
     <label style="display:block;margin:8px 0 2px;font-size:12.5px"><input type="checkbox" id="ppAlias" checked>
       選んだ単価の別名に「${esc(l.name||'')}」を登録する（次回から「単価表から単価を入れる」で自動で入る）</label>
@@ -3790,7 +3798,7 @@ function askPricePick(lid){
       const k=priceKey(l.name);
       if(k&&priceKeys(p).indexOf(k)<0)p.alias=(p.alias?p.alias+'／':'')+l.name.trim();
     }
-    el.remove(); save(); render(); toast(`原価単価 ${yen(price)}${gotSell?`・販売単価 ${yen(l.sell)}`:''} を入れた（${p.name}）`, undo);
+    el.remove(); save(); render(); toast(`原価単価 ${yen(price)}${gotSell?`・販売価格 ${yen(l.sell)}`:''} を入れた（${p.name}）`, undo);
   };
   el.querySelector('#ppAdd').onclick=()=>{
     const price=+el.querySelector('#ppNew').value; if(!(price>0)){toast('単価を入れてください');return;}
@@ -5862,8 +5870,12 @@ document.addEventListener('change',e=>{
     const f=el.dataset.lf;
     const was=l[f];
     const nv=(f==='qty'||f==='price'||f==='sell'||f==='cqty')?(+el.value||0):el.value;
+    const tabM=el.closest('table.ln')?(/m-(見積|発注)/.exec(el.closest('table.ln').className)||[])[1]:'';
+    if(f==='price'&&tabM==='見積'&&hasBud(l)){ if(budP(l)===nv)return; snap('line:'+l.id+':budget'); l.budget=nv; save(); renderSoon(); return; }   /* 実行予算だけ直す。実際原価はそのまま */
     if(String(was)===String(nv))return;
-    snap('line:'+l.id+':'+f); l[f]=nv;
+    snap('line:'+l.id+':'+f);
+    if(f==='price'&&tabM==='発注'&&!hasBud(l)&&(+was||0)>0)l.budget=+was;   /* 実行予算として残す */
+    l[f]=nv;
     if(l.order&&(f==='qty'||f==='price'||f==='cqty'))syncOrderAmt(l.order);   /* 発注済の行を直したら、工程の発注金額（＝原価）も合わせる */
     if(l.order&&['qty','price','cqty','cunit','unit','name','spec'].indexOf(f)>=0)unacceptOrder(l.order);   /* 承諾したあとに発注書の中身が変わった：承諾を取り消す */
     if(f==='who'&&nv&&!l.kind){const vd=vendorOf(nv); if(vd&&vd.defKind)l.kind=vd.defKind;}   /* 業者を決めたら既定の区分が入る */
