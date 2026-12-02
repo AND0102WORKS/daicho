@@ -1919,6 +1919,17 @@ function vOrderMake(head){
       <button class="btn small" id="oHide" title="左に案件の一覧を出す／たたむ">${oHide?'一覧を出す':'一覧をたたむ'}</button></div>
     <div class="layout">${oHide?'':left}<div class="main">${c?orderPanel(c):'<div class="card">左で案件を選ぶ。</div>'}</div></div>`;
 }
+/* 場所・名称の候補。入力中に、頭の文字が合うものが下に出る（選ぶだけで入る。選ばずに自由に打ってもよい）
+   名称：単価表の工事名（別名も）→ これまでの明細で使った名称（多い順）　場所：基本の場所 → これまで使った場所（多い順） */
+const SPEC_DEF=['全室','LDK','リビング','洋室','和室','キッチン','浴室','洗面室','トイレ','玄関','廊下','収納','バルコニー','共用部'];
+function lineHints(){
+  const cnt=f=>{ const m={}; (DB.lines||[]).forEach(l=>{ const v=String(l[f]||'').trim(); if(v&&v.length<=40)m[v]=(m[v]||0)+1; }); return Object.keys(m).sort((a,b)=>m[b]-m[a]||a.localeCompare(b,'ja')); };
+  const uniq=a=>{ const s={}; return a.filter(x=>x&&!s[x]&&(s[x]=1)); };
+  const names=uniq((DB.prices||[]).reduce((a,x)=>a.concat([String(x.name||'').trim()],String(x.alias||'').split(/[,、\n]/).map(t=>t.trim())),[]).concat(cnt('name'))).slice(0,400);
+  const specs=uniq(SPEC_DEF.concat(cnt('spec'))).slice(0,120);
+  const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>`;
+  return dl('dlName',names)+dl('dlSpec',specs);
+}
 /* 明細を工程区分ごとの大項目にまとめる。区分なしは先頭（先に決めてもらう）。発注済の行も同じ区分の下に並ぶ */
 function lineGroups(ls){
   const order=['',...PKINDS], m={};
@@ -2114,8 +2125,8 @@ function orderPanel(c){
     const no=M==='まとめ'?`<td class="r rn">${++rowNo}</td>`
       :`<td class="r rn ldrag" draggable="true" data-ldrag="${l.id}" title="つかんで上下に動かすと、行の順番を変えられる"><span class="grip">⠿</span>${++rowNo}</td>`;
     const chk=`<td class="n">${l.order||M==='まとめ'?'':`<input type="checkbox" class="lchk" ${oSel[l.id]?'checked':''}>`}</td>`;
-    const spec=`<td><input type="text" class="li" data-lf="spec" value="${esc(l.spec||'')}"></td>`;
-    const name=`<td class="nmcol" style="white-space:nowrap"><input type="text" class="li" data-lf="name" value="${esc(l.name)}"${cut?' style="width:calc(100% - 78px)"':''}>${
+    const spec=`<td><input type="text" class="li" data-lf="spec" list="dlSpec" autocomplete="off" value="${esc(l.spec||'')}"></td>`;
+    const name=`<td class="nmcol" style="white-space:nowrap"><input type="text" class="li" data-lf="name" list="dlName" autocomplete="off" value="${esc(l.name)}"${cut?' style="width:calc(100% - 78px)"':''}>${
         cut?`<span class="cl cutbadge" style="margin-left:4px">${l.cut?'依頼元が削除':'数量0'}</span>`:''}</td>`;
     const kind=`<td>${l.order?`<span class="st ${OSTC[o?o.st:'下書き']}" title="${esc(l.who||'')}">${esc(o?o.no:'発注済')}</span>`
         :`<select class="li" data-lf="kind"${l.kind?'':' style="border-color:var(--warn)"'}>${opts(PKINDS,l.kind,'（区分なし）')}</select>`}</td>`;
@@ -2179,7 +2190,7 @@ function orderPanel(c){
           <button class="btn small danger" data-odel="${o.id}">取消</button></td></tr>`;}).join('')}
     </tbody></table></div>`:'';
   /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
-  const foot=`<div class="obot"><div class="obrow">
+  const foot=lineHints()+`<div class="obot"><div class="obrow">
       <button class="btn small" id="addLine">＋ 1行足す</button>
       ${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length?`<button class="btn small" id="applyPrice">単価表から原価を入れる（${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length}行）</button>`:''}
       ${selIds.length?'':(free.length?'<span class="note" style="margin:0">行の左の□にチェックを入れると、その行で発注を作れる。区分の見出しの「この区分で発注」でも作れる。</span>':'')}
@@ -5587,9 +5598,10 @@ document.addEventListener('click',e=>{
     addLines(oCase,parseLines(SAMPLE));render();toast('例を5行入れた（コンクルーの実物から）',undo);return;}
   if(e.target.id==='addLine'&&oCase){
     snap(); DB.lseq++;
-    DB.lines.push({id:'L'+DB.lseq+DEV,case:oCase,name:'',spec:'',qty:1,unit:'式',sell:0,price:0,kind:KK.naiso,who:'',memo:'',order:''});
+    const nid='L'+DB.lseq+DEV;
+    DB.lines.push({id:nid,case:oCase,name:'',spec:'',qty:1,unit:'式',sell:0,price:0,kind:'',who:'',memo:'',order:''});   /* 区分は勝手に決めない */
     save(); render();
-    const i3=document.querySelector('tr[data-l]:last-child .li[data-lf="name"]'); if(i3)i3.focus();
+    const i3=document.querySelector('tr[data-l="'+nid+'"] .li[data-lf="spec"]'); if(i3){ i3.scrollIntoView({block:'center'}); i3.focus(); }
     return;}
   const dll=e.target.closest('[data-dell]');
   if(dll){snap(); DB.lines=DB.lines.filter(l=>l.id!==dll.dataset.dell); save(); render();
