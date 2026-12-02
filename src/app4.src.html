@@ -147,7 +147,7 @@ tr.vrow{cursor:pointer}tr.vrow td{padding:9px 10px}tr.vrow .nm b{font-size:13.5p
 .plrow.fix{background:var(--card2);border:1px dashed var(--line);border-radius:8px;padding:5px 9px;flex-wrap:wrap}.plrow.fix .nm{font-weight:700;font-size:12.5px}.plrow.fix small{color:var(--sub);font-size:11px}
 /* 明細の表のいちばん下：合計の行（列の真下にそろえる。スクロールしても下に残る） */
 .ln tfoot td{position:sticky;bottom:0;z-index:3;background:var(--card);border-top:2px solid var(--acc);padding:6px 8px;font-size:14px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ln tfoot td.lab{text-align:left;position:sticky;left:0;z-index:4}.sumk{margin-left:14px}.sumk small{margin-left:10px!important}.sumk b{margin-left:4px;font-size:14px}
+.ln tfoot td.lab{text-align:left;position:sticky;left:0;z-index:4;white-space:normal}.sumk{margin-left:14px;white-space:nowrap;display:inline-block}.ln tfoot td.lab small{white-space:nowrap;display:inline-block}   /* 合計の行の文字で、上の列の幅を広げない（長いときは折り返す） */.sumk small{margin-left:10px!important}.sumk b{margin-left:4px;font-size:14px}
 .ln tfoot td.lab{text-align:left}.ln tfoot td.lab small{font-weight:500;font-size:11.5px;color:var(--sub);margin-left:12px}.ln tfoot td.lab small.w{color:var(--warn);font-weight:700}
 .cpembed .ohead>.bar>h3,.cpembed .ohead>.bar>.cl,.cpembed .ohead>.bar>.st,.cpembed .ohead>.bar>.flag,.cpembed .ohead [data-open]{display:none}
 .cpembed .siteinfo:not(.miss){display:none}
