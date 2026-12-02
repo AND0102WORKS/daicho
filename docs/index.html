@@ -1967,7 +1967,10 @@ function pdfToLines(rows){
   const STOP=/^(小計|合計|総合計|消費税|税込|総額|値引|御?請求|お?支払|振込)/;
   const clean=t=>String(t||'').replace(/^[・･●■◆▪\-－]\s*/,'').replace(/^\d+[\s.．、]+(?=\D)/,'').trim();
   const skipped=[], lastNum=r=>{ let v=NaN; r.forEach(c=>{ const x=pnum(String(c.t).replace(/^[▲△\-－−]\s*/,'')); if(!isNaN(x))v=x; }); return v; };
-  const out=[], mk=(o,qty,price,a,y)=>out.push({name:clean(o.name),spec:o.spec||'',qty,unit:UNITS.indexOf(o.unit)>=0?o.unit:(o.unit||'式'),price,amt:!isNaN(a)?a:Math.round(qty*price),damt:!isNaN(a)?a:null,memo:o.memo||'',y});
+  /* 書類の数量が丸めて書いてあるとき（例：44.27㎡ を 44.2 と表示）は、数量×単価が書類の金額と合わない。
+     金額÷単価 が小数2桁までで割り切れ、書いてある数量とほぼ同じ（差が0.1未満）なら、書類の金額に合う数量を採る。元の数量は qfix に残して、画面で知らせる */
+  const qfit=(qty,price,a)=>{ if(isNaN(a)||!(price>0)||!(qty>0)||Math.round(qty*price)===a)return null; const q=Math.round(a/price*100)/100; return Math.abs(q-qty)<0.1&&Math.round(q*price)===a?q:null; };
+  const out=[], mk=(o,qty0,price,a,y)=>{ const qf=qfit(qty0,price,a), qty=qf!=null?qf:qty0; out.push({name:clean(o.name),spec:o.spec||'',qty,qfix:qf!=null?qty0:null,unit:UNITS.indexOf(o.unit)>=0?o.unit:(o.unit||'式'),price,amt:!isNaN(a)?a:Math.round(qty*price),damt:!isNaN(a)?a:null,memo:o.memo||'',y}); };
   if(cols){
     const keys=Object.keys(cols); let pend=[], dead=false, miss=0;
     const join=(a,b)=>a&&b?a+' '+b:(a||b||'');
@@ -2108,7 +2111,7 @@ function pdfConfirm(cid,fname,lines,warn,meta){
       ${lines.map((l,i)=>`<tr data-i="${i}" class="${l.off?'cutln':isBad(l)?'badln':''}"><td class="n"><input type="checkbox" data-pf="on" ${l.off?'':'checked'}></td>
         <td><input type="text" class="li" data-pf="spec" value="${esc(l.spec||'')}"></td><td><input type="text" class="li" data-pf="name" value="${esc(l.name)}"></td>
         <td><input type="number" class="li" data-pf="qty" value="${l.qty}" step="0.1"></td><td><select class="li" data-pf="unit">${opts(UNITS,UNITS.indexOf(l.unit)>=0?l.unit:'式')}</select></td>
-        <td><input type="number" class="li" data-pf="price" value="${l.price}"></td><td class="r">${yen(lamt(l))}${isBad(l)?`<small class="dng">書類 ${yen(l.damt)}</small>`:''}</td>${both?`<td><input type="number" class="li" data-pf="cprice" value="${l.cprice||0}"></td>`:''}
+        <td><input type="number" class="li" data-pf="price" value="${l.price}"></td><td class="r">${yen(lamt(l))}${isBad(l)?`<small class="dng">書類 ${yen(l.damt)}</small>`:(l.qfix!=null&&+l.qty!==+l.qfix?`<small class="qfx" style="display:block;color:var(--sub);font-size:11px" title="書類の数量は丸めて書いてあるため、書類の金額に合う数量にした">数量 ${l.qfix} → ${l.qty}（書類の金額に合わせた）</small>`:'')}</td>${both?`<td><input type="number" class="li" data-pf="cprice" value="${l.cprice||0}"></td>`:''}
         <td><input type="text" class="li" data-pf="memo" value="${esc(l.memo||'')}"></td></tr>`).join('')}</tbody></table></div>
       <div class="bar" style="margin:10px 0 0;gap:10px"><span class="note" style="margin:0">取り込む ${lines.filter(l=>!l.off).length}行　合計 <b>${yen(sum())}</b>（税抜）</span><span class="grow"></span>
         ${both?`<span class="note" style="margin:0">原価の合計 <b>${yen(lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.cprice||0)),0))}</b>　販売と原価の両方を入れる</span>`:`<label style="font-size:12.5px"><input type="radio" name="pdfas" value="sell" ${as==='sell'?'checked':''}> 販売の単価として（依頼元の発注書・見積書）</label>

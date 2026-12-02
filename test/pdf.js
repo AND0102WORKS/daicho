@@ -72,6 +72,10 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('#askYes'); await p.waitForTimeout(1800);
   const dbe=await q("select name,sell,price from lines where case_id='C1302' and name in ('エアコン洗浄','立会経費') and src='PDF' order by name");
   ok('見積Excel：取り込むと販売と原価の両方が入る', dbe.length===2&&dbe[0].sell===15000&&dbe[0].price===10000&&dbe[1].sell===0&&dbe[1].price===5000, dbe);
+  // 書類の数量が丸めて書いてあるとき（44.27㎡ を 44.2 と表示）：書類の金額に合う数量を採る。合わせようが無い行は、赤のまま
+  const qf=await p.evaluate(()=>{ const row=a=>a.map((t,i)=>({t:String(t),x:[10,200,260,320,400][i],w:40}));
+    return pdfToLines([row(['名称','数量','単位','単価','金額']),row(['ルームクリーニング','44.2','㎡','900','39,843']),row(['クロス貼替','15.6','㎡','1200','18,720']),row(['おかしい行','3','式','1000','9,999'])]).lines.map(l=>[l.qty,l.qfix,Math.round(l.qty*l.price)===l.damt]); });
+  ok('数量が丸めて書いてある行は、書類の金額に合う数量にする（44.2 → 44.27）。合っている行はそのまま。合わせようが無い行は直さない', JSON.stringify(qf)==='[[44.27,44.2,true],[15.6,null,true],[3,null,false]]', qf);
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();
