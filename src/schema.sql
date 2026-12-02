@@ -68,7 +68,8 @@ create table if not exists prices (             -- 単価表
   alias text default '',          -- 別名（／区切り）
   kind text default '',
   unit text default '式',
-  price int default 0,
+  price int default 0,            -- 下代（業者への発注単価）
+  sell int default 0,             -- 販売単価（顧客へ）
   who text default '',            -- 既定の発注先
   client text default '',         -- 依頼元別単価（空＝共通）
   memo text default '',
@@ -1338,3 +1339,6 @@ language sql security definer stable set search_path = public as $$
     coalesce(o.taxable,true)
   from orders o join cases c on c.id=o.case_id where o.token=p_token
     and not exists (select 1 from vendors v where v.name=o.who and not v.active) $$;
+
+-- 単価表：販売単価（顧客へ）の列。price は下代（業者への発注単価）
+alter table prices add column if not exists sell int default 0;

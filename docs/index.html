@@ -598,7 +598,7 @@ const TABLES={
           map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d'}, dates:[], bools:['active','taxable','sched'], ts:['invited_at']},
   clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls'],
           map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d'}, dates:[], bools:[]},
-  prices:{cols:['id','org','name','alias','kind','unit','price','who','client','memo'], map:{}, dates:[], bools:[]},
+  prices:{cols:['id','org','name','alias','kind','unit','price','sell','who','client','memo'], map:{}, dates:[], bools:[]},
   /* 完了報告（業者ページから出る）。スタッフは承認・差し戻しだけ書く */
   reports:{cols:['id','org','proc_id','case_id','who','done_date','note','base','extra','extra_note','photos','st','reply','approved_at','invoice_id'],
           map:{proc:'proc_id',case:'case_id',done:'done_date',extraNote:'extra_note',approvedAt:'approved_at',invoiceId:'invoice_id'}, dates:['done_date'], bools:[], ts:['approved_at']},
@@ -1445,7 +1445,7 @@ function importPrices(){
   snap();
   rows.forEach(r=>{DB.prseq++;
     DB.prices.push({id:'PR'+DB.prseq+DEV,name:r.name,kind:r.kind||guessKind(r.name),unit:r.unit||'式',
-      price:+r.price||0,who:r.who||'',client:r.client||'',memo:r.memo||''});});
+      sell:+r.sell||0,price:+r.price||0,who:r.who||'',client:r.client||'',memo:r.memo||''});});
   save(); render();
   const z=rows.filter(r=>!(+r.price)).length;
   toast(`単価表から ${rows.length}件 取り込んだ${z?`（うち${z}件は単価未設定）`:''}`, undo);
@@ -2278,7 +2278,7 @@ function orderPanel(c){
   /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
   const foot=lineHints()+`<div class="obot"><div class="obrow">
       <button class="btn small" id="addLine">＋ 1行足す</button>
-      ${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length?`<button class="btn small" id="applyPrice">単価表から原価を入れる（${ls.filter(l=>!l.order&&!l.price&&+l.qty>0).length}行）</button>`:''}
+      ${ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length?`<button class="btn small" id="applyPrice">単価表から単価を入れる（${ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length}行）</button>`:''}
       ${selIds.length?'':(free.length?'<span class="note" style="margin:0">行の左の□にチェックを入れると、その行で発注を作れる。区分の見出しの「この区分で発注」でも作れる。</span>':'')}
       ${inspFree(c.id).map(p=>`<button class="btn small" data-inspord="${p.id}" title="金額は載せない。この現場の全体の工事と工程表が載る">${esc(p.kind)}の発注書を作る（${esc(p.who)}${p.date?' '+md(p.date):''}）</button>`).join('')}
       <span class="grow"></span>
@@ -3559,7 +3559,7 @@ function convertAll(){
 function mBar(oldN){
   const list=mTab==='顧客'||mTab==='単価';
   return `<div class="bar"><h2>設定</h2>
-    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['職種','職種'],['通知','通知'],['単価','発注単価']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
+    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['職種','職種'],['通知','通知'],['単価','単価表']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
     <button class="btn small" data-gotab="vendor" title="発注先（業者・職人）は、左のメニューの「協力業者」に移した">発注先は「協力業者」へ →</button><button class="btn small" data-gotab="client" title="顧客は、左のメニューの「顧客」に移した">顧客は「顧客」へ →</button>
     ${list?`<input type="search" id="mQ" placeholder="名前で探す" value="${esc(mQ)}" style="min-width:160px">
     <button class="btn small" id="addRow">＋ 行を足す</button>`:''}
@@ -3774,7 +3774,7 @@ function vPrice(){
   const used=DB.lines.filter(l=>l.price).length, miss=DB.lines.filter(l=>!l.price&&!l.order).length;
   return `${mBar(0)}
     ${list.length?`<div class="tw"><table><thead><tr>
-      <th>依頼元</th><th>工事名（明細の名称と照合）</th><th>別名（／で区切る）</th><th>工程区分</th><th>単位</th><th class="r">発注単価</th>
+      <th>依頼元</th><th>工事名（明細の名称と照合）</th><th>別名（／で区切る）</th><th>工程区分</th><th>単位</th><th class="r">販売単価<br><small style="font-weight:400">顧客へ</small></th><th class="r">下代<br><small style="font-weight:400">発注単価・業者へ</small></th><th class="r">粗利</th>
       <th>発注先（空＝共通）</th><th>備考</th><th></th></tr></thead>
     <tbody>${list.map(p=>`<tr data-pr="${esc(p.id)}">
       <td><select class="mp" data-f="client" style="height:28px;font-size:12.5px;width:146px">${
@@ -3784,45 +3784,48 @@ function vPrice(){
         title="既定の別名：${esc((ALIASES[p.name]||[]).join('／')||'なし')}" style="width:200px;height:28px;font-size:12px"></td>
       <td><select class="mp" data-f="kind" style="height:28px;font-size:12.5px">${opts(PKINDS,p.kind,'（未設定）')}</select></td>
       <td><select class="mp" data-f="unit" style="height:28px;font-size:12.5px">${opts(UNITS,p.unit||'式')}</select></td>
+      <td class="r"><input type="number" class="mp" data-f="sell" value="${p.sell||0}" placeholder="未設定" style="width:92px;height:28px;font-size:12.5px"></td>
       <td class="r"><input type="number" class="mp" data-f="price" value="${p.price||0}" placeholder="未設定"
-        style="width:92px;height:28px;font-size:12.5px;${p.price?'':'border-color:var(--warn);background:var(--warn-bg)'}"></td>
+        style="width:92px;height:28px;font-size:12.5px;${p.price||p.sell?'':'border-color:var(--warn);background:var(--warn-bg)'}"></td>
+      <td class="r" style="font-size:12px;white-space:nowrap">${+p.sell>0&&+p.price>0?`${yen(p.sell-p.price)}<small style="color:#667;margin-left:4px">${Math.round((p.sell-p.price)/p.sell*100)}%</small>`:'<span style="color:#99a">—</span>'}</td>
       <td><select class="mp" data-f="who" style="height:28px;font-size:12.5px">${vendorSel(p.who||'')}</select></td>
       <td><input type="text" class="mp" data-f="memo" value="${esc(p.memo||'')}" style="width:180px;height:28px;font-size:12px"></td>
       <td><button class="btn small danger" data-delpr="${esc(p.id)}">削除</button></td></tr>`).join('')}
     </tbody></table></div>`
-    :`<div class="card empty">発注単価がまだ登録されていない。<br>
+    :`<div class="card empty">単価表がまだ登録されていない。<br>
        「＋ 行を足す」で1行ずつ、または「貼り付けて取り込む」でまとめて入れる。</div>`}
-    <p class="note">ここに入れておくと、明細の名称が一致した行に<b>原価単価が自動で入ります</b>。
+    <p class="note"><b>販売単価</b>＝顧客への単価、<b>下代</b>＝業者への発注単価。ここに入れておくと、見積・発注の「単価表から単価を入れる」で、明細の名称が一致した行に入ります（下代は原価へ。販売単価は、手で足した行で販売が空のものだけ）。名称の候補にも出ます。<br>
       依頼元ごとに呼び方が違う（クレアス「エアコン洗浄」＝財託「エアコン機械洗浄」など）ので、<b>別名</b>を／区切りで足しておくとそれでも引けます。よくある言い換えは最初から入っています（別名欄の薄い文字）。
       貼替／張替／貼り替え の違いは自動で吸収します。<br>
       <b>依頼元ごとに単価表が違う</b>ので、案件の依頼元と一致する行が優先され、無ければ「（共通）」の行が使われます。
       業者によって単価が違うものは「発注先」を指定した行を作ると、さらにそちらが優先されます。<br>
-      登録 ${DB.prices.length}件（うち<b style="color:var(--warn)">単価未設定 ${DB.prices.filter(p=>!p.price).length}件</b>）／
+      登録 ${DB.prices.length}件（うち<b style="color:var(--warn)">下代が未設定 ${DB.prices.filter(p=>!p.price).length}件</b>・販売単価が未設定 ${DB.prices.filter(p=>!p.sell).length}件）／
       原価が入っている明細 ${used}件／原価が空の明細 ${miss}件</p>`;
 }
 function parsePrices(txt){
   return String(txt||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s0=>{
     const s=s0.replace(/(\d),(?=\d{3}(\D|$))/g,'$1');
     const c=s.split(/\t|,|、|\s{2,}/).map(x=>x.trim()).filter(x=>x!=='');
-    const name=c[0]||''; let unit='式', price=0, who='', kind='', client='';
+    const name=c[0]||''; let unit='式', price=0, sell=0, who='', kind='', client=''; const nums=[];
     c.slice(1).forEach(x=>{
       if(UNITS.indexOf(x)>=0){unit=x;return;}
       if(PKINDS.indexOf(x)>=0){kind=x;return;}
       const v=+String(x).replace(/[,¥￥円\s]/g,'');
-      if(/\d/.test(x)&&!isNaN(v)){price=v;return;}
+      if(/\d/.test(x)&&!isNaN(v)){nums.push(v);return;}
       if(isClient(x)){client=x;return;}
       if(isVendor(x))who=x;
     });
-    return {name,unit,price,who,client,kind:kind||guessKind(name)};
-  }).filter(r=>r.name&&r.price);
+    if(nums.length>=2){ sell=nums[0]; price=nums[1]; } else if(nums.length===1)price=nums[0];   /* 数字が2つ＝販売・下代の順。1つ＝下代 */
+    return {name,unit,price,sell,who,client,kind:kind||guessKind(name)};
+  }).filter(r=>r.name&&(r.price||r.sell));
 }
 function askPriceImport(){
   const el=document.createElement('div'); el.className='ask';
-  el.innerHTML=`<div class="dlg"><h4>発注単価を貼り付けて取り込む</h4>
-    <p class="note" style="margin:0 0 8px">1行＝1単価。タブかカンマで区切る。<br>
-      並びは「工事名／単位／単価」。業者名を足すとその業者専用になる。</p>
-    <textarea id="prT" placeholder="ｸﾛｽ貼替\t㎡\t850
-ﾙｰﾑｸﾘｰﾆﾝｸﾞ（1K・1R）\t式\t12000
+  el.innerHTML=`<div class="dlg"><h4>単価表を貼り付けて取り込む</h4>
+    <p class="note" style="margin:0 0 8px">1行＝1単価。タブかカンマで区切る（Excel からそのまま貼れる）。<br>
+      並びは「工事名／単位／<b>販売単価</b>／<b>下代</b>」。数字が1つだけの行は、下代として入る。業者名を足すとその業者専用になる。</p>
+    <textarea id="prT" placeholder="ｸﾛｽ貼替\t㎡\t1200\t850
+ﾙｰﾑｸﾘｰﾆﾝｸﾞ（1K・1R）\t式\t18000\t12000
 ｺｰｷﾝｸﾞ打替\t式\t1500
 ｻｰﾓ付水栓交換\t式\t22000\t日新設備"></textarea>
     <p class="note">工程区分は工事名から自動で当てます。あとで表で直せます。</p>
@@ -3836,7 +3839,7 @@ function askPriceImport(){
     const rows=parsePrices(t);
     if(!rows.length){toast('読み取れる行が無かった');return;}
     snap(); rows.forEach(r=>{DB.prseq++;
-      DB.prices.push({id:'PR'+DB.prseq+DEV,name:r.name,kind:r.kind,unit:r.unit,price:r.price,who:r.who,client:r.client||'',memo:''});});
+      DB.prices.push({id:'PR'+DB.prseq+DEV,name:r.name,kind:r.kind,unit:r.unit,sell:r.sell||0,price:r.price,who:r.who,client:r.client||'',memo:''});});
     save(); render(); toast(`${rows.length}件の単価を入れた`, undo);};
   setTimeout(()=>{const t=el.querySelector('#prT'); if(t)t.focus();},0);
 }
@@ -3851,10 +3854,10 @@ function askPricePick(lid){
       ${auto?`　／ 自動照合の候補：<b>${esc(auto.name)}</b>${auto.price?` ${yen(auto.price)}`:'（単価未設定）'}`:''}</p>
     <input type="text" id="ppQ" placeholder="工事名で絞り込む" value="${esc(l.name||'')}" style="width:100%;margin-bottom:6px">
     <div class="tw" style="max-height:300px;overflow:auto"><table><thead><tr>
-      <th>依頼元</th><th>工事名</th><th>単位</th><th class="r">発注単価</th><th>発注先</th><th></th></tr></thead>
+      <th>依頼元</th><th>工事名</th><th>単位</th><th class="r">販売単価</th><th class="r">下代</th><th>発注先</th><th></th></tr></thead>
       <tbody id="ppList"></tbody></table></div>
     <label style="display:block;margin:8px 0 2px;font-size:12.5px"><input type="checkbox" id="ppAlias" checked>
-      選んだ単価の別名に「${esc(l.name||'')}」を登録する（次回から「単価表から原価を入れる」で自動で入る）</label>
+      選んだ単価の別名に「${esc(l.name||'')}」を登録する（次回から「単価表から単価を入れる」で自動で入る）</label>
     <div class="bar" style="margin:10px 0 0;border-top:1px solid var(--line);padding-top:8px">
       <span class="note" style="margin:0">表に無いときは新しく登録：</span>
       <input type="number" id="ppNew" placeholder="単価" style="width:100px">
@@ -3877,9 +3880,9 @@ function askPricePick(lid){
     list=list.map(x=>x[0]);
     tb.innerHTML=list.length?list.map(p=>`<tr data-pp="${esc(p.id)}" style="cursor:pointer;${auto&&auto.id===p.id?'background:var(--ok-bg,#eef7ee)':''}">
       <td>${esc(p.client||'（共通）')}</td><td>${esc(p.name)}${p.alias?`<span class="note" style="margin:0 0 0 6px">${esc(p.alias)}</span>`:''}</td>
-      <td>${esc(p.unit||'式')}</td><td class="r">${p.price?yen(p.price):'<span style="color:var(--warn)">未設定</span>'}</td>
+      <td>${esc(p.unit||'式')}</td><td class="r">${p.sell?yen(p.sell):'<span style="color:#99a">—</span>'}</td><td class="r">${p.price?yen(p.price):'<span style="color:var(--warn)">未設定</span>'}</td>
       <td>${esc(p.who||'')}</td><td><button class="btn small primary" data-pp="${esc(p.id)}">入れる</button></td></tr>`).join('')
-      :`<tr><td colspan="6" class="note">合う行が無い。絞り込みを短くするか、下で新しく登録</td></tr>`;
+      :`<tr><td colspan="7" class="note">合う行が無い。絞り込みを短くするか、下で新しく登録</td></tr>`;
   };
   draw(); q.oninput=draw;
   el.querySelector('#askNo').onclick=()=>el.remove();
@@ -3891,13 +3894,14 @@ function askPricePick(lid){
     snap('pick');
     if(!p.price)p.price=price;
     l.price=price; if(!l.unit&&p.unit)l.unit=p.unit;
+    const gotSell=!(+l.sell)&&+p.sell>0; if(gotSell)l.sell=+p.sell;   /* 販売が空のときだけ、販売単価も入れる */
     if(p.who&&!l.who){l.who=p.who; if(!l.kind){const vd=vendorOf(p.who); if(vd&&vd.defKind)l.kind=vd.defKind;}}
     if(p.kind&&!l.kind)l.kind=p.kind;
     if(el.querySelector('#ppAlias').checked&&l.name){
       const k=priceKey(l.name);
       if(k&&priceKeys(p).indexOf(k)<0)p.alias=(p.alias?p.alias+'／':'')+l.name.trim();
     }
-    el.remove(); save(); render(); toast(`原価単価 ${yen(price)} を入れた（${p.name}）`, undo);
+    el.remove(); save(); render(); toast(`原価単価 ${yen(price)}${gotSell?`・販売単価 ${yen(l.sell)}`:''} を入れた（${p.name}）`, undo);
   };
   el.querySelector('#ppAdd').onclick=()=>{
     const price=+el.querySelector('#ppNew').value; if(!(price>0)){toast('単価を入れてください');return;}
@@ -3914,9 +3918,12 @@ function applyPrices(cid){
   const ls=DB.lines.filter(l=>l.case===cid&&!l.order&&+l.qty>0);
   let n=0, miss=[], todo=[];
   snap();
+  let ns=0;
   ls.forEach(l=>{
-    if(l.price)return;
+    const needS=!l.src&&!(+l.sell); if(l.price&&!needS)return;
     const p=findPrice(l.name,l.who,l.unit,cl);
+    if(p&&needS&&+p.sell>0){ l.sell=+p.sell; ns++; }
+    if(l.price)return;
     if(p&&+p.price>0){l.price=+p.price; if(p.unit&&!l.unit)l.unit=p.unit; n++;}
     else if(p){todo.push(l.name);}          /* 表にはあるが単価が空 */
     else if(l.name)miss.push(l.name);
@@ -3924,8 +3931,8 @@ function applyPrices(cid){
   save(); render();
   const tail=[todo.length?`${todo.length}行は単価未設定（${todo.slice(0,2).join('・')}${todo.length>2?' ほか':''}）`:'',
               miss.length?`${miss.length}行は${cl?cl+'の':''}単価表に無い`:''].filter(Boolean).join('／');
-  toast(n?`${n}行に単価を入れた${tail?'／'+tail:''}`
-         :(DB.prices.length?(tail||'単価表に合う行が無かった'):'単価マスタがまだ空'), n?undo:null);
+  toast(n||ns?`${n?`原価 ${n}行`:''}${n&&ns?'・':''}${ns?`販売 ${ns}行`:''}に単価を入れた${tail?'／'+tail:''}`
+         :(DB.prices.length?(tail||'単価表に合う行が無かった'):'単価表がまだ空'), n||ns?undo:null);
 }
 function vMaster0(){
   const q=mQ.toLowerCase();
@@ -5886,7 +5893,7 @@ document.addEventListener('click',e=>{
     toast('顧客を削除した', undo); return;}
   if(e.target.id==='addRow'){
     snap();
-    if(mTab==='単価'){DB.prseq++; DB.prices.unshift({id:'PR'+DB.prseq+DEV,name:'',kind:'',unit:'式',price:0,who:'',client:'',memo:''});}
+    if(mTab==='単価'){DB.prseq++; DB.prices.unshift({id:'PR'+DB.prseq+DEV,name:'',kind:'',unit:'式',sell:0,price:0,who:'',client:'',memo:''});}
     else if(mTab==='発注先')DB.vendors.unshift({name:uniqName('新しい発注先',DB.vendors),full:'',inv:'',type:'外注',defKind:KK.naiso,close:30,site:30,bank:'',src:'手で追加'});
     else DB.clients.unshift({name:uniqName('新しい顧客',DB.clients),full:'',method:'弊社仕様',close:31,site:30,mail:'',note:'',src:'手で追加'});
     mQ=''; save(); render();
@@ -6022,7 +6029,7 @@ document.addEventListener('change',e=>{
     const tr=el.closest('[data-pr]'); if(!tr)return;
     const pr=DB.prices.find(x=>x.id===tr.dataset.pr); if(!pr)return;
     const f=el.dataset.f; snap('price:'+pr.id+':'+f);
-    pr[f]=(f==='price')?(+el.value||0):el.value;
+    pr[f]=(f==='price'||f==='sell')?(+el.value||0):el.value;
     save();renderSoon();return;}
   if(el.dataset&&el.dataset.stc){ if(!stConfirm(el.dataset.stc,el.value,el))return; setField(el.dataset.stc,'st',el.value); renderSoon(); return; }
   if(el.dataset&&el.dataset.cf==='st'&&tab==='case'&&cpCase&&!stConfirm(cpCase,el.value,el))return;
