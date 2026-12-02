@@ -496,6 +496,8 @@ label.estup{cursor:pointer}
 .pdftot{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border:1px solid var(--line,#ddd);border-radius:10px;background:#f6faf8}
 .pdftot>div{display:flex;flex-direction:column;line-height:1.25}.pdftot small{font-size:11px;color:#667}.pdftot b{font-size:22px}.pdftot span{font-size:15px}
 .pdftot .grow{flex:1}.pdftot .ok,.pdftot .ng{font-weight:700;font-size:13.5px;padding:6px 12px;border-radius:8px}.pdftot .ok{background:#e3f4ea;color:#17683a}.pdftot .ng{background:#fde8e6;color:#b3261e}
+.pdfwhy{margin:-4px 0 10px;padding:9px 14px;border:1px solid #f1c4bf;border-radius:10px;background:#fff7f6;font-size:12.5px;line-height:1.6}.pdfwhy ul{margin:3px 0 0;padding-left:18px}.pdfwhy ul ul{color:#55616b}.pdfwhy .hit{margin-left:8px;background:#b3261e;color:#fff;border-radius:5px;padding:0 6px;font-size:11px}
+tr.badln td{background:#fff1ef}td .dng{display:block;color:#b3261e;font-size:10.5px;font-weight:700}
 .pdfmeta{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--card2);font-size:12.5px}
 .pdfmeta label{display:flex;align-items:center;gap:6px;margin-top:5px}.pdfmeta label .li{flex:1;height:28px}.pdfmeta small{color:var(--sub);white-space:nowrap}
 .askits{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;font-size:12.5px;line-height:1.6;max-height:180px;overflow:auto}.askits b{display:block;margin-bottom:2px}
@@ -1683,7 +1685,8 @@ function pdfToLines(rows){
     if(ks.length===1){ const g=cols[ks[0]]; g.a=Math.min(g.a,c.x); g.b=Math.max(g.b,c.x+c.w); } })); }
   const STOP=/^(小計|合計|総合計|消費税|税込|総額|値引|御?請求|お?支払|振込)/;
   const clean=t=>String(t||'').replace(/^[・･●■◆▪\-－]\s*/,'').replace(/^\d+[\s.．、]+(?=\D)/,'').trim();
-  const out=[], mk=(o,qty,price,a,y)=>out.push({name:clean(o.name),spec:o.spec||'',qty,unit:UNITS.indexOf(o.unit)>=0?o.unit:(o.unit||'式'),price,amt:!isNaN(a)?a:Math.round(qty*price),memo:o.memo||'',y});
+  const skipped=[], lastNum=r=>{ let v=NaN; r.forEach(c=>{ const x=pnum(String(c.t).replace(/^[▲△\-－−]\s*/,'')); if(!isNaN(x))v=x; }); return v; };
+  const out=[], mk=(o,qty,price,a,y)=>out.push({name:clean(o.name),spec:o.spec||'',qty,unit:UNITS.indexOf(o.unit)>=0?o.unit:(o.unit||'式'),price,amt:!isNaN(a)?a:Math.round(qty*price),damt:!isNaN(a)?a:null,memo:o.memo||'',y});
   if(cols){
     const keys=Object.keys(cols); let pend=[], dead=false, miss=0;
     const join=(a,b)=>a&&b?a+' '+b:(a||b||'');
@@ -1698,7 +1701,8 @@ function pdfToLines(rows){
     for(const r of rows.slice(hi+1)){
       if(isHead(r)){ dead=false; miss=0; continue; }   /* 次のページでもう一度出る見出し */
       const first=r.map(c=>c.t).join('').replace(/\s/g,'');
-      if(STOP.test(first)){ if(out.length){ flush(null); dead=true; } continue; }
+      if(STOP.test(first)){ if(/^値引/.test(first)){ const v=lastNum(r); if(!isNaN(v)&&v)skipped.push({t:'値引',v:-Math.abs(v)}); }
+        if(out.length){ flush(null); dead=true; } continue; }
       if(dead)continue;
       const o={name:'',spec:'',qty:'',unit:'',price:'',amt:'',memo:'',cprice:'',camt:''}; let h=10, any=false;
       r.forEach(c=>{ h=c.h||h; let best=null,bo=-1e9; keys.forEach(k=>{ const o2=ov(c,cols[k]); if(o2>bo){bo=o2;best=k;} });   /* いちばん重なる列（重ならなければ、いちばん近い列） */
@@ -1712,7 +1716,7 @@ function pdfToLines(rows){
       if(isNaN(p)&&isNaN(a)&&isNaN(q)){   /* 数字の無い行：折り返した名称・備考の続き。3行続いたら表は終わり */
         if(++miss>=3){ flush(null); dead=true; continue; }
         if(o.name||o.memo||o.spec)pend.push({o,y:r.y,h}); continue; }
-      if(!o.name){ continue; }
+      if(!o.name){ const v=!isNaN(a)?a:(!isNaN(p)?Math.round((isNaN(q)?1:q)*p):NaN); if(!isNaN(v)&&v)skipped.push({t:'名称の無い行'+(o.spec?'（'+o.spec+'）':''),v}); continue; }
       miss=0; const qty=isNaN(q)?1:q, price=!isNaN(p)?p:(!isNaN(a)&&qty?Math.round(a/qty):0);
       mk(o,qty,price,a,r.y); { const l=out[out.length-1], cp=pnum(o.cprice), ca=pnum(o.camt); if(!isNaN(cp)||!isNaN(ca))l.cprice=!isNaN(cp)?cp:(qty?Math.round(ca/qty):0); } flush(out[out.length-1]);
     }
@@ -1742,7 +1746,7 @@ function pdfToLines(rows){
       }
     }
   }
-  return {lines:out.filter(l=>l.name),header:hi>=0,meta:Object.assign(docMeta(rows),{tot:docTotal(rows)})};
+  return {lines:out.filter(l=>l.name),header:hi>=0,meta:Object.assign(docMeta(rows),{tot:docTotal(rows),skipped})};
 }
 /* 書類に書いてある合計：小計（税抜）・消費税・合計（税込）。読み取った明細の合計と見比べるために使う */
 function docTotal(rows){
@@ -1796,23 +1800,34 @@ function pdfConfirm(cid,fname,lines,warn,meta){
   const mrows=ML.filter(([k])=>meta&&meta[k]&&typeof meta[k]==='string').map(([k,l,f])=>({k,l,f,v:meta[k],on:!cs[f]&&meta[k]!==cs[f],cur:cs[f]||''}));
   const sum=()=>lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.price||0)),0);
   const dt=(meta&&meta.tot)||{}, csum=()=>lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.cprice||0)),0);
+  /* 書類の合計と違うとき、どこが違うのかの手がかり：
+     ① 書類の金額と、数量×単価が合わない行　② チェックを外した行　③ 明細に入れなかった行（値引・名称の無い行） */
+  const lamt=l=>Math.round((+l.qty||0)*(+l.price||0)), isBad=l=>!l.off&&l.damt!=null&&lamt(l)!==l.damt;
+  const whyBox=d=>{ const li=[], bads=lines.filter(isBad), bd=bads.reduce((a,l)=>a+lamt(l)-l.damt,0), offs=lines.filter(l=>l.off&&lamt(l)), od=offs.reduce((a,l)=>a+lamt(l),0), sk=(meta&&meta.skipped)||[], sd=sk.reduce((a,x)=>a+x.v,0);
+    const hit=x=>x===d?'<b class="hit">差額と同じ</b>':'';
+    if(bads.length)li.push(`<li><b>金額が書類と合わない行：${bads.length}行</b>（下の表の赤い行）${hit(bd)}<ul>${bads.slice(0,6).map(l=>`<li>${esc(l.name)}　読み取り ${yen(lamt(l))} ／ 書類 ${yen(l.damt)}（差 ${yen(lamt(l)-l.damt)}）</li>`).join('')}${bads.length>6?`<li>ほか ${bads.length-6}行</li>`:''}</ul></li>`);
+    if(offs.length)li.push(`<li><b>チェックを外した行：${offs.length}行</b>　合計 ${yen(od)}${hit(-od)}<ul>${offs.slice(0,6).map(l=>`<li>${esc(l.name)}　${yen(lamt(l))}${hit(-lamt(l))}</li>`).join('')}${offs.length>6?`<li>ほか ${offs.length-6}行</li>`:''}</ul></li>`);
+    if(sk.length)li.push(`<li><b>明細に入れなかった行：${sk.length}行</b>${hit(-sd)}<ul>${sk.slice(0,6).map(x=>`<li>${esc(x.t)}　${yen(x.v)}${hit(-x.v)}</li>`).join('')}</ul></li>`);
+    if(!li.length)li.push(`<li>行ごとの金額は書類と合っている。<b>読み取れていない行がある</b>か、合計の読み違いの可能性。元の書類で、金額が ${yen(Math.abs(d))} の行を探してください。</li>`);
+    else if(bd!==d&&-od!==d&&-sd!==d&&bd-od-sd!==d)li.push(`<li>上を直しても、まだ差が残る見込み。読み取れていない行が無いか、元の書類と行の数を見比べてください。</li>`);
+    return `<div class="pdfwhy"><b>違っている所の手がかり</b>（読み取り − 書類 ＝ ${yen(d)}）<ul>${li.join('')}</ul></div>`; };
   const totBox=()=>{ if(!lines.length)return ''; const v=sum(), tax=Math.round(v*0.1);
     const ref=dt.sub!=null?dt.sub:(dt.total!=null&&dt.tax!=null?dt.total-dt.tax:null), same=ref!=null?ref===v:(dt.total!=null?(dt.total===v||dt.total===v+tax):null);
     return `<div class="pdftot"><div><small>読み取った合計（税抜）</small><b>${yen(v)}</b></div><div><small>消費税 10%</small><span>${yen(tax)}</span></div><div><small>税込</small><span>${yen(v+tax)}</span></div>
       ${both?`<div><small>原価の合計</small><span>${yen(csum())}</span></div><div><small>粗利</small><span>${yen(v-csum())}</span></div>`:''}
       <div class="grow"></div>${same===true?`<div class="ok">書類の合計と合っている<small>書類：${yen(ref!=null?ref:dt.total)}${ref==null?'':'（税抜）'}</small></div>`
         :same===false?`<div class="ng">書類の合計と違う<small>書類：${yen(ref!=null?ref:dt.total)}${ref!=null?'（税抜）':''}　差 ${yen(v-(ref!=null?ref:dt.total))}</small></div>`
-        :`<div class="na"><small>書類から合計を読めなかった。元の書類と見比べてください</small></div>`}</div>`; };
+        :`<div class="na"><small>書類から合計を読めなかった。元の書類と見比べてください</small></div>`}</div>${same===false?whyBox(v-(ref!=null?ref:(Math.abs(dt.total-v)<=Math.abs(dt.total-v-tax)?dt.total:dt.total-tax))):lines.some(isBad)?whyBox(0).replace('（読み取り − 書類 ＝ ¥0）',''):''}`; };
   const draw=()=>{ el.innerHTML=`<div class="dlg ested"><h4>読み取った明細　<span class="note" style="margin:0;font-weight:400">${esc(fname)}</span></h4>${totBox()}
     ${warn==='scan'||warn==='none'?`<p class="note" style="color:var(--warn);margin:0 0 8px">${warn==='scan'?'文字を読み取れなかった。':'文字は読めたが、明細の行（名称と数量・金額が並ぶ行）を見つけられなかった。'}写真のときは、明るい所で、表をまっすぐ大きく写すと読みやすい。「貼り付けて取り込む」か、1行ずつ入れることもできる。</p>`
       :warn==='ocr'?`<p class="note" style="color:var(--warn);margin:0 0 8px">写真・スキャンから文字を読んだ（OCR）。読み違いが出やすいので、名称・数量・単価を元の書類と見比べて、直してから取り込んでください。</p>`
       :warn==='nohead'?`<p class="note" style="color:var(--warn);margin:0 0 8px">表の見出し（名称・数量・単価 など）が見つからなかったので、文字と数字の並びから読んだ。違う所を直してから取り込んでください。</p>`
       :`<p class="note" style="margin:0 0 8px">読み違いが無いか確かめて、直してから取り込む。要らない行はチェックを外す。</p>`}
     ${lines.length?`<div class="estw"><table class="ln"><thead><tr><th style="width:30px"></th><th style="width:110px">場所</th><th>名称</th><th class="r" style="width:70px">数量</th><th style="width:66px">単位</th><th class="r" style="width:100px">${both?'販売の単価':'単価'}</th><th class="r" style="width:96px">金額</th>${both?'<th class="r" style="width:100px">原価の単価</th>':''}<th style="width:140px">備考</th></tr></thead><tbody>
-      ${lines.map((l,i)=>`<tr data-i="${i}" class="${l.off?'cutln':''}"><td class="n"><input type="checkbox" data-pf="on" ${l.off?'':'checked'}></td>
+      ${lines.map((l,i)=>`<tr data-i="${i}" class="${l.off?'cutln':isBad(l)?'badln':''}"><td class="n"><input type="checkbox" data-pf="on" ${l.off?'':'checked'}></td>
         <td><input type="text" class="li" data-pf="spec" value="${esc(l.spec||'')}"></td><td><input type="text" class="li" data-pf="name" value="${esc(l.name)}"></td>
         <td><input type="number" class="li" data-pf="qty" value="${l.qty}" step="0.1"></td><td><select class="li" data-pf="unit">${opts(UNITS,UNITS.indexOf(l.unit)>=0?l.unit:'式')}</select></td>
-        <td><input type="number" class="li" data-pf="price" value="${l.price}"></td><td class="r">${yen(Math.round((+l.qty||0)*(+l.price||0)))}</td>${both?`<td><input type="number" class="li" data-pf="cprice" value="${l.cprice||0}"></td>`:''}
+        <td><input type="number" class="li" data-pf="price" value="${l.price}"></td><td class="r">${yen(lamt(l))}${isBad(l)?`<small class="dng">書類 ${yen(l.damt)}</small>`:''}</td>${both?`<td><input type="number" class="li" data-pf="cprice" value="${l.cprice||0}"></td>`:''}
         <td><input type="text" class="li" data-pf="memo" value="${esc(l.memo||'')}"></td></tr>`).join('')}</tbody></table></div>
       <div class="bar" style="margin:10px 0 0;gap:10px"><span class="note" style="margin:0">取り込む ${lines.filter(l=>!l.off).length}行　合計 <b>${yen(sum())}</b>（税抜）</span><span class="grow"></span>
         ${both?`<span class="note" style="margin:0">原価の合計 <b>${yen(lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.cprice||0)),0))}</b>　販売と原価の両方を入れる</span>`:`<label style="font-size:12.5px"><input type="radio" name="pdfas" value="sell" ${as==='sell'?'checked':''}> 販売の単価として（依頼元の発注書・見積書）</label>

@@ -19,8 +19,18 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('PDF：合計が発注書の小計と合う（225,740）', (await p.textContent('.dlg.ested')).includes('225,740'));
   await p.screenshot({path:__dirname+'/pdf.png'});
   ok('PDF：上に合計が出て、書類の合計と合っていると出る', (await p.textContent('.pdftot')).includes('225,740')&&(await p.textContent('.pdftot .ok')).includes('合っている'), await p.textContent('.pdftot'));
+  ok('PDF：合っているときは、手がかりの欄も赤い行も出ない', !(await p.$('.pdfwhy'))&&!(await p.$('.dlg.ested tr.badln')));
+  // 単価を読み違えた（直した）とき：その行が赤くなり、どの行がいくら違うかが出る
+  await p.fill('.dlg.ested tr[data-i="0"] [data-pf="price"]','1600'); await p.press('.dlg.ested tr[data-i="0"] [data-pf="price"]','Tab'); await p.waitForTimeout(300);
+  let why=(await p.textContent('.pdfwhy')).replace(/\s+/g,' ');
+  ok('PDF：金額が書類と合わない行が赤くなり、手がかりに行の名前・読み取りと書類の金額・「差額と同じ」が出る', !!(await p.$('.dlg.ested tr[data-i="0"].badln'))&&(await p.textContent('.dlg.ested tr[data-i="0"] .dng')).includes('63,750')&&why.includes('金額が書類と合わない行：1行')&&why.includes('クロス貼替')&&why.includes('68,000')&&why.includes('63,750')&&why.includes('差額と同じ'), why);
+  await p.screenshot({path:__dirname+'/pdfwhy.png'});
+  await p.fill('.dlg.ested tr[data-i="0"] [data-pf="price"]','1500'); await p.press('.dlg.ested tr[data-i="0"] [data-pf="price"]','Tab'); await p.waitForTimeout(300);
+  ok('PDF：直すと、手がかりの欄が消えて「合っている」に戻る', !(await p.$('.pdfwhy'))&&(await p.textContent('.pdftot .ok')).includes('合っている'));
   await p.click('.dlg.ested tr[data-i="5"] [data-pf="on"]'); await p.waitForTimeout(300);
   ok('PDF：行を外すと、書類の合計と違うと出る', (await p.textContent('.pdftot .ng')).includes('違う'));
+  why=(await p.textContent('.pdfwhy')).replace(/\s+/g,' ');
+  ok('PDF：手がかりに、チェックを外した行（諸経費 ¥35,990）と「差額と同じ」が出る', why.includes('チェックを外した行：1行')&&why.includes('諸経費')&&why.includes('35,990')&&why.includes('差額と同じ'), why);
   await p.click('#askYes'); await p.waitForTimeout(1800);
   const db=await q("select name,spec,qty::float,unit,sell,price,src from lines where case_id='C1302' and src='PDF' order by no");
   ok('PDF：5行が販売の単価で入る（原価は0）', db.length===5&&db[0].sell===1500&&db[0].price===0&&db[0].qty===42.5&&db[0].spec==='LD', db.map(r=>r.name+':'+r.sell));
