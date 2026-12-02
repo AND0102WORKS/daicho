@@ -1349,7 +1349,7 @@ alter table lines add column if not exists budget int;
 -- ---------- 案件のファイル（見積書・依頼元の発注書・図面・資料）。1案件に何個でも ----------
 -- 置き場は保存領域 reports の staff/<案件>/files/。読み書きは下の関数からだけ（表を直接は触らせない）。
 -- フォルダ（kind）ごとに、業者に見えるかどうかが決まる：図面・現場資料＝見える。見積書・依頼元の発注書・その他＝社内だけ。
--- share はその写し（下の check で、ほかのフォルダは見せられないように止める）。
+-- share はその写し。フォルダは設定で足す・消す・名前を変えられる（下の file_folder_share が、見えるかどうかを決める）。
 create table if not exists case_files (
   id text primary key default ('CF'||substr(replace(gen_random_uuid()::text,'-',''),1,12)),
   org text not null default 'hq' references orgs(id),
@@ -1361,11 +1361,18 @@ create table if not exists case_files (
   mime text default '',
   share boolean not null default false,
   who text default '',
-  created_at timestamptz default now(),
-  constraint case_files_share_ok check (not share or kind in ('図面','現場資料'))
+  created_at timestamptz default now()
 );
 create index if not exists case_files_case on case_files(case_id);
 alter table case_files enable row level security;
+-- ---------- フォルダ（ファイル）と写真の区分を、設定で足す・消す・名前を変える ----------
+-- settings の file_folders＝[{n,share}]（share＝業者・職人に見えるフォルダ）、photo_cats＝[{n,ph,k}]（ph＝施工前・施工後を分ける、k＝台帳が中で使う役目）
+-- そのフォルダが、業者・職人に見えるか。設定が無ければ 図面・現場資料 だけ
+create or replace function file_folder_share(p_org text, p_kind text) returns boolean
+language sql security definer stable set search_path=public as $$
+  select case when exists(select 1 from settings s where s.org=p_org and s.key='file_folders' and jsonb_typeof(s.value)='array')
+    then coalesce((select bool_or(coalesce((x->>'share')::boolean,false)) from settings s, jsonb_array_elements(s.value) x where s.org=p_org and s.key='file_folders' and x->>'n'=p_kind),false)
+    else p_kind in ('図面','現場資料') end $$;
 -- スタッフ：案件のファイルの一覧
 create or replace function case_files(p_case text) returns jsonb
 language sql security definer stable set search_path=public as $$
@@ -1384,7 +1391,7 @@ begin
   select coalesce(nullif(name,''),email,'スタッフ') into w from profiles where id=auth.uid();
   insert into case_files(org,case_id,kind,name,path,size,mime,share,who)
   values(c.org,c.id,k,left(coalesce(nullif(p_name,''),'（名前なし）'),200),p_path,coalesce(p_size,0),coalesce(p_mime,''),
-         k in ('図面','現場資料'),coalesce(w,'スタッフ'))   -- 業者に見えるかどうかは、フォルダ（種類）で決まる
+         file_folder_share(c.org,k),coalesce(w,'スタッフ'))   -- 業者に見えるかどうかは、フォルダ（種類）で決まる
   on conflict (path) do nothing returning id into nid;
   return nid;
 end $$;
@@ -1395,7 +1402,7 @@ declare k text := coalesce(nullif(p_kind,''),'その他'); n int;
 begin
   if my_role() not in ('hq','staff') then return false; end if;
   update case_files f set kind=k, name=left(coalesce(nullif(p_name,''),'（名前なし）'),200),
-         share=k in ('図面','現場資料')
+         share=file_folder_share(f.org,k)
    where f.id=p_id and (my_role()='hq' or f.org=my_org());
   get diagnostics n = row_count; return n>0;
 end $$;
@@ -1413,3 +1420,33 @@ revoke execute on function case_files(text), staff_add_file(text,text,text,text,
 grant execute on function case_files(text), staff_add_file(text,text,text,text,bigint,boolean,text), staff_set_file(text,text,text,boolean), staff_del_file(text) to authenticated;
 revoke execute on function my_case_files(text,text) from public;
 grant execute on function my_case_files(text,text) to anon, authenticated;
+
+-- 管理者：フォルダの一覧を保存する。名前を変えたフォルダのファイルも一緒に変え、見えるかどうかを付け直す
+create or replace function staff_save_folders(p_list jsonb, p_renames jsonb) returns int
+language plpgsql security definer set search_path=public as $$
+declare o text := my_org(); n int;
+begin
+  if my_role()<>'hq' or jsonb_typeof(p_list)<>'array' then return -1; end if;
+  insert into settings(org,key,value) values(o,'file_folders',p_list) on conflict (org,key) do update set value=excluded.value;
+  update case_files f set kind=p_renames->>f.kind where f.org=o and jsonb_typeof(p_renames)='object' and p_renames ? f.kind;
+  update case_files f set share=file_folder_share(f.org,f.kind) where f.org=o and f.share is distinct from file_folder_share(f.org,f.kind);
+  get diagnostics n = row_count; return n;
+end $$;
+-- 管理者：写真の区分の一覧を保存する。名前を変えた区分の写真も一緒に変える
+create or replace function staff_save_photo_cats(p_list jsonb, p_renames jsonb) returns int
+language plpgsql security definer set search_path=public as $$
+declare o text := my_org(); n int;
+begin
+  if my_role()<>'hq' or jsonb_typeof(p_list)<>'array' then return -1; end if;
+  insert into settings(org,key,value) values(o,'photo_cats',p_list) on conflict (org,key) do update set value=excluded.value;
+  update photos f set cat=p_renames->>f.cat where f.org=o and jsonb_typeof(p_renames)='object' and p_renames ? f.cat;
+  get diagnostics n = row_count; return n;
+end $$;
+-- 業者ページ：写真の区分の一覧（設定が無ければ null → 画面の既定）
+create or replace function my_photo_cats(p_token text) returns jsonb
+language sql security definer stable set search_path=public as $$
+  select (select s.value from settings s where s.org=v.org and s.key='photo_cats' and jsonb_typeof(s.value)='array') from vendors v where v.token=p_token and v.active $$;
+revoke execute on function file_folder_share(text,text), staff_save_folders(jsonb,jsonb), staff_save_photo_cats(jsonb,jsonb) from public, anon;
+grant execute on function file_folder_share(text,text), staff_save_folders(jsonb,jsonb), staff_save_photo_cats(jsonb,jsonb) to authenticated;
+revoke execute on function my_photo_cats(text) from public;
+grant execute on function my_photo_cats(text) to anon, authenticated;

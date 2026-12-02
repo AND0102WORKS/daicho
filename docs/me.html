@@ -444,7 +444,7 @@ async function load(){
     if(error){ list.innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; return; }
     if(!data||!data.length){ list.innerHTML='<div class="err">リンクが無効です。会社に確認してください。</div>'; return; }
     ME=data[0]; document.getElementById('who').textContent=ME.name+' さん'; }
-  await loadKinds();
+  await loadKinds(); await loadPhotoCats();
   loadAll();   /* ホーム・案件も同じ中身に合わせる（この期間に工程が無いときも） */
   if(!PLAN)loadPlan();
   const [a,b]=span();
@@ -528,7 +528,6 @@ function weekStrip(rows,a,b,today){
 }
 /* 案件の詳細：物件・住所・間取り・自分の作業の内容・全体の工程・案件の写真（現地調査など、ほかの人が入れた写真も）。
    打診のときも見られる。鍵情報と金額は出ない（鍵は発注書と、作業日が近い工程に出る） */
-const PORDER=['現地調査','清掃','クロス貼替','リペア','水道設備','電気設備','その他','完了検査','是正'];
 async function openInfo(pid){
   const body=document.getElementById('docBody');
   document.getElementById('docOk').hidden=true; document.getElementById('docPrint').hidden=true;
@@ -565,10 +564,10 @@ async function openInfo(pid){
   const r=await sb.functions.invoke('case-photos',{body:{token,proc:pid}});
   const ph=(r.data&&r.data.photos)||[], box=document.getElementById('infoPh'); if(!box)return;
   if(!ph.length){ box.innerHTML='<div class="meta">写真を読み込めませんでした</div>'; return; }
-  const cats=[...new Set(ph.map(x=>x.cat))].sort((a,b)=>(PORDER.indexOf(a)+1||99)-(PORDER.indexOf(b)+1||99));
+  const cats=[...new Set(ph.map(x=>x.cat))].sort((a,b)=>(PCATS.indexOf(a)+1||99)-(PCATS.indexOf(b)+1||99));
   box.innerHTML=cats.map(c=>{ const g=ph.filter(x=>x.cat===c);
     const src=x=>`${SB_URL}/functions/v1/case-photos?t=${encodeURIComponent(token)}&p=${encodeURIComponent(pid)}&i=${encodeURIComponent(x.id)}`;   /* 画像は会社の窓口（Edge Function）を通して受け取る。保存場所は画面に出さない */
-    return `<div class="pcat">${esc(c)}（${g.length}枚）</div><div class="thumbs">${g.map(x=>`<a class="t" href="${esc(src(x))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(src(x))}" alt="">${x.phase?`<span class="tst">${esc((c==='是正'?'是正':'施工')+x.phase)}</span>`:''}</a>`).join('')}</div>`; }).join('');
+    return `<div class="pcat">${esc(c)}（${g.length}枚）</div><div class="thumbs">${g.map(x=>`<a class="t" href="${esc(src(x))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(src(x))}" alt="">${x.phase?`<span class="tst">${esc(phLabel(c,x.phase))}</span>`:''}</a>`).join('')}</div>`; }).join('');
 }
 /* 工程カード：発注書へのリンク。承諾待ちなら目立たせる。発注書の無い外注の工程は「発注書待ち」 */
 function ordLink(p){
@@ -590,11 +589,16 @@ function repBox(p){
 /* ---- 完了報告 ---- */
 let RP=null;   /* {pid, keep:[以前の形で報告に付けた写真の場所]} */
 /* ---- 写真（案件の写真台帳。工程ごとに入れる） ---- */
-const PCATS=['現地調査','清掃','クロス貼替','リペア','水道設備','電気設備','その他','完了検査','是正'], PHASED=['清掃','クロス貼替','リペア','水道設備','電気設備','是正'];
-const CAT_ROLE={survey:'現地調査',clean:'清掃',naiso:'クロス貼替',repair:'リペア',suido:'水道設備',denki:'電気設備',insp:'完了検査'};
-const CAT_OF={'現地調査':'現地調査','清掃':'清掃','内装':'クロス貼替','リペア補修':'リペア','水道設備':'水道設備','電気設備':'電気設備','AW検査':'完了検査'};
+/* 区分の一覧は、会社の設定（写真の区分）から読む。無ければ下の既定。k＝職種に合わせて最初に選ぶ区分を決める役目 */
+const P_DEF=[{k:'survey',n:'現地調査'},{k:'clean',n:'清掃',ph:true},{k:'naiso',n:'クロス貼替',ph:true},{k:'repair',n:'リペア',ph:true},{k:'suido',n:'水道設備',ph:true},{k:'denki',n:'電気設備',ph:true},{k:'other',n:'その他'},{k:'insp',n:'完了検査'},{k:'fix',n:'是正',ph:true}];
+let PCATS=[], PHASED=[], PCK={};
+function pcSet(list){ const L=Array.isArray(list)&&list.length?list:P_DEF; PCATS=L.map(x=>x.n); PHASED=L.filter(x=>x.ph).map(x=>x.n); PCK={}; L.forEach(x=>{ if(x.k)PCK[x.k]=x.n; }); }
+pcSet(null);
+async function loadPhotoCats(){ try{ const {data}=await sb.rpc('my_photo_cats',{p_token:token}); pcSet(data); }catch(e){} }
+const KIND_PK={'現地調査':'survey','清掃':'clean','内装':'naiso','リペア補修':'repair','水道設備':'suido','電気設備':'denki','AW検査':'insp'};   /* 昔からの職種の名前 → 写真の区分の役目 */
+const catOfKind=k=>PCK[KIND_PK[k]||KROLE[k]]||PCK.other||PCATS[0];
 /* 前・後の呼び方：是正は「是正前・是正後」、ほかは「施工前・施工後」 */
-const phLabel=(cat,ph)=>ph?(cat==='是正'?'是正':'施工')+ph:'';
+const phLabel=(cat,ph)=>ph?(cat===PCK.fix?'是正':'施工')+ph:'';
 let PS=null;   /* 写真シート：{pid, cat, phase, ups:[{url,st,path,cat,phase,p,done}], mine:[登録済み]} */
 const today=()=>fmt(new Date());
 async function signed(paths){ if(!paths.length)return {}; const {data}=await sb.storage.from('reports').createSignedUrls(paths,3600); const m={}; (data||[]).forEach(x=>{ if(x.signedUrl)m[x.path]=x.signedUrl; }); return m; }
@@ -613,7 +617,7 @@ async function openReport(pid){
 }
 async function openPhotos(pid){
   const p=ROWS[pid]; if(!p)return;
-  PS={pid,cat:CAT_OF[p.kind]||CAT_ROLE[KROLE[p.kind]]||'その他',phase:'前',ups:[],mine:[]};
+  PS={pid,cat:catOfKind(p.kind),phase:'前',ups:[],mine:[]};
   document.getElementById('pProp').textContent=`${p.prop}　${p.kind||''}`;
   document.getElementById('pm').hidden=false;
   drawPS(); await loadMine();

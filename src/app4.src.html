@@ -705,6 +705,8 @@ async function dbLoad(){
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
     else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;
     else if(r.key==='kinds'&&Array.isArray(r.value)&&r.value.length)DB.kinds=r.value;   /* 職種（工程の区分）の一覧（会社ごと）。無ければ画面の既定 */   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
+    else if(r.key==='file_folders'&&Array.isArray(r.value)&&r.value.length)DB.folders=r.value;   /* ファイルのフォルダ（会社ごと）。無ければ画面の既定 */
+    else if(r.key==='photo_cats'&&Array.isArray(r.value)&&r.value.length)DB.pcats=r.value;   /* 写真の区分（会社ごと）。無ければ画面の既定 */
     else if(r.key==='co'&&r.value&&typeof r.value==='object')DB.co=r.value;   /* 請求書に載せる自社の情報 */
     else if(r.key==='pl_items'&&r.value&&typeof r.value==='object')DB.plItems=r.value;   /* 月次の科目（売上原価の内訳・販管費）。無ければ画面の既定 */   /* 会社ごとの設定（ボリュームの点数など）。無ければ画面の既定 */
     else if(String(r.key).indexOf(SKIP_KEY)===0&&r.value===true)DB.skip[String(r.key).slice(SKIP_KEY.length)]=1; });   /* 見送った受注受付 */
@@ -3569,7 +3571,7 @@ function convertAll(){
 function mBar(oldN){
   const list=mTab==='顧客'||mTab==='単価';
   return `<div class="bar"><h2>設定</h2>
-    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['職種','職種'],['通知','通知'],['単価','単価表']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
+    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
     <button class="btn small" data-gotab="vendor" title="発注先（業者・職人）は、左のメニューの「協力業者」に移した">発注先は「協力業者」へ →</button><button class="btn small" data-gotab="client" title="顧客は、左のメニューの「顧客」に移した">顧客は「顧客」へ →</button>
     ${list?`<input type="search" id="mQ" placeholder="名前で探す" value="${esc(mQ)}" style="min-width:160px">
     <button class="btn small" id="addRow">＋ 行を足す</button>`:''}
@@ -3628,6 +3630,45 @@ function stSave(){
    「保存する」を押すまでは何も変わらない。名前を変えると、工程・明細・発注・単価表・備考テンプレート・業者の職種も一緒に変わる ---- */
 let kEd=null;
 const kUse=o=>o?DB.procs.filter(p=>p.kind===o).length+(DB.lines||[]).filter(l=>l.kind===o).length+(DB.orders||[]).filter(x=>x.kind===o).length+(DB.prices||[]).filter(x=>x.kind===o).length+DB.vendors.filter(v=>vendorKinds(v).indexOf(o)>=0).length:0;
+/* ---- 設定 → ファイル・写真：ファイルのフォルダと、写真の区分。「保存する」を押すまでは何も変わらない ---- */
+let fEd=null, pEd=null;
+function vFolders(){
+  const ed=ME&&ME.role==='hq';
+  if(!fEd)fEd=fList().map(x=>({n:x.n,share:!!x.share,o:x.n}));
+  if(!pEd)pEd=pcList().map(x=>({n:x.n,ph:!!x.ph,k:x.k||'',o:x.n}));
+  const mv=(i,len,a)=>ed?`<button class="btn small" data-${a}mv="-1" ${i===0?'disabled':''} title="上へ">▲</button> <button class="btn small" data-${a}mv="1" ${i===len-1?'disabled':''} title="下へ">▼</button>`:i+1;
+  return `<div class="card" style="max-width:860px"><h3 class="cph">ファイルのフォルダ</h3>
+    <p class="note" style="margin:0 0 10px">案件ページの「ファイル」のタブに出るフォルダ。足す・消す・名前を変える・並べ替えることができる。<b>業者・職人に見えるかどうかは、フォルダごとに決める。</b>「保存する」を押すまでは変わらない。</p>
+    <div id="fRows">${fEd.map((x,i)=>`<div class="strow frow" data-fi="${i}"><span>${mv(i,fEd.length,'f')}</span>
+      <input type="text" class="fn" value="${esc(x.n)}" ${ed?'':'disabled'} placeholder="フォルダの名前">
+      <label class="rl" style="white-space:nowrap"><input type="checkbox" class="fs" ${x.share?'checked':''} ${ed?'':'disabled'}> <b style="color:${x.share?'var(--ok)':'var(--sub)'}">${x.share?'業者・職人に見える':'社内だけ'}</b></label>
+      <span class="rl"></span><span>${ed?`<button class="btn small danger" data-fdel="1">消す</button>`:''}</span></div>`).join('')}</div>
+    <p class="note" style="margin:10px 0 0">名前を変えると、そのフォルダのファイルも一緒に移る。フォルダを消しても、中のファイルは消えない（「フォルダなし」に出て、社内だけになる）。</p>
+    ${ed?`<div class="askbtn" style="margin-top:12px"><button class="btn small" id="fAdd">＋ フォルダを足す</button><span class="grow"></span><button class="btn small" id="fReset">やり直す</button><button class="btn small primary" id="fSave">保存する</button></div>`:''}</div>
+  <div class="card" style="max-width:860px"><h3 class="cph">写真の区分</h3>
+    <p class="note" style="margin:0 0 10px">案件ページの「写真」のタブと、業者ページで写真を入れるときの区分。足す・名前を変える・並べ替えることができる。「前後を分ける」に印を付けた区分は、施工前・施工後に分かれる。</p>
+    <div id="pRows">${pEd.map((x,i)=>`<div class="strow frow" data-pi="${i}"><span>${mv(i,pEd.length,'p')}</span>
+      <input type="text" class="pn" value="${esc(x.n)}" ${ed?'':'disabled'} placeholder="区分の名前">
+      <label class="rl" style="white-space:nowrap"><input type="checkbox" class="pp" ${x.ph?'checked':''} ${ed?'':'disabled'}> 前後を分ける</label>
+      <span class="rl">${x.k?esc(P_ROLE[x.k]||''):''}</span><span>${ed&&!x.k?`<button class="btn small danger" data-pdel="1">消す</button>`:''}</span></div>`).join('')}</div>
+    <p class="note" style="margin:10px 0 0">右に説明の付いた9つは、業者ページが職種に合わせて最初に選ぶ区分として使う。名前は変えられるが、消せない。足した区分は自由に消せる（その区分の写真は、写真のタブにそのまま残る）。</p>
+    ${ed?`<div class="askbtn" style="margin-top:12px"><button class="btn small" id="pAdd">＋ 区分を足す</button><span class="grow"></span><button class="btn small" id="pReset">やり直す</button><button class="btn small primary" id="pSave">保存する</button></div>`:''}</div>`;
+}
+function flSync(){ document.querySelectorAll('#fRows .frow').forEach(r=>{ const x=fEd&&fEd[+r.dataset.fi]; if(x){ x.n=r.querySelector('.fn').value.trim(); x.share=r.querySelector('.fs').checked; } });
+  document.querySelectorAll('#pRows .frow').forEach(r=>{ const x=pEd&&pEd[+r.dataset.pi]; if(x){ x.n=r.querySelector('.pn').value.trim(); x.ph=r.querySelector('.pp').checked; } }); }
+function flSave(which){
+  flSync(); const L=which==='f'?fEd:pEd, word=which==='f'?'フォルダ':'区分';
+  if(!L.length){ toast(`${word}を1つは残してください`); return; }
+  if(L.some(x=>!x.n)){ toast(`名前が空の${word}がある`); return; }
+  if(new Set(L.map(x=>x.n)).size!==L.length){ toast(`同じ名前の${word}が2つある`); return; }
+  if(!sb)return;
+  const ren={}; L.forEach(x=>{ if(x.o&&x.o!==x.n)ren[x.o]=x.n; });
+  const list=which==='f'?L.map(x=>({n:x.n,share:!!x.share})):L.map(x=>{ const o={n:x.n}; if(x.ph)o.ph=true; if(x.k)o.k=x.k; return o; });
+  sb.rpc(which==='f'?'staff_save_folders':'staff_save_photo_cats',{p_list:list,p_renames:ren}).then(({data,error})=>{
+    if(error||data==null||data<0){ toast('保存できなかった'+(error?'：'+error.message:'（管理者だけが変えられる）')); return; }
+    if(which==='f'){ DB.folders=list; fEd=null; Object.keys(CASEFL).forEach(k=>delete CASEFL[k]); } else { DB.pcats=list; pEd=null; Object.keys(CASEPH).forEach(k=>delete CASEPH[k]); }
+    flApply(); render(); toast(which==='f'?'フォルダを保存した':'写真の区分を保存した'); });
+}
 function vKinds(){
   const ed=ME&&ME.role==='hq';
   if(!kEd)kEd=kList().map(x=>({n:x.n,k:x.k||'',c:kcol(x.n),o:x.n}));
@@ -3952,6 +3993,7 @@ function vMaster0(){
   if(mTab==='通知')return mBar(oldN)+vNotify();
   if(mTab==='ステータス')return mBar(oldN)+vSts();
   if(mTab==='職種')return mBar(oldN)+vKinds();
+  if(mTab==='フォルダ')return mBar(oldN)+vFolders();
   if(mTab==='単価')return vPrice();
   if(mTab==='発注先')mTab='顧客';   /* 発注先は「協力業者」メニューへ移した */
   if(false){
@@ -4662,7 +4704,6 @@ function vCase(){
   return head+`<div class="cpbody">${body}</div>`;
 }
 /* パソコンから写真を入れる（スタッフ）：選ぶ／ドラッグ＆ドロップ → 縮めて 3枚ずつ並行で送る */
-const PHASED=['清掃','クロス貼替','リペア','水道設備','電気設備','是正'];
 let cpUpCat='現地調査', cpUpPh='前', cpUps={n:0,ok:0,ng:0,run:0}, cpQ=[];
 const cpUpMsg=()=>cpUps.n?`送信 ${cpUps.ok}/${cpUps.n}枚${cpUps.ng?`（失敗 ${cpUps.ng}枚）`:''}`:'';
 async function shrinkImg(file){
@@ -4741,13 +4782,18 @@ function volumeOf(c){
   return {madori:md.v,guess:md.guess,self,points:pt,size};
 }
 /* ---- 写真台帳（案件ごと。業者ページから入る。台帳では見る・まとめてダウンロード） ---- */
-const PCATS=['現地調査','清掃','クロス貼替','リペア','水道設備','電気設備','その他','完了検査','是正'];
-const phLabel=(cat,ph)=>ph?(cat==='是正'?'是正':'施工')+ph:'';   /* 是正は「是正前・是正後」 */
+const phLabel=(cat,ph)=>ph?(cat===PFIX?'是正':'施工')+ph:'';   /* 是正は「是正前・是正後」 */
 let CASEPH={};   /* 案件 id → {at, rows}。写真は件数が多いので、開いた案件の分だけ読む */
 /* ---- 案件のファイル（図面・現場資料・見積書・依頼元の発注書）。1案件に何個でも置ける ----
    置き場は写真と同じ（非公開）。「業者に見せる」を付けたものだけ、その案件の工程を持つ業者の業者ページに出る。
    見積書・依頼元の発注書は、業者に見せられない（データの置き場の側でも止めている）。 */
-const FKINDS=['図面','現場資料','見積書','依頼元の発注書','その他'], FSHARE=['図面','現場資料'];   /* フォルダ。業者に見えるのは FSHARE のフォルダだけ */
+/* フォルダ（ファイル）と写真の区分は、設定で足す・消す・名前を変えられる。無ければ下の既定 */
+const F_DEF=[{n:'図面',share:true},{n:'現場資料',share:true},{n:'見積書',share:false},{n:'依頼元の発注書',share:false},{n:'その他',share:false}];
+const P_DEF=[{k:'survey',n:'現地調査'},{k:'clean',n:'清掃',ph:true},{k:'naiso',n:'クロス貼替',ph:true},{k:'repair',n:'リペア',ph:true},{k:'suido',n:'水道設備',ph:true},{k:'denki',n:'電気設備',ph:true},{k:'other',n:'その他'},{k:'insp',n:'完了検査'},{k:'fix',n:'是正',ph:true}];
+const P_ROLE={survey:'現地調査の写真',clean:'清掃の工程の写真',naiso:'内装の工程の写真',repair:'補修の工程の写真',suido:'水道の工程の写真',denki:'電気の工程の写真',other:'区分の合わない写真',insp:'検査の写真',fix:'検査の指摘の直し'};
+let FKINDS=[], FSHARE=[], PCATS=[], PHASED=[], PFIX='是正';
+const fList=()=>(Array.isArray(DB.folders)&&DB.folders.length?DB.folders:F_DEF), pcList=()=>(Array.isArray(DB.pcats)&&DB.pcats.length?DB.pcats:P_DEF);
+function flApply(){ const f=fList(), p=pcList(); FKINDS=f.map(x=>x.n); FSHARE=f.filter(x=>x.share).map(x=>x.n); PCATS=p.map(x=>x.n); PHASED=p.filter(x=>x.ph).map(x=>x.n); PFIX=(p.find(x=>x.k==='fix')||{}).n||'是正'; }
 const CASEFL={}; let cfBusy=0;
 const fsize=n=>!(+n)?'':n<1024*1024?Math.max(1,Math.round(n/1024))+' KB':(Math.round(n/1024/1024*10)/10)+' MB';
 function loadCaseFiles(cid,force){
@@ -4759,22 +4805,23 @@ function loadCaseFiles(cid,force){
 function caseFilePanel(c){
   const rows=loadCaseFiles(c.id), ro=!ME||ME.role==='viewer';
   const est=c.estFile&&!(rows||[]).some(r=>r.path===c.estFile);   /* 見積の段で付けた見積書も、見積書のフォルダに並べる */
-  const folder=k=>{ const fs=(rows||[]).filter(r=>(FKINDS.indexOf(r.kind)>=0?r.kind:'その他')===k), sh=FSHARE.indexOf(k)>=0, n=fs.length+(k==='見積書'&&est?1:0);
+  const NOF='（フォルダなし）', lost=(rows||[]).some(r=>FKINDS.indexOf(r.kind)<0);
+  const folder=k=>{ const fs=(rows||[]).filter(r=>(FKINDS.indexOf(r.kind)>=0?r.kind:NOF)===k), sh=FSHARE.indexOf(k)>=0, n=fs.length+(k==='見積書'&&est?1:0);
     return `<div class="cfold${sh?' sh':''}" data-cfold="${esc(k)}">
       <div class="cfh"><span class="cfi">📁</span><b>${esc(k)}</b><span class="note" style="margin:0">${rows?n+'個':''}</span>
         <span class="cfv ${sh?'on':''}">${sh?'業者・職人に見える':'社内だけ（業者には見えない）'}</span><span class="grow"></span>
-        ${ro?'':`<label class="btn small" style="cursor:pointer">＋ ファイルを入れる<input type="file" class="cfin" data-k="${esc(k)}" multiple hidden></label>`}</div>
+        ${ro||k===NOF?(k===NOF?'<span class="note" style="margin:0">設定で消したフォルダのファイル。「移す…」でほかのフォルダへ</span>':''):`<label class="btn small" style="cursor:pointer">＋ ファイルを入れる<input type="file" class="cfin" data-k="${esc(k)}" multiple hidden></label>`}</div>
       ${n?`<table class="cft"><tbody>
         ${k==='見積書'&&est?`<tr><td>見積書のファイル<small class="tx">「見積・発注」の見積の段で付けたもの</small></td><td class="r">—</td><td>—</td><td>${md(c.estDate)||'—'}</td><td></td><td style="white-space:nowrap"><button class="btn small" data-estview="${c.id}">見る</button></td></tr>`:''}
         ${fs.map(r=>`<tr data-cf="${esc(r.id)}"><td>${ro?esc(r.name):`<input type="text" class="cfn" value="${esc(r.name)}">`}</td>
           <td class="r" style="width:80px">${fsize(r.size)||'—'}</td><td style="width:120px">${esc(r.who||'')}</td><td style="width:60px">${md(String(r.created_at||'').slice(0,10))}</td>
-          <td style="width:150px">${ro?'':`<select class="cfk" title="ほかのフォルダに移す">${FKINDS.map(x=>`<option value="${esc(x)}"${x===k?' selected':''}>${x===k?'移す…':'→ '+esc(x)}</option>`).join('')}</select>`}</td>
+          <td style="width:150px">${ro?'':`<select class="cfk" title="ほかのフォルダに移す"><option value="${esc(r.kind)}" selected>移す…</option>${FKINDS.filter(x=>x!==r.kind).map(x=>`<option value="${esc(x)}">→ ${esc(x)}</option>`).join('')}</select>`}</td>
           <td style="width:120px;white-space:nowrap"><button class="btn small" data-cfview="${esc(r.id)}">見る</button>${ro?'':` <button class="btn small danger" data-cfdel="${esc(r.id)}">外す</button>`}</td></tr>`).join('')}
         </tbody></table>`:`<div class="cfe">${ro?'まだありません':'まだありません。ここにファイルをドラッグ＆ドロップしても入ります'}</div>`}</div>`; };
   return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">ファイル</h3>
       <span class="note" style="margin:0">${rows?(rows.length+(est?1:0))+'個':'読み込み中…'}</span><span class="note" style="margin:0" id="cfMsg">${cfBusy?`${cfBusy}個 送っている…`:''}</span><span class="grow"></span>
       <span class="note" style="margin:0">業者・職人に見えるかどうかは、フォルダで決まる（1個 20MB まで）</span></div>
-    ${FKINDS.map(folder).join('')}
+    ${FKINDS.concat(lost?[NOF]:[]).map(folder).join('')}
     <p class="note" style="margin:8px 0 0">「業者・職人に見える」フォルダのファイルは、この案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。現地調査の写真は「写真」のタブに入れると、業者・職人も見られます。</p></div>`;
 }
 async function cfAdd(files,kind){
@@ -5362,6 +5409,7 @@ function fitProc(){
 window.addEventListener('resize',()=>{ if(inOrder())fitLnw(); if(inProc())fitProc(); });
 function render(){
   if(!SESSION||!ME){ paintLogin(); return; }
+  flApply();
   tipHide(); keepView();
   const mem=memView();
   withHidden(()=>{ renderTabs(); paint(); });
@@ -5739,6 +5787,14 @@ document.addEventListener('click',e=>{
   if(e.target.id==='stAdd'){ stSync(); const i=stEd.findIndex(x=>x.k==='done'); stEd.splice(i<0?stEd.length:i,0,{n:'',k:'',o:''}); render(); const ins=document.querySelectorAll('#stRows .stn'); if(ins[i<0?ins.length-1:i])ins[i<0?ins.length-1:i].focus(); return; }
   if(e.target.id==='stReset'){ stEd=null; render(); return; }
   if(e.target.id==='stSave'){ stSave(); return; }
+  if(e.target.id==='fSave'){ flSave('f'); return; } if(e.target.id==='pSave'){ flSave('p'); return; }
+  if(e.target.id==='fReset'){ fEd=null; render(); return; } if(e.target.id==='pReset'){ pEd=null; render(); return; }
+  if(e.target.id==='fAdd'){ flSync(); fEd.push({n:'',share:false,o:''}); render(); const a=document.querySelectorAll('#fRows .fn'); if(a.length)a[a.length-1].focus(); return; }
+  if(e.target.id==='pAdd'){ flSync(); pEd.push({n:'',ph:false,k:'',o:''}); render(); const a=document.querySelectorAll('#pRows .pn'); if(a.length)a[a.length-1].focus(); return; }
+  { const t=e.target, fr=t.closest&&t.closest('.frow'); if(fr&&(t.dataset.fmv||t.dataset.pmv||t.dataset.fdel||t.dataset.pdel)){ flSync();
+      const isF=fr.dataset.fi!=null, L=isF?fEd:pEd, i=+(isF?fr.dataset.fi:fr.dataset.pi), d=+(t.dataset.fmv||t.dataset.pmv||0);
+      if(d){ const j=i+d; if(j>=0&&j<L.length){ const x=L[i]; L[i]=L[j]; L[j]=x; } } else L.splice(i,1);
+      render(); return; } }
   if(e.target.dataset&&e.target.dataset.stmv){ stSync(); const i=+e.target.closest('.strow').dataset.sti, j=i+(+e.target.dataset.stmv); if(j>=0&&j<stEd.length){ const t=stEd[i]; stEd[i]=stEd[j]; stEd[j]=t; } render(); return; }
   if(e.target.dataset&&e.target.dataset.stdel){ stSync(); const i=+e.target.closest('.strow').dataset.sti, x=stEd[i]; const n=x.o?DB.cases.filter(c=>c.st===x.o).length:0;
     if(n){ toast(`「${x.o}」の案件が ${n}件ある。先に案件の状態を変えてから消す`); return; } stEd.splice(i,1); render(); return; }
