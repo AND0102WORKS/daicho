@@ -31,7 +31,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 設定 → ステータス
   await p.click('#tabs [data-t="master"]'); await w(); await p.click('[data-mtab2="ステータス"]'); await w();
   let t=await T('#main');
-  ok('設定 → ステータス：今の10個が並び、役目の付いた4つには説明が出る', (await p.$$('.strow')).length===10&&t.includes('受注が決まったとき')&&t.includes('完工日を入れたとき')&&(await p.$$('[data-stdel]')).length===6);
+  ok('設定 → ステータス：今の10個が並び、役目の付いた4つには説明が出る', (await p.$$('#stRows .strow')).length===10&&t.includes('受注が決まったとき')&&t.includes('完工日を入れたとき')&&(await p.$$('[data-stdel]')).length===6);
   await p.screenshot({path:__dirname+'/status1.png'});
   // 足す
   await p.click('#stAdd'); await w();
@@ -46,11 +46,11 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 使っている状態は消せない
   const iSek=await p.$$eval('.strow .stn',a=>a.findIndex(x=>x.value==='施工中'));
   await p.click(`.strow[data-sti="${iSek}"] [data-stdel]`); await w();
-  ok('使っている状態は消せない（案件が1件ある）', (await T('#toast')).includes('施工中')&&(await p.$$('.strow')).length===11);
+  ok('使っている状態は消せない（案件が1件ある）', (await T('#toast')).includes('施工中')&&(await p.$$('#stRows .strow')).length===11);
   // 使っていない状態は消せる（清掃済）
   const iSei=await p.$$eval('.strow .stn',a=>a.findIndex(x=>x.value==='清掃済'));
   await p.click(`.strow[data-sti="${iSei}"] [data-stdel]`); await w();
-  ok('使っていない状態は消せる。保存するまではデータベースは変わらない', (await p.$$('.strow')).length===10&&(await q("select 1 from settings where key='statuses'")).length===0);
+  ok('使っていない状態は消せる。保存するまではデータベースは変わらない', (await p.$$('#stRows .strow')).length===10&&(await q("select 1 from settings where key='statuses'")).length===0);
   await p.click('#stSave'); await saved();
   const sv=(await one("select value from settings where key='statuses'")).value.map(x=>x.n);
   ok('保存すると、会社の設定に入る（足した・名前を変えた・消した）', sv.includes('検査待ち')&&sv.includes('立会済')&&sv.includes('受注確定')&&!sv.includes('現調済')&&!sv.includes('清掃済')&&!sv.includes('受注'), sv);
@@ -68,7 +68,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('読み込み直しても、設定した一覧のまま', await p.evaluate(()=>STATUS.includes('検査待ち')&&STATUS.includes('立会済')&&!STATUS.includes('清掃済')&&SK.won==='受注確定'));
   // 順番の歯止め：受注を完工より後ろにはできない
   await p.click('#tabs [data-t="master"]'); await w(); await p.click('[data-mtab2="ステータス"]'); await w();
-  const iW=await p.$$eval('.strow .stn',a=>a.findIndex(x=>x.value==='受注確定')), n=(await p.$$('.strow')).length;
+  const iW=await p.$$eval('.strow .stn',a=>a.findIndex(x=>x.value==='受注確定')), n=(await p.$$('#stRows .strow')).length;
   for(let k=iW;k<n-1;k++){ await p.click(`.strow[data-sti="${k}"] [data-stmv="1"]`); await p.waitForTimeout(120); }
   await p.click('#stSave'); await w();
   ok('順番の歯止め：「受注」を「完工」より後ろに置くと保存できない', (await T('#toast')).includes('順番は')&&await p.evaluate(()=>SK.won==='受注確定'&&STATUS.indexOf('受注確定')<STATUS.indexOf('完工')));
