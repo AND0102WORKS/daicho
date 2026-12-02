@@ -3,6 +3,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
 (async()=>{
   const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect();
   const q=async(s,a)=>(await c.query(s,a)).rows, one=async(s,a)=>(await q(s,a))[0];
+  // 利用者：hq（管理者）と、まだログインしていない 見本太郎（スタッフ）。停止の人は選べない
+  await q("update profiles set name='hq' where id='00000000-0000-0000-0000-0000000000aa'");
+  await q("insert into role_presets(email,name,org,role) values ('taro@example.com','見本太郎','hq','staff'),('yameta@example.com','やめた人','hq','none')");
   // 月次に乗る案件：今月に完工した3件（営業担当：hq が2件、見本太郎が1件）
   await q(`insert into cases(id,client,prop,kind,st,live,sales,add_amt,done,plan,sales_rep,site_mgr) values
     ('CT1','日本財託','担当見本 101','工事一式','完工',true,100000,0,current_date,current_date,'hq','見本太郎'),
@@ -16,13 +19,15 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const w=()=>p.waitForTimeout(500), saved=()=>p.waitForTimeout(1600), T=async s=>((await p.textContent(s))||'').replace(/\s+/g,' ');
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(1500);
   await p.evaluate(()=>{ ME.name='hq'; });   // テスト用の利用者には名前が無いので、付けておく
-  // 一覧が空のあいだ：今までどおり（歯止めなし・欄も出ない）
-  await p.evaluate(()=>openCasePage('C1302','案件情報')); await w();
-  ok('担当者の一覧が空のあいだは、営業担当の欄は出ない（今までどおり）', !(await p.$('[data-cf="rep"]')));
-  // 設定 → 利用者：担当者の一覧
-  await p.evaluate(()=>{ tab='master'; mTab='利用者'; render(); }); await w();
-  await p.fill('#repList','hq、見本太郎'); await p.click('#repSave'); await saved();
-  ok('設定：担当者の一覧を保存できる', JSON.stringify((await one("select value from settings where key='reps'")).value)==='["hq","見本太郎"]');
+  // 選べる名前は、利用者の名前（停止の人は出ない）
+  await p.evaluate(()=>openCasePage('C1302','案件情報')); await saved();
+  const opt=await p.$$eval('[data-cf="rep"] option',o=>o.map(x=>x.textContent).join('|'));
+  ok('営業担当で選べるのは、利用者の名前（hq・見本太郎）。停止の人は出ない。別の一覧は無い', opt==='（未設定）|hq|見本太郎', opt);
+  // 設定 → 利用者：止めるかどうかのスイッチ（最初はオフ）
+  await p.evaluate(()=>{ tab='master'; mTab='利用者'; render(); }); await saved();
+  ok('設定 → 利用者：別の入力欄は無く、「利用者の名前から選ぶ」と出る。止めるスイッチは最初はオフ', !(await p.$('#repList'))&&(await T('#main')).includes('上の利用者の名前から選ぶ')&&!(await p.isChecked('#repReq')));
+  await p.check('#repReq'); await saved();
+  ok('「営業担当が空の案件は、先に進めないようにする」を入れると保存される', (await one("select value from settings where key='reps'")).value.req===true);
   // 営業担当が空だと、先に進めない
   await p.evaluate(()=>openCasePage('C1302','案件情報')); await w();
   ok('案件情報に「営業担当」「施工管理」の欄。空のときは「未入力」と出る', !!(await p.$('[data-cf="rep"]'))&&!!(await p.$('[data-cf="mgr"]'))&&(await T('.cpbody')).includes('未入力'));

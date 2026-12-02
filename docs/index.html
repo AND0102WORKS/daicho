@@ -715,7 +715,7 @@ async function dbLoad(){
     else if(r.key==='kinds'&&Array.isArray(r.value)&&r.value.length)DB.kinds=r.value;   /* 職種（工程の区分）の一覧（会社ごと）。無ければ画面の既定 */   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
     else if(r.key==='file_folders'&&Array.isArray(r.value)&&r.value.length)DB.folders=r.value;   /* ファイルのフォルダ（会社ごと）。無ければ画面の既定 */
     else if(r.key==='photo_cats'&&Array.isArray(r.value)&&r.value.length)DB.pcats=r.value;   /* 写真の区分（会社ごと）。無ければ画面の既定 */
-    else if(r.key==='reps'&&Array.isArray(r.value))DB.reps=r.value;   /* 担当者（営業担当・施工管理に出す名前） */
+    else if(r.key==='reps'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.reps=r.value;   /* {req:営業担当が空の案件を止めるか} */
     else if(r.key==='co'&&r.value&&typeof r.value==='object')DB.co=r.value;   /* 請求書に載せる自社の情報 */
     else if(r.key==='pl_items'&&r.value&&typeof r.value==='object')DB.plItems=r.value;   /* 月次の科目（売上原価の内訳・販管費）。無ければ画面の既定 */   /* 会社ごとの設定（ボリュームの点数など）。無ければ画面の既定 */
     else if(String(r.key).indexOf(SKIP_KEY)===0&&r.value===true)DB.skip[String(r.key).slice(SKIP_KEY.length)]=1; });   /* 見送った受注受付 */
@@ -1138,10 +1138,15 @@ const meetLabel=c=>c&&(c.meetDate||c.meetKind)?[c.meetKind||'',c.meetDate?md(c.m
 /* ステータスを手で変えるときは、押し間違いを防ぐために確かめる（一覧・右の入力欄・案件ページ）。やめたら、選ぶ前の状態に戻す */
 /* 担当者：案件ごとに 営業担当（室内確認・立会を行った人）と 施工管理（業者手配を行った人）。名前の一覧は設定（利用者）で決める。
    一覧があるあいだは、営業担当が空の案件は先に進めない（ステータスの変更・見積の提出と受注・発注）。 */
-const REPS=()=>Array.isArray(DB.reps)?DB.reps.filter(Boolean):[];
+/* 選べる名前＝利用者（設定 → 利用者）の名前。停止の人は出ない。最初に使うときに読み、利用者を直したら読み直す */
+let STAFFN=null, staffnBusy=false;
+function staffnLoad(force){ if(!sb||staffnBusy||(STAFFN&&!force))return; staffnBusy=true;
+  sb.rpc('staff_names',{}).then(({data})=>{ staffnBusy=false; STAFFN=Array.isArray(data)?data.filter(Boolean):[]; renderSoon(); },()=>{ staffnBusy=false; STAFFN=STAFFN||[]; }); }
+const REPS=()=>{ if(!STAFFN)staffnLoad(); const a=(STAFFN||[]).slice(); if(ME&&ME.name&&a.indexOf(ME.name)<0)a.push(ME.name); return a; };
+const repReq=()=>!!(DB.reps&&DB.reps.req);   /* 営業担当が空の案件を止めるか（設定 → 利用者） */
 const repSel=(v,at)=>`<select ${at}>${opts(REPS(),v||'','（未設定）')}${v&&REPS().indexOf(v)<0?`<option selected>${esc(v)}</option>`:''}</select>`;
 function repGuard(cid,what){
-  const c=DB.cases.find(x=>x.id===cid); if(!c||!REPS().length||c.rep)return true;
+  const c=DB.cases.find(x=>x.id===cid); if(!c||!repReq()||c.rep)return true;
   repAsk(cid,what); return false;
 }
 function repAsk(cid,what){
@@ -2484,7 +2489,7 @@ async function createOrder(cid,ids,f,quiet){
     DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:f.kind,who:f.who,date:f.start,end:f.end,
       amt:Math.round(amt),month:'',prog:'',order:oid,auto:1}); }
   recalcPlan(c);
-  if(REPS().length&&!c.mgr&&ME&&REPS().indexOf(ME.name)>=0)c.mgr=ME.name;   /* 施工管理＝業者手配を行った人。空のときだけ、発注を作った人を入れる */
+  if(!c.mgr&&ME&&ME.name)c.mgr=ME.name;   /* 施工管理＝業者手配を行った人。空のときだけ、発注を作った人を入れる */
   oSel={}; if(quiet)return; save(); render();
   toast(p?`${no} を作って、工程（${f.kind}／${f.who||'業者未定'}）に紐づけた`
          :`${no} を作った。工程も1本できた（${f.kind}／${f.who||'業者未定'}）`, undo);
@@ -3768,18 +3773,19 @@ function vNotify(){
 /* ---- 設定：利用者（誰が台帳を使えるか・役割・振込先を見られるか）。管理者だけ。DB の関数 staff_users / staff_user_save を使う ---- */
 let uList=null, uErr='';
 const UROLE={hq:'管理者（全部できる）',staff:'スタッフ（入力できる）',viewer:'閲覧だけ',none:'停止（入れない）'};
-function usersLoad(){ if(!sb)return; sb.rpc('staff_users',{}).then(({data,error})=>{ uErr=error?(error.message||'読めなかった'):''; uList=Array.isArray(data)?data:[]; if(tab==='master'&&mTab==='利用者')render(); }); }
+function usersLoad(){ if(!sb)return; STAFFN=null;   /* 利用者を直したら、選べる名前も読み直す */
+  sb.rpc('staff_users',{}).then(({data,error})=>{ uErr=error?(error.message||'読めなかった'):''; uList=Array.isArray(data)?data:[]; if(tab==='master'&&mTab==='利用者')render(); }); }
 function userSave(email,name,role,fin,msg){
   sb.rpc('staff_user_save',{p_email:email,p_name:name,p_role:role,p_fin:!!fin}).then(({error})=>{ if(error){ toast('保存できなかった（'+(error.message||error)+'）'); } else toast(msg||'保存した'); usersLoad(); });
 }
 /* 担当者の名前の一覧（案件の 営業担当・施工管理 に出す）。台帳にログインしない人も入れられる */
 function vReps(){
-  const ed=ME&&ME.role==='hq', n=DB.cases.filter(c=>c.live&&!c.rep).length;
-  return `<div class="card" style="max-width:860px;margin-top:12px"><h3 class="cph">担当者（営業担当・施工管理）</h3>
-    <p class="note" style="margin:0 0 8px">案件の「営業担当」「施工管理」で選ぶ名前。「、」で区切って入れる。台帳にログインしない人の名前も入れられる。<br>
-      <b>ここに名前があるあいだは、営業担当が空の案件は先に進められない</b>（ステータスの変更・見積の提出と受注・発注）。月次の「担当ごと」で、自分の分を見るには、利用者の名前と同じ名前にしておく。</p>
-    <div class="bar" style="margin:0;gap:8px"><input type="text" id="repList" value="${esc(REPS().join('、'))}" placeholder="例：山田、佐藤" style="flex:1;min-width:240px" ${ed?'':'disabled'}>${ed?'<button class="btn small primary" id="repSave">保存する</button>':''}</div>
-    ${REPS().length&&n?`<p class="note" style="margin:8px 0 0;color:var(--warn)">運用中の案件のうち、営業担当が空のもの：${n}件。案件ページの「案件情報」で入れてください。</p>`:''}</div>`;
+  const ed=ME&&ME.role==='hq', n=DB.cases.filter(c=>c.live&&!c.rep).length, names=REPS();
+  return `<div class="card" style="max-width:860px;margin-top:12px"><h3 class="cph">営業担当・施工管理</h3>
+    <p class="note" style="margin:0 0 8px">案件の「営業担当」「施工管理」は、<b>上の利用者の名前から選ぶ</b>（停止の人は出ない）。人を足すときは、上の表でその人を利用者として足す。<br>
+      いま選べる名前：${names.length?names.map(x=>`<b>${esc(x)}</b>`).join('・'):'<span style="color:var(--warn)">名前の入った利用者がいない。上の表で名前を入れてください</span>'}</p>
+    <label style="font-size:13px"><input type="checkbox" id="repReq" ${repReq()?'checked':''} ${ed?'':'disabled'}> <b>営業担当が空の案件は、先に進めないようにする</b>（ステータスの変更・見積の提出と受注・発注を止めて、その場で営業担当を聞く）</label>
+    ${repReq()&&n?`<p class="note" style="margin:8px 0 0;color:var(--warn)">運用中の案件のうち、営業担当が空のもの：${n}件。触るときに聞かれるので、その場で選ぶ。</p>`:''}</div>`;
 }
 function vUsers(){
   if(!(ME&&ME.role==='hq'))return '<p class="note">利用者の設定は、管理者だけが見られる。</p>';
@@ -5906,7 +5912,7 @@ document.addEventListener('click',e=>{
   if(e.target.dataset&&e.target.dataset.plview){ plView=e.target.dataset.plview; render(); return; }
   if(e.target.dataset&&e.target.dataset.repby){ repBy=e.target.dataset.repby; render(); return; }
   { const rm=e.target.closest&&e.target.closest('[data-repm]'); if(rm){ repMonth=rm.dataset.repm; render(); return; } }
-  if(e.target.id==='repSave'){ const v=(document.getElementById('repList').value||'').split(/[、,，\n]/).map(x=>x.trim()).filter(Boolean); DB.reps=[...new Set(v)]; save(); render(); toast(DB.reps.length?`担当者を保存した（${DB.reps.join('・')}）`:'担当者の一覧を空にした'); return; }
+  if(e.target.id==='repReq'){ DB.reps={req:!!e.target.checked}; save(); render(); toast(e.target.checked?'営業担当が空の案件は、先に進めないようにした':'営業担当が空でも、先に進められるようにした'); return; }
   if(e.target.dataset&&e.target.dataset.plfy){ plFy=(plFy||+THIS_M.slice(0,4))+(+e.target.dataset.plfy); render(); return; }
   if(e.target.id==='menuFold'){ const on=document.body.classList.toggle('slim'); try{ localStorage.setItem('aw-slim',on?'1':''); }catch(x){} render(); return; }
   const t=e.target.closest('#tabs button'); if(t){tab=t.dataset.t;pendStart=null;render();return;}
