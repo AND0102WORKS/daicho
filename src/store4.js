@@ -20,8 +20,8 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 
 /* ---- 表と JS 項目の対応 ---- */
 const TABLES={
-  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind'],
-          map:{add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
+  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr'],
+          map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
   procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at'],
           map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
   lines: {cols:['id','org','case_id','no','name','spec','qty','unit','sell','price','kind','who','memo','cut','src','order_id','cost_qty','cost_unit','budget'],
@@ -86,12 +86,12 @@ const COLS={cases:1,procs:1,lines:1,orders:1,vendors:1,clients:1,prices:1,report
 function rememberAll(){ recLast={}; Object.keys(COLS).forEach(t=>(DB[t]||[]).forEach(r=>{ if(r.id)recLast[t+':'+r.id]=sig(r); })); kvSaved=kvFlat(); }
 /* 入金・支払済・休み・計上基準・見送り：最後に保存した値（キーごと）。
    全件をまとめて書くと、古い画面の人が他の人の入力を古い値で上書きしてしまうので、変わったキーだけ書く */
-let kvSaved={recv:{},paid:{},off:{},skip:{},basis:'完工',pl:'null',co:'null',sts:'null',kinds:'null'};
+let kvSaved={recv:{},paid:{},off:{},skip:{},basis:'完工',pl:'null',co:'null',sts:'null',kinds:'null',reps:'null'};
 function kvFlat(){
   const num=o=>{ const r={}; Object.entries(o||{}).forEach(([k,v])=>{ const n=Math.round(+v||0); if(n)r[k]=n; }); return r; };
   const off={}; Object.entries(DB.off||{}).forEach(([who,m])=>Object.entries(m||{}).forEach(([month,days])=>{ const d=(days||[]).map(Number).join(','); if(d)off[who+'|'+month]=d; }));
   const skip={}; Object.keys(DB.skip||{}).forEach(k=>{ if(DB.skip[k])skip[k]=1; });
-  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null)};
+  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null)};
 }
 const kvChanged=(cur,old)=>[...new Set([...Object.keys(cur),...Object.keys(old)])].filter(k=>cur[k]!==old[k]);
 const kvSplit=k=>{ const i=k.lastIndexOf('|'); return [k.slice(0,i),k.slice(i+1)]; };
@@ -141,6 +141,7 @@ async function dbLoad(){
     else if(r.key==='kinds'&&Array.isArray(r.value)&&r.value.length)DB.kinds=r.value;   /* 職種（工程の区分）の一覧（会社ごと）。無ければ画面の既定 */   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
     else if(r.key==='file_folders'&&Array.isArray(r.value)&&r.value.length)DB.folders=r.value;   /* ファイルのフォルダ（会社ごと）。無ければ画面の既定 */
     else if(r.key==='photo_cats'&&Array.isArray(r.value)&&r.value.length)DB.pcats=r.value;   /* 写真の区分（会社ごと）。無ければ画面の既定 */
+    else if(r.key==='reps'&&Array.isArray(r.value))DB.reps=r.value;   /* 担当者（営業担当・施工管理に出す名前） */
     else if(r.key==='co'&&r.value&&typeof r.value==='object')DB.co=r.value;   /* 請求書に載せる自社の情報 */
     else if(r.key==='pl_items'&&r.value&&typeof r.value==='object')DB.plItems=r.value;   /* 月次の科目（売上原価の内訳・販管費）。無ければ画面の既定 */   /* 会社ごとの設定（ボリュームの点数など）。無ければ画面の既定 */
     else if(String(r.key).indexOf(SKIP_KEY)===0&&r.value===true)DB.skip[String(r.key).slice(SKIP_KEY.length)]=1; });   /* 見送った受注受付 */
@@ -202,10 +203,11 @@ async function dbSaveNow(){
     if(cur.co!==kvSaved.co&&DB.co)sets.push({org:ORG,key:'co',value:DB.co});
     if(cur.sts!==kvSaved.sts&&DB.sts)sets.push({org:ORG,key:'statuses',value:DB.sts});
     if(cur.kinds!==kvSaved.kinds&&DB.kinds)sets.push({org:ORG,key:'kinds',value:DB.kinds});
+    if(cur.reps!==kvSaved.reps&&DB.reps)sets.push({org:ORG,key:'reps',value:DB.reps});
     if(recv.length){const {error}=await sb.from('receipts').upsert(recv); if(error)throw error; kvSaved.recv=cur.recv;}
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
-    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds;}
+    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps;}
     dbState='保存した '+new Date().toTimeString().slice(0,5);
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);

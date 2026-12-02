@@ -594,8 +594,8 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 
 /* ---- 表と JS 項目の対応 ---- */
 const TABLES={
-  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind'],
-          map:{add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
+  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr'],
+          map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
   procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at'],
           map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
   lines: {cols:['id','org','case_id','no','name','spec','qty','unit','sell','price','kind','who','memo','cut','src','order_id','cost_qty','cost_unit','budget'],
@@ -660,12 +660,12 @@ const COLS={cases:1,procs:1,lines:1,orders:1,vendors:1,clients:1,prices:1,report
 function rememberAll(){ recLast={}; Object.keys(COLS).forEach(t=>(DB[t]||[]).forEach(r=>{ if(r.id)recLast[t+':'+r.id]=sig(r); })); kvSaved=kvFlat(); }
 /* 入金・支払済・休み・計上基準・見送り：最後に保存した値（キーごと）。
    全件をまとめて書くと、古い画面の人が他の人の入力を古い値で上書きしてしまうので、変わったキーだけ書く */
-let kvSaved={recv:{},paid:{},off:{},skip:{},basis:'完工',pl:'null',co:'null',sts:'null',kinds:'null'};
+let kvSaved={recv:{},paid:{},off:{},skip:{},basis:'完工',pl:'null',co:'null',sts:'null',kinds:'null',reps:'null'};
 function kvFlat(){
   const num=o=>{ const r={}; Object.entries(o||{}).forEach(([k,v])=>{ const n=Math.round(+v||0); if(n)r[k]=n; }); return r; };
   const off={}; Object.entries(DB.off||{}).forEach(([who,m])=>Object.entries(m||{}).forEach(([month,days])=>{ const d=(days||[]).map(Number).join(','); if(d)off[who+'|'+month]=d; }));
   const skip={}; Object.keys(DB.skip||{}).forEach(k=>{ if(DB.skip[k])skip[k]=1; });
-  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null)};
+  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null)};
 }
 const kvChanged=(cur,old)=>[...new Set([...Object.keys(cur),...Object.keys(old)])].filter(k=>cur[k]!==old[k]);
 const kvSplit=k=>{ const i=k.lastIndexOf('|'); return [k.slice(0,i),k.slice(i+1)]; };
@@ -715,6 +715,7 @@ async function dbLoad(){
     else if(r.key==='kinds'&&Array.isArray(r.value)&&r.value.length)DB.kinds=r.value;   /* 職種（工程の区分）の一覧（会社ごと）。無ければ画面の既定 */   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
     else if(r.key==='file_folders'&&Array.isArray(r.value)&&r.value.length)DB.folders=r.value;   /* ファイルのフォルダ（会社ごと）。無ければ画面の既定 */
     else if(r.key==='photo_cats'&&Array.isArray(r.value)&&r.value.length)DB.pcats=r.value;   /* 写真の区分（会社ごと）。無ければ画面の既定 */
+    else if(r.key==='reps'&&Array.isArray(r.value))DB.reps=r.value;   /* 担当者（営業担当・施工管理に出す名前） */
     else if(r.key==='co'&&r.value&&typeof r.value==='object')DB.co=r.value;   /* 請求書に載せる自社の情報 */
     else if(r.key==='pl_items'&&r.value&&typeof r.value==='object')DB.plItems=r.value;   /* 月次の科目（売上原価の内訳・販管費）。無ければ画面の既定 */   /* 会社ごとの設定（ボリュームの点数など）。無ければ画面の既定 */
     else if(String(r.key).indexOf(SKIP_KEY)===0&&r.value===true)DB.skip[String(r.key).slice(SKIP_KEY.length)]=1; });   /* 見送った受注受付 */
@@ -776,10 +777,11 @@ async function dbSaveNow(){
     if(cur.co!==kvSaved.co&&DB.co)sets.push({org:ORG,key:'co',value:DB.co});
     if(cur.sts!==kvSaved.sts&&DB.sts)sets.push({org:ORG,key:'statuses',value:DB.sts});
     if(cur.kinds!==kvSaved.kinds&&DB.kinds)sets.push({org:ORG,key:'kinds',value:DB.kinds});
+    if(cur.reps!==kvSaved.reps&&DB.reps)sets.push({org:ORG,key:'reps',value:DB.reps});
     if(recv.length){const {error}=await sb.from('receipts').upsert(recv); if(error)throw error; kvSaved.recv=cur.recv;}
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
-    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds;}
+    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps;}
     dbState='保存した '+new Date().toTimeString().slice(0,5);
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);
@@ -1134,7 +1136,28 @@ const stCls=s=>{ const i=STATUS.indexOf(s); return DONE_ST.indexOf(s)>=0?'done':
 const MEETK=['室内確認','立会委託'];
 const meetLabel=c=>c&&(c.meetDate||c.meetKind)?[c.meetKind||'',c.meetDate?md(c.meetDate):'',c.meetTime||''].filter(Boolean).join(' '):'';
 /* ステータスを手で変えるときは、押し間違いを防ぐために確かめる（一覧・右の入力欄・案件ページ）。やめたら、選ぶ前の状態に戻す */
+/* 担当者：案件ごとに 営業担当（室内確認・立会を行った人）と 施工管理（業者手配を行った人）。名前の一覧は設定（利用者）で決める。
+   一覧があるあいだは、営業担当が空の案件は先に進めない（ステータスの変更・見積の提出と受注・発注）。 */
+const REPS=()=>Array.isArray(DB.reps)?DB.reps.filter(Boolean):[];
+const repSel=(v,at)=>`<select ${at}>${opts(REPS(),v||'','（未設定）')}${v&&REPS().indexOf(v)<0?`<option selected>${esc(v)}</option>`:''}</select>`;
+function repGuard(cid,what){
+  const c=DB.cases.find(x=>x.id===cid); if(!c||!REPS().length||c.rep)return true;
+  repAsk(cid,what); return false;
+}
+function repAsk(cid,what){
+  const c=DB.cases.find(x=>x.id===cid); if(!c)return; const old=document.getElementById('repAsk'); if(old)old.remove();
+  const el=document.createElement('div'); el.className='ask'; el.id='repAsk';
+  el.innerHTML=`<div class="askbox" style="max-width:440px"><h4>営業担当が入っていません</h4>
+    <p class="note" style="margin:0 0 10px">「${esc(c.prop||'（物件未入力）')}」は、営業担当（室内確認・立会を行った人）が空のままです。営業担当を入れてから、${esc(what||'先に進めてください')}。</p>
+    <label class="fl">営業担当</label>${repSel('','id="repPick" style="width:100%"')}
+    <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="repOk">営業担当を入れる</button></div></div>`;
+  document.body.appendChild(el);
+  el.querySelector('#askNo').onclick=()=>el.remove();
+  el.querySelector('#repOk').onclick=()=>{ const v=el.querySelector('#repPick').value; if(!v){ toast('営業担当を選んでください'); return; }
+    setField(cid,'rep',v); el.remove(); render(); toast(`営業担当を ${v} にした。もう一度、操作してください`,undo); };
+}
 function stConfirm(cid,nv,el){ const c=DB.cases.find(x=>x.id===cid); if(!c||c.st===nv)return true;
+  if(!repGuard(cid,'ステータスを変えてください')){ if(el)el.value=c.st; return false; }
   if(confirm(`「${c.prop||'（物件未入力）'}」のステータスを変えますか？\n\n　${c.st||'（なし）'}　→　${nv}`))return true;
   if(el)el.value=c.st; return false; }
 /* 一覧の中で、その場でステータスを変える（見るだけの人には、ただの札を出す） */
@@ -2135,6 +2158,7 @@ function estGo(cid,what){
   const c=DB.cases.find(x=>x.id===cid); if(!c)return;
   const own=estMode(c)==='own', sellSum=linesOf(cid).reduce((a,l)=>a+lineSell(l),0);
   if(what==='submit'&&!own&&!(+c.estAmt>0)){ toast('見積金額を入れてから押す'); return; }
+  if(!repGuard(cid,what==='submit'?'見積を提出にしてください':'受注にしてください'))return;
   snap('est:'+cid);
   if(own&&sellSum)c.estAmt=sellSum;
   if(!c.estDate&&(what==='submit'||c.estAmt))c.estDate=fmtD(new Date());
@@ -2365,6 +2389,7 @@ function askImport(cid){
   setTimeout(()=>{const t=el.querySelector('#impT'); if(t)t.focus();},0);
 }
 function askOrder(cid,who0){
+  if(!repGuard(cid,'発注を作ってください'))return;
   const c=DB.cases.find(x=>x.id===cid); if(!c)return;
   const ids=linesOf(cid).filter(l=>!l.order&&oSel[l.id]).map(l=>l.id);
   if(!ids.length){toast('行を選ぶ');return;}
@@ -2434,6 +2459,7 @@ function askOrder(cid,who0){
 /* 検査（AW検査）の発注書：金額は載せない。その現場の全体の工事（全部の明細・全部の工程）が分かるもの。検査の工程から作る */
 const inspFree=cid=>procsOf(cid).filter(p=>isInsp(p.kind)&&!p.order&&p.who);
 function askInspOrder(cid,pid){
+  if(!repGuard(cid,'発注を作ってください'))return;
   const c=DB.cases.find(x=>x.id===cid), p=DB.procs.find(x=>x.id===pid); if(!c||!p)return;
   const n=linesOf(cid).filter(l=>!l.cut&&+l.qty>0).length;
   if(!confirm(`${p.who} さんに、${p.kind}の発注書を作りますか？\n\n・金額は載りません\n・この現場の全体の工事（明細 ${n}行）と工程表が載ります\n・日付：${p.date?spanLabel(p):'未定'}`))return;
@@ -2458,6 +2484,7 @@ async function createOrder(cid,ids,f,quiet){
     DB.procs.push({id:'Q'+DB.pseq+DEV,case:cid,kind:f.kind,who:f.who,date:f.start,end:f.end,
       amt:Math.round(amt),month:'',prog:'',order:oid,auto:1}); }
   recalcPlan(c);
+  if(REPS().length&&!c.mgr&&ME&&REPS().indexOf(ME.name)>=0)c.mgr=ME.name;   /* 施工管理＝業者手配を行った人。空のときだけ、発注を作った人を入れる */
   oSel={}; if(quiet)return; save(); render();
   toast(p?`${no} を作って、工程（${f.kind}／${f.who||'業者未定'}）に紐づけた`
          :`${no} を作った。工程も1本できた（${f.kind}／${f.who||'業者未定'}）`, undo);
@@ -2862,6 +2889,7 @@ function newCaseForm(){
       <div><label class="fl">区分 ＊</label><select id="ncKind">${opts(KINDS,'')}</select></div>
       <div><label class="fl">間取り</label><select id="ncMadori"><option value="">（未設定）</option>${MADORI.map(x=>`<option>${x}</option>`).join('')}</select></div>
       <div><label class="fl">売上（税抜）</label><input type="number" id="ncSales" step="100" value=""></div>
+      ${REPS().length?`<div><label class="fl">営業担当<small style="font-weight:400">（室内確認・立会を行った人）</small></label>${repSel('','id="ncRep"')}</div>`:''}
       <div><label class="fl">解約日</label><input type="date" id="ncCancel"></div>
       <div><label class="fl">退去日</label><input type="date" id="ncOut"></div>
       <div><label class="fl">立会日</label><span style="display:flex;gap:6px"><input type="date" id="ncMeet"><input type="time" id="ncMeetT" style="width:110px" title="立会の時刻"></span></div>
@@ -2885,7 +2913,7 @@ function newCaseForm(){
     snap(); DB.seq++; const id='N'+DB.seq+DEV;
     DB.cases.unshift({id,client,prop,kind,addr:g('ncAddr').value.trim(),madori:g('ncMadori').value,
       kisan:g('ncKisan').value,want:g('ncWant').value,memo:g('ncMemo').value.trim(),keyInfo:g('ncKey').value.trim(),
-      cancelDate:g('ncCancel').value,outDate:g('ncOut').value,meetDate:g('ncMeet').value,meetTime:g('ncMeetT').value,meetKind:g('ncMeetK').value,propCode:g('ncCode').value.trim(),
+      cancelDate:g('ncCancel').value,outDate:g('ncOut').value,meetDate:g('ncMeet').value,meetTime:g('ncMeetT').value,meetKind:g('ncMeetK').value,propCode:g('ncCode').value.trim(),rep:g('ncRep')?g('ncRep').value:'',mgr:'',
       st:STATUS[0]||'受付',live:true,ord:'未',sales:+g('ncSales').value||0,add:0,
       bill:fMonth!=='すべて'&&fMonth!=='未設定'?fMonth+'-01':'',done:'',plan:'',report:'',photo:'未'});
     el.remove(); selCase=id; save(); render(); toast(`案件「${prop}」を作った`,undo); };
@@ -3743,6 +3771,15 @@ function usersLoad(){ if(!sb)return; sb.rpc('staff_users',{}).then(({data,error}
 function userSave(email,name,role,fin,msg){
   sb.rpc('staff_user_save',{p_email:email,p_name:name,p_role:role,p_fin:!!fin}).then(({error})=>{ if(error){ toast('保存できなかった（'+(error.message||error)+'）'); } else toast(msg||'保存した'); usersLoad(); });
 }
+/* 担当者の名前の一覧（案件の 営業担当・施工管理 に出す）。台帳にログインしない人も入れられる */
+function vReps(){
+  const ed=ME&&ME.role==='hq', n=DB.cases.filter(c=>c.live&&!c.rep).length;
+  return `<div class="card" style="max-width:860px;margin-top:12px"><h3 class="cph">担当者（営業担当・施工管理）</h3>
+    <p class="note" style="margin:0 0 8px">案件の「営業担当」「施工管理」で選ぶ名前。「、」で区切って入れる。台帳にログインしない人の名前も入れられる。<br>
+      <b>ここに名前があるあいだは、営業担当が空の案件は先に進められない</b>（ステータスの変更・見積の提出と受注・発注）。月次の「担当ごと」で、自分の分を見るには、利用者の名前と同じ名前にしておく。</p>
+    <div class="bar" style="margin:0;gap:8px"><input type="text" id="repList" value="${esc(REPS().join('、'))}" placeholder="例：山田、佐藤" style="flex:1;min-width:240px" ${ed?'':'disabled'}>${ed?'<button class="btn small primary" id="repSave">保存する</button>':''}</div>
+    ${REPS().length&&n?`<p class="note" style="margin:8px 0 0;color:var(--warn)">運用中の案件のうち、営業担当が空のもの：${n}件。案件ページの「案件情報」で入れてください。</p>`:''}</div>`;
+}
 function vUsers(){
   if(!(ME&&ME.role==='hq'))return '<p class="note">利用者の設定は、管理者だけが見られる。</p>';
   if(uList===null){ usersLoad(); return '<p class="note">読み込み中…</p>'; }
@@ -3997,7 +4034,7 @@ function vMaster0(){
   const q=mQ.toLowerCase();
   const oldN=DB.procs.filter(p=>p.kind&&PKINDS.indexOf(p.kind)<0).length;
   if(mTab==='事業者情報')return mBar(oldN)+vCo();
-  if(mTab==='利用者')return mBar(oldN)+vUsers();
+  if(mTab==='利用者')return mBar(oldN)+vUsers()+vReps();
   if(mTab==='通知')return mBar(oldN)+vNotify();
   if(mTab==='ステータス')return mBar(oldN)+vSts();
   if(mTab==='職種')return mBar(oldN)+vKinds();
@@ -4653,6 +4690,7 @@ function vCase(){
         ${F('区分',`<select data-cf="kind">${opts(KINDS,c.kind)}</select>`)}
         ${F('間取り',`<select data-cf="madori"><option value="">${mad.guess?'（推測を使う：'+esc(mad.v)+'）':'（未設定）'}</option>${MADORI.map(x=>`<option${x===c.madori?' selected':''}>${x}</option>`).join('')}</select>`)}
         ${F('ステータス',`<select data-cf="st">${opts(STATUS,c.st)}</select>`)}
+        ${REPS().length||c.rep||c.mgr?F('営業担当'+(c.rep?'':' <span style="color:var(--warn)">未入力</span>'),repSel(c.rep,'data-cf="rep" title="室内確認・立会を行った人"'))+F('施工管理',repSel(c.mgr,'data-cf="mgr" title="業者手配を行った人"')):''}
         ${F('鍵交換',`<select data-cf="keyx">${opts(['','有'],c.keyx||'')}</select>`)}${F('設備保証',`<select data-cf="warr">${opts(['','有'],c.warr||'')}</select>`)}
         ${F('依頼元の物件コード',T('propCode','依頼元の発注書と、このコードでくっつける'))}
         ${F('メモ（発注内容）',T('memo'),1)}</div></div>
@@ -5181,7 +5219,7 @@ function vPay0(){
 const PL_FY_START=5;
 const PL_COGS=['材料費（現場）','駐車場代（現場）'];
 const PL_SGA=['人件費（社内）','旅費交通費','燃料費','パーキング代','設備投資費','材料費（社内）','消耗品費','接待交際費','通信費','宣伝広告費','地代/家賃','保険','雇用保険・労災・所得税','福利厚生','減価償却費','その他'];
-let plFy=null, plSga=false, plMonth='', plAll=false;
+let plFy=null, plSga=false, plMonth='', plAll=false, plView='表', repBy='rep', repMonth='';
 /* 月次の科目：売上原価の内訳（人件費・外注は台帳から出すので固定）と販管費。設定（settings の pl_items）に保存。無ければ既定 */
 function plItems(){
   const d=DB.plItems, mk=(a,p)=>a.map((n,i)=>({id:p+i,name:n}));
@@ -5259,7 +5297,39 @@ function vPl(){
           <td class="r">${yen(s)}</td><td class="r">${k?yen(k):'<span style="color:var(--warn)">未入力</span>'}</td>
           <td class="r" style="color:${s-k<0?'var(--warn)':'inherit'}">${yen(s-k)}</td><td class="r" style="font-weight:700;color:${r!=null&&r<PL_LOW?'var(--warn)':'inherit'}">${r==null?'—':r.toFixed(1)+'%'}</td></tr>`; }).join('')}</tbody></table></div>`
       :'<p class="note" style="margin:0">この月に乗っている案件は無い。</p>'}</div>`; };
-  return `<div class="bar"><h2>月次</h2>
+  const viewSeg=`<span class="bseg"><button class="${plView==='表'?'on':''}" data-plview="表">月次の表</button><button class="${plView==='担当'?'on':''}" data-plview="担当">担当ごと</button></span>`;
+  if(plView==='担当'){
+    /* 担当ごとの売上・粗利（完工した月などの計上基準は、月次の表と同じ）。管理者は全員、ほかの人は自分の分だけ */
+    const hq=ME&&ME.role==='hq', me=(ME&&ME.name)||'', NONE='（未設定）';
+    const who=c=>(repBy==='rep'?c.rep:c.mgr)||NONE;
+    const R={}; DB.cases.forEach(c=>{ const m=mOf(c); if(!agg[m])return; const w=who(c); if(!hq&&w!==me)return; const r=R[w]=R[w]||{t:{s:0,c:0,n:0},m:{}}; const x=r.m[m]=r.m[m]||{s:0,c:0,n:0}, s=salesEx(c), k=costOf(c.id);
+      x.s+=s; x.c+=k; x.n++; r.t.s+=s; r.t.c+=k; r.t.n++; });
+    const names=REPS().filter(n=>R[n]).concat(Object.keys(R).filter(n=>REPS().indexOf(n)<0&&n!==NONE).sort()).concat(R[NONE]?[NONE]:[]);
+    if(!repMonth||!agg[repMonth])repMonth=agg[nowM]?nowM:MS[0];
+    const gp=x=>x.s-x.c, rate=x=>x.s?((x.s-x.c)/x.s*100).toFixed(1)+'%':'—', low=x=>x.s>0&&(x.s-x.c)/x.s*100<PL_LOW;
+    const tot=m=>{ const t={s:0,c:0,n:0}; names.forEach(n=>{ const x=m?R[n].m[m]:R[n].t; if(x){ t.s+=x.s; t.c+=x.c; t.n+=x.n; } }); return t; };
+    const mcell=(x,m)=>`<td class="r${m===repMonth?' sel':''}${m===nowM?' cur':''}" data-repm="${m}">${x&&x.n?`<span class="v">${num(x.s)}</span><small class="${low(x)?'low':''}">${num(gp(x))}</small>`:'<span class="z">—</span>'}</td>`;
+    const mrow=n=>{ const x=R[n].m[repMonth]||{s:0,c:0,n:0}; return `<tr><td>${n===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(n)}</td><td class="r">${x.n||'—'}</td><td class="r">${yen(x.s)}</td><td class="r">${yen(x.c)}</td><td class="r" style="color:${gp(x)<0?'var(--warn)':'inherit'}">${yen(gp(x))}</td><td class="r" style="font-weight:700;color:${low(x)?'var(--warn)':'inherit'}">${rate(x)}</td></tr>`; };
+    const mt=tot(repMonth), yt=tot('');
+    const list=DB.cases.filter(c=>mOf(c)===repMonth&&(hq||who(c)===me)).map(c=>({c,s:salesEx(c),k:costOf(c.id)})).sort((a,b)=>who(a.c).localeCompare(who(b.c),'ja')||b.s-a.s);
+    return `<div class="bar"><h2>月次</h2>${viewSeg}
+        <button class="btn small" data-plfy="-1" title="前の年度">◀</button><b style="font-size:14px">${plFy}年度</b><span class="note" style="margin:0">（${plFy}年${PL_FY_START}月〜${plFy+1}年${PL_FY_START-1}月）</span><button class="btn small" data-plfy="1" title="次の年度">▶</button>
+        <span class="bseg"><button class="${repBy==='rep'?'on':''}" data-repby="rep">営業担当</button><button class="${repBy==='mgr'?'on':''}" data-repby="mgr">施工管理</button></span>
+        <span class="grow"></span><span class="note" style="margin:0">${hq?'管理者：全員の分が見える':'自分の分だけが見える'}　計上：${DB.basis==='請求'?'請求月':'完工した月'}</span></div>
+      ${names.length?`<div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${repMonth.slice(0,4)}年${+repMonth.slice(5,7)}月　${repBy==='rep'?'営業担当':'施工管理'}ごと</h3><span class="note" style="margin:0">下の年度の表で月を押すと、その月に変わる</span></div>
+        <div class="tw" style="max-height:none"><table id="repMonthT"><thead><tr><th>担当</th><th class="r">件数</th><th class="r">売上（税抜）</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th></tr></thead><tbody>
+          ${names.map(mrow).join('')}${names.length>1?`<tr class="sum"><td><b>合計</b></td><td class="r"><b>${mt.n}</b></td><td class="r"><b>${yen(mt.s)}</b></td><td class="r"><b>${yen(mt.c)}</b></td><td class="r"><b>${yen(gp(mt))}</b></td><td class="r"><b>${rate(mt)}</b></td></tr>`:''}</tbody></table></div></div>
+      <div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${plFy}年度　${repBy==='rep'?'営業担当':'施工管理'}ごと</h3><span class="note" style="margin:0">上の数字＝売上、下の小さい数字＝粗利（税抜・円）。粗利率が ${PL_LOW}% 未満は赤</span></div>
+        <div class="plw"><table class="plt" id="repYearT"><thead><tr><th class="g">担当</th>${MS.map(m=>`<th class="r${m===repMonth?' sel':''}${m===nowM?' cur':''}" data-repm="${m}">${m.slice(5,7)==='01'||m===MS[0]?`<small>${m.slice(0,4)}年</small>`:''}${+m.slice(5,7)}月</th>`).join('')}<th class="r ptot">年度の売上</th><th class="r ptot">粗利</th><th class="r ptot">粗利率</th><th class="r ptot">件数</th></tr></thead><tbody>
+          ${names.map(n=>`<tr><td class="g">${n===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(n)}</td>${MS.map(m=>mcell(R[n].m[m],m)).join('')}<td class="r ptot"><span class="v">${num(R[n].t.s)}</span></td><td class="r ptot"><span class="v">${num(gp(R[n].t))}</span></td><td class="r ptot" style="font-weight:700;color:${low(R[n].t)?'var(--warn)':'inherit'}">${rate(R[n].t)}</td><td class="r ptot">${R[n].t.n}</td></tr>`).join('')}
+          ${names.length>1?`<tr class="band gross"><td class="g">合計</td>${MS.map(m=>mcell(tot(m),m)).join('')}<td class="r ptot"><span class="v">${num(yt.s)}</span></td><td class="r ptot"><span class="v">${num(gp(yt))}</span></td><td class="r ptot">${rate(yt)}</td><td class="r ptot">${yt.n}</td></tr>`:''}</tbody></table></div></div>
+      <div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${repMonth.slice(0,4)}年${+repMonth.slice(5,7)}月の案件　${list.length}件</h3></div>
+        ${list.length?`<div class="tw" style="max-height:420px"><table><thead><tr><th>${repBy==='rep'?'営業担当':'施工管理'}</th><th>物件</th><th>依頼元</th><th>状態</th><th class="r">売上</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th></tr></thead><tbody>
+          ${list.map(({c,s,k})=>`<tr><td>${who(c)===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(who(c))}</td><td><a class="cplink" data-cpage="${c.id}">${esc(c.prop||'（物件未入力）')}</a></td><td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td><span class="st ${stCls(c.st)}">${esc(c.st)}</span></td>
+            <td class="r">${yen(s)}</td><td class="r">${yen(k)}</td><td class="r" style="color:${s-k<0?'var(--warn)':'inherit'}">${yen(s-k)}</td><td class="r">${s?((s-k)/s*100).toFixed(1)+'%':'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:0">この月の案件は無い。</p>'}</div>`
+      :`<div class="card empty">${hq?'この年度に、数える案件が無い。':`この年度に、${esc(me||'あなた')} さんが${repBy==='rep'?'営業担当':'施工管理'}の案件は無い。`}<br>担当は、案件ページの「案件情報」で入れる。担当者の名前の一覧は、設定 →「利用者」で決める。</div>`}`;
+  }
+  return `<div class="bar"><h2>月次</h2>${viewSeg}
       <button class="btn small" data-plfy="-1" title="前の年度">◀</button><b style="font-size:14px">${plFy}年度</b><span class="note" style="margin:0">（${plFy}年${PL_FY_START}月〜${plFy+1}年${PL_FY_START-1}月）</span><button class="btn small" data-plfy="1" title="次の年度">▶</button>
       <span class="grow"></span><span class="note" style="margin:0">計上基準</span>
       <select id="basisSel" title="売上をどの日付で月に乗せるか">${optsL(['完工','請求'],DB.basis,{'完工':'計上：完工基準','請求':'計上：請求月基準'})}</select></div>
@@ -5832,6 +5902,10 @@ document.addEventListener('click',e=>{
     const vr=tab==='vendor'&&!vpId&&t.closest&&t.closest('tr[data-vp]'); if(vr&&!t.closest('button,a,input,select')){ const v=DB.vendors.find(x=>x.name===vr.dataset.vn); if(v){ if(!v.id){ toast('保存中。少し待ってから開いてください'); return; } vpId=v.id; vpTab='基本情報'; render(); window.scrollTo(0,0); } return; } }
   if(e.target.dataset&&e.target.dataset.plall){ plAll=e.target.dataset.plall==='1'; render(); return; }
   if(e.target.dataset&&e.target.dataset.plsga){ plSga=e.target.dataset.plsga==='1'; render(); return; }
+  if(e.target.dataset&&e.target.dataset.plview){ plView=e.target.dataset.plview; render(); return; }
+  if(e.target.dataset&&e.target.dataset.repby){ repBy=e.target.dataset.repby; render(); return; }
+  { const rm=e.target.closest&&e.target.closest('[data-repm]'); if(rm){ repMonth=rm.dataset.repm; render(); return; } }
+  if(e.target.id==='repSave'){ const v=(document.getElementById('repList').value||'').split(/[、,，\n]/).map(x=>x.trim()).filter(Boolean); DB.reps=[...new Set(v)]; save(); render(); toast(DB.reps.length?`担当者を保存した（${DB.reps.join('・')}）`:'担当者の一覧を空にした'); return; }
   if(e.target.dataset&&e.target.dataset.plfy){ plFy=(plFy||+THIS_M.slice(0,4))+(+e.target.dataset.plfy); render(); return; }
   if(e.target.id==='menuFold'){ const on=document.body.classList.toggle('slim'); try{ localStorage.setItem('aw-slim',on?'1':''); }catch(x){} render(); return; }
   const t=e.target.closest('#tabs button'); if(t){tab=t.dataset.t;pendStart=null;render();return;}
