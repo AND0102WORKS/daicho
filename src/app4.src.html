@@ -368,6 +368,8 @@ a.cplink:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .cfv{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 8px;background:#E2DFD6;color:#55616B}.cfv.on{background:#17683a;color:#fff}
 .cft{width:100%;border-collapse:collapse;table-layout:fixed}.cft td{padding:5px 10px;border-top:1px solid var(--line);font-size:12.5px}.cft .cfn{width:100%;height:28px;font-size:12.5px}.cft .cfk{height:28px;font-size:12px;color:var(--sub)}
 .cfe{padding:8px 14px;font-size:12px;color:var(--sub)}
+table.aft td{vertical-align:middle;font-size:12.5px}table.aft .afi{height:28px;font-size:12.5px}table.aft tr.afdone td{opacity:.55}
+.afal{font-size:12px;color:var(--sub)}.afal.warn{color:#8A5A00;font-weight:700}.afal.ng{color:var(--warn);font-weight:800}
 select.fsel{height:32px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid var(--line);padding:0 8px;background:#F1EFE9;color:#55616B}select.fsel.on{background:#E3F4EA;color:#17683a;border-color:#9CCDB0}
 .phsep{color:#99a;margin:0 -2px}.phths{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
 .phth{width:92px;height:92px;border:1px solid var(--line);border-radius:6px;background:#EEECE6;overflow:hidden;cursor:pointer;display:block}.phth img{width:100%;height:100%;object-fit:cover;display:block}.phth:hover{outline:2px solid var(--acc)}
@@ -608,6 +610,8 @@ const TABLES={
   invoices:{cols:['id','org','who','kind','month','period_from','period_to','items','subtotal','tax','total','taxable','inv','st','issued_at','confirmed_at','paid_date'],
           map:{from:'period_from',to:'period_to',issuedAt:'issued_at',confirmedAt:'confirmed_at',paidDate:'paid_date'}, dates:['period_from','period_to','paid_date'], bools:['taxable'], ts:['issued_at','confirmed_at']},
   /* 顧客への請求書（台帳で作る）。作った時点の中身（items）を写して固定する */
+  afters:{cols:['id','org','case_id','kind','note','recv_date','contact_date','due_date','st','done_date','rep','by'],
+          map:{case:'case_id',recv:'recv_date',contact:'contact_date',due:'due_date',done:'done_date'}, dates:['recv_date','contact_date','due_date','done_date'], bools:[]},
   bills:{cols:['id','org','no','client','client_id','month','period_from','period_to','items','subtotal','tax','total','issued_date','due_date','st','paid_date','paid_amt','memo'],
           map:{clientId:'client_id',from:'period_from',to:'period_to',issued:'issued_date',due:'due_date',paidDate:'paid_date',paidAmt:'paid_amt'}, dates:['period_from','period_to','issued_date','due_date','paid_date'], bools:[]},
 };
@@ -650,7 +654,7 @@ const vendorLink=v=>v&&v.token?siteBase()+'me.html?t='+v.token:'';
 const orderLink=o=>o&&o.token?siteBase()+'order.html?t='+o.token:'';
 function copyText(t,msg){ navigator.clipboard.writeText(t).then(()=>toast(msg||'コピーした')).catch(()=>prompt('コピーできなかった。手で選んでコピー：',t)); }
 let recLast={};   /* 'table:id' → sig。変わった行を見つけるため */
-const COLS={cases:1,procs:1,lines:1,orders:1,vendors:1,clients:1,prices:1,reports:1,invoices:1,bills:1};
+const COLS={cases:1,procs:1,lines:1,orders:1,vendors:1,clients:1,prices:1,reports:1,invoices:1,bills:1,afters:1};
 function rememberAll(){ recLast={}; Object.keys(COLS).forEach(t=>(DB[t]||[]).forEach(r=>{ if(r.id)recLast[t+':'+r.id]=sig(r); })); kvSaved=kvFlat(); }
 /* 入金・支払済・休み・計上基準・見送り：最後に保存した値（キーごと）。
    全件をまとめて書くと、古い画面の人が他の人の入力を古い値で上書きしてしまうので、変わったキーだけ書く */
@@ -684,10 +688,10 @@ async function offDecide(who,month,ok){
   return true;
 }
 async function dbLoad(){
-  const [cases,procs,lines,orders,vendors,clients,prices,recv,paid,off,settings,reports,invoices,bills]=await Promise.all([
+  const [cases,procs,lines,orders,vendors,clients,prices,recv,paid,off,settings,reports,invoices,bills,afters]=await Promise.all([
     fetchAll('cases'),fetchAll('procs'),fetchAll('lines'),fetchAll('orders'),fetchAll('vendors'),fetchAll('clients'),fetchAll('prices'),
     fetchAll('receipts'),fetchAll('payments'),fetchAll('days_off'),fetchAll('settings'),
-    fetchAll('reports').catch(()=>[]),fetchAll('invoices').catch(()=>[]),fetchAll('bills').catch(()=>[])]);
+    fetchAll('reports').catch(()=>[]),fetchAll('invoices').catch(()=>[]),fetchAll('bills').catch(()=>[]),fetchAll('afters').catch(()=>[])]);   /* 表がまだ無い DB でも台帳は開けるように */
   /* 業者への通知：通知を受け取る端末の数（業者ごと）と、知らせた記録。表がまだ無い DB でも台帳は開けるように */
   let pushRows=[], nlog=[]; try{ pushRows=await fetchAll('vendor_push','vendor_id'); }catch(e){} try{ nlog=await fetchAll('notify_log'); }catch(e){}
   /* 振込先：経理の印（profiles.fin）のある人だけが読める表。印が無ければ DB が1行も返さない */
@@ -695,7 +699,7 @@ async function dbLoad(){
   DB={cases:cases.map(r=>rowToRec('cases',r)),procs:procs.map(r=>rowToRec('procs',r)),lines:lines.map(r=>rowToRec('lines',r)),
       orders:orders.map(r=>rowToRec('orders',r)),vendors:vendors.map(r=>rowToRec('vendors',r)),clients:clients.map(r=>rowToRec('clients',r)),
       prices:prices.map(r=>rowToRec('prices',r)),
-      reports:reports.map(r=>rowToRec('reports',r)),invoices:invoices.map(r=>rowToRec('invoices',r)),bills:bills.map(r=>rowToRec('bills',r)),
+      reports:reports.map(r=>rowToRec('reports',r)),invoices:invoices.map(r=>rowToRec('invoices',r)),bills:bills.map(r=>rowToRec('bills',r)),afters:afters.map(r=>rowToRec('afters',r)),
       recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0};
   DB.pushN={}; pushRows.forEach(r=>{ DB.pushN[r.vendor_id]=(DB.pushN[r.vendor_id]||0)+1; }); DB.nlog=nlog;
   DB.bank={}; bankRows.forEach(r=>{ if(r.bank)DB.bank[r.vendor_id]=r.bank; });
@@ -731,7 +735,7 @@ function migrate(){
     if(c.st==='新規案件')c.st='受付'; });   /* v4 の状態一覧に「新規案件」は無い */
 }
 function reset(){ toast('v4 では「元データに戻す」は無い（データベースが正）'); }
-function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
+function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],afters:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
 
 /* ---- 保存：変わった行だけ ---- */
 function senRefresh(){ M.senzoku.length=0; DB.vendors.filter(v=>v.sched===true).forEach(v=>M.senzoku.push(v.name)); }
@@ -1136,6 +1140,107 @@ const meetLabel=c=>c&&(c.meetDate||c.meetKind)?[c.meetKind||'',c.meetDate?md(c.m
 let STAFFN=null, staffnBusy=false;
 function staffnLoad(force){ if(!sb||staffnBusy||(STAFFN&&!force))return; staffnBusy=true;
   sb.rpc('staff_names',{}).then(({data})=>{ staffnBusy=false; STAFFN=Array.isArray(data)?data.filter(Boolean):[]; renderSoon(); },()=>{ staffnBusy=false; STAFFN=STAFFN||[]; }); }
+/* ================= アフター対応（手直し・入居中修繕） =================
+   手直し＝元の案件にぶら下げる（費用は元の案件の原価に乗る）。入居中修繕＝新しい案件を立てて、それにぶら下げる。
+   先延ばしにしないように、左のメニューに一覧を出し、終わっていない件数を数字で出す。
+   目安：連絡が来てから1日以内に、こちらから最初の連絡をする（contact）。過ぎたら赤。 */
+/* アフター対応のステータス（案件のステータスとは別）。上から順に進む。「報告済み」「見送り」で閉じる（一覧から消える） */
+const AF_KINDS=['手直し','入居中修繕'], AF_STS=['受付','1次連絡済み','日程調整中','日程調整済み','対応中','対応済み','報告済み','見送り'], AF_CLOSED=['報告済み','見送り'], AF_FIXED=['対応済み','報告済み'];
+const afClosed=a=>AF_CLOSED.indexOf(a.st)>=0;
+let afMine=false, afShowDone=false, afKindF='すべて';
+const afList=()=>Array.isArray(DB.afters)?DB.afters:[];
+const afOpen=()=>afList().filter(a=>!afClosed(a));
+const afDays=(a,b)=>{ if(!a)return null; const d=Math.round((new Date((b||fmtD(new Date()))+'T00:00:00')-new Date(a+'T00:00:00'))/864e5); return isNaN(d)?null:d; };
+/* いま気をつけること：lv＝ng（赤）／warn（黄）／''。 */
+function afAlert(a){
+  if(afClosed(a))return {lv:'',t:''};
+  const today=fmtD(new Date()), d=afDays(a.recv);
+  if(a.st==='受付'||!a.contact)return d!=null&&d>=1?{lv:'ng',t:`最初の連絡がまだ（連絡が来てから${d}日）`}:{lv:'warn',t:'今日中に、最初の連絡をする'};
+  if(a.st==='対応済み')return {lv:'warn',t:'依頼元へ報告して「報告済み」にする'};
+  if(a.due&&a.due<today)return {lv:'ng',t:`期限を${afDays(a.due)}日過ぎている`};
+  if(a.st==='1次連絡済み')return {lv:'warn',t:'日程の調整を始める'};
+  if(a.st==='日程調整中')return {lv:'warn',t:'日程を決めて、業者を手配する'};
+  if(a.st==='日程調整済み')return {lv:'',t:'対応の日を待つ（当日になったら「対応中」）'};
+  return {lv:'',t:'終わったら「対応済み」にする'};
+}
+/* ステータスを変えると、日付も付いてくる：受付より先へ進めたら「最初の連絡」、対応済み・報告済みにしたら「対応した日」 */
+function afSet(id,f,v){ const a=afList().find(x=>x.id===id); if(!a)return; snap('after:'+id+':'+f); a[f]=v; const today=fmtD(new Date());
+  if(f==='contact'&&v&&a.st==='受付')a.st='1次連絡済み';
+  if(f==='st'){ if(v!=='受付'&&v!=='見送り'&&!a.contact)a.contact=today; if(AF_FIXED.indexOf(v)>=0){ if(!a.done)a.done=today; } else a.done=''; }
+  save(); }
+function afRows(list,inCase){
+  const ro=!ME||ME.role==='viewer';
+  return list.map(a=>{ const c=DB.cases.find(x=>x.id===a.case)||{}, al=afAlert(a), d=afDays(a.recv,a.done||'');
+    return `<tr data-af="${esc(a.id)}" class="${afClosed(a)?'afdone':''}"><td><span class="cl" style="background:${a.kind==='手直し'?'#F3D9B0':'#CFE0F2'}">${esc(a.kind)}</span></td>
+      ${inCase?'':`<td><a class="cplink" data-cpage="${esc(a.case)}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a><small class="tx">${esc(c.client||'')}</small></td>`}
+      <td>${ro?esc(a.note||''):`<input type="text" class="afi" data-aff="note" value="${esc(a.note||'')}" placeholder="内容" style="width:100%;min-width:160px">`}</td>
+      <td style="white-space:nowrap">${md(a.recv)||'—'}<small class="tx">${d==null?'':a.done?`${d}日で対応`:`${d}日経過`}</small></td>
+      <td style="white-space:nowrap">${a.contact?md(a.contact):ro?'—':`<button class="btn small ${al.lv==='ng'?'danger':''}" data-afcontact="${esc(a.id)}" title="依頼元・入居者へ、最初の連絡をした">連絡した</button>`}</td>
+      <td>${ro?(md(a.due)||'—'):`<input type="date" class="afi" data-aff="due" value="${esc(a.due||'')}" style="width:132px">`}</td>
+      <td>${ro?esc(a.rep||''):repSel(a.rep,'class="afi" data-aff="rep" style="width:96px"')}</td>
+      <td>${ro?esc(a.st):`<select class="afi" data-aff="st">${opts(AF_STS,a.st)}</select>`}</td>
+      <td class="afal ${al.lv}">${esc(al.t)}</td>
+      <td style="white-space:nowrap">${inCase||afClosed(a)||a.st==='対応済み'?'':`<button class="btn small" data-afgo="${esc(a.case)}" title="この案件の「工程」を開いて、業者を手配する">手配する</button> `}${ro?'':`<button class="x" data-afdel="${esc(a.id)}" title="この行を消す">×</button>`}</td></tr>`; }).join('');
+}
+const afHead=inCase=>`<thead><tr><th style="width:92px">種類</th>${inCase?'':'<th>物件</th>'}<th>内容</th><th style="width:96px">連絡の来た日</th><th style="width:86px">最初の連絡</th><th style="width:140px">期限</th><th style="width:104px">担当</th><th style="width:128px">ステータス</th><th>次にやること</th><th style="width:${inCase?44:136}px"></th></tr></thead>`;
+function vAfter(){
+  const me=(ME&&ME.name)||'', all=afList();
+  let list=all.filter(a=>(afShowDone||!afClosed(a))&&(afKindF==='すべて'||a.kind===afKindF)&&(!afMine||a.rep===me));
+  const rank=a=>afClosed(a)?9:({ng:0,warn:1,'':2})[afAlert(a).lv];
+  list=list.slice().sort((a,b)=>rank(a)-rank(b)||String(a.recv||'9').localeCompare(String(b.recv||'9')));
+  const op=afOpen(), ng=op.filter(a=>afAlert(a).lv==='ng').length, noc=op.filter(a=>a.st==='受付'||!a.contact).length;
+  return `<div class="bar"><h2>アフター対応</h2><span class="note" style="margin:0">手直し・入居中修繕。先延ばしにしないための一覧</span><span class="grow"></span>
+      <span class="bseg">${['すべて'].concat(AF_KINDS).map(k=>`<button class="${afKindF===k?'on':''}" data-afkind="${k}">${k}</button>`).join('')}</span>
+      <label style="font-size:12.5px"><input type="checkbox" id="afMine" ${afMine?'checked':''}> 自分の担当だけ</label>
+      <label style="font-size:12.5px"><input type="checkbox" id="afDone" ${afShowDone?'checked':''}> 済んだものも見る</label>
+      ${ME&&ME.role!=='viewer'?'<button class="btn primary" id="afAdd">＋ アフター対応を足す</button>':''}</div>
+    <div class="kpi"><div class="k"><small>終わっていない</small><b>${op.length}件</b></div>
+      <div class="k${noc?' warnk':''}"><small>最初の連絡がまだ</small><b style="color:${noc?'var(--warn)':'inherit'}">${noc}件</b></div>
+      <div class="k${ng?' warnk':''}"><small>遅れている（赤）</small><b style="color:${ng?'var(--warn)':'inherit'}">${ng}件</b></div>
+      <div class="k"><small>手直し／入居中修繕</small><b>${op.filter(a=>a.kind==='手直し').length}／${op.filter(a=>a.kind!=='手直し').length}</b></div></div>
+    ${list.length?`<div class="tw" style="max-height:none"><table class="aft" id="afT">${afHead(false)}<tbody>${afRows(list,false)}</tbody></table></div>`
+      :`<div class="card empty">${all.length?'いま、終わっていないアフター対応は無い。':'アフター対応は、まだ1件も無い。'}<br>依頼元から手直し・入居中修繕の連絡が来たら、右上の「＋ アフター対応を足す」で入れる。</div>`}
+    <p class="note" style="margin:8px 0 0">目安：連絡が来てから<b>1日以内</b>に、依頼元・入居者へ最初の連絡をする（「連絡した」を押す）。過ぎると赤になる。手直しの費用は、元の案件の原価に乗る。</p>`;
+}
+/* 足す：手直し＝元の案件を選ぶ／入居中修繕＝新しい案件を立てる（同じ物件の前の案件があれば、住所・鍵情報などを写す） */
+function afAddForm(cid0){
+  const el=document.createElement('div'); el.className='ask'; let kind='手直し';
+  const live=DB.cases.slice().sort((a,b)=>String(b.id).localeCompare(String(a.id)));
+  const afLabel=c=>`${c.prop||''}　〔${c.id||''}〕`, pick=v=>{ v=String(v||'').trim(); const m=/〔([^〕]+)〕\s*$/.exec(v); return (m&&DB.cases.find(x=>x.id===m[1]))||live.find(x=>(x.prop||'')===v)||null; };
+  const draw=()=>{ el.innerHTML=`<div class="dlg" style="max-width:580px"><h4>アフター対応を足す</h4>
+    <div class="fg">
+      <div class="full"><label class="fl">種類</label><span class="bseg">${AF_KINDS.map(k=>`<button type="button" class="${kind===k?'on':''}" data-afk="${k}">${k}</button>`).join('')}</span>
+        <span class="note" style="margin:0 0 0 8px">${kind==='手直し'?'納めた工事の不具合・やり残し。元の案件にぶら下げる':'入居中の故障など。新しい案件を立てる'}</span></div>
+      <div class="full"><label class="fl">${kind==='手直し'?'元の案件 ＊':'前の案件から写す（同じ物件の案件があれば選ぶ。住所・鍵情報・間取りを写す）'}</label>
+        <input type="text" id="afCaseQ" list="afCaseL" placeholder="物件名で探す" value="${cid0?esc(afLabel(DB.cases.find(x=>x.id===cid0)||{})):''}" autocomplete="off">
+        <datalist id="afCaseL">${live.slice(0,600).map(c=>`<option value="${esc(afLabel(c))}">${esc(c.client||'')}　${esc(c.st||'')}${c.done?'　完了 '+md(c.done):''}</option>`).join('')}</datalist></div>
+      ${kind==='入居中修繕'?`<div class="full"><label class="fl">物件名・号室 ＊</label><input type="text" id="afProp" placeholder="例：コンシェリア恵比寿 102"></div>
+        <div><label class="fl">顧客 ＊</label><select id="afClient">${opts(CLIENTS(),'','（選ぶ）')}</select></div>`:''}
+      <div class="full"><label class="fl">内容 ＊</label><input type="text" id="afNote" placeholder="例：浴室のコーキングが切れている／エアコンが動かない"></div>
+      <div><label class="fl">連絡の来た日</label><input type="date" id="afRecv" value="${fmtD(new Date())}"></div>
+      <div><label class="fl">期限</label><input type="date" id="afDue"></div>
+      <div><label class="fl">担当</label>${repSel((ME&&ME.name)||'','id="afRep"')}</div>
+    </div>
+    <p class="note" id="afErr" style="color:var(--warn);margin:8px 0 0"></p>
+    <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes">足す</button></div></div>`;
+    const q=el.querySelector('#afCaseQ'), sync=()=>{ if(kind!=='入居中修繕')return; const c=pick(q.value); if(c){ const p=el.querySelector('#afProp'), cl=el.querySelector('#afClient'); if(p&&!p.value)p.value=c.prop||''; if(cl&&!cl.value)cl.value=c.client||''; } };
+    q.addEventListener('change',sync); sync(); };
+  el.addEventListener('click',e=>{ const t=e.target;
+    if(t.dataset.afk){ kind=t.dataset.afk; draw(); return; }
+    if(t.id==='askNo'){ el.remove(); return; }
+    if(t.id==='askYes'){ const g=id=>el.querySelector('#'+id), err=m=>{ g('afErr').textContent=m; };
+      const src=pick(g('afCaseQ').value), note=g('afNote').value.trim();
+      if(!note)return err('内容を入れてください');
+      let cid='';
+      if(kind==='手直し'){ if(!src)return err('元の案件を、候補から選んでください'); cid=src.id; snap(); }
+      else { const prop=g('afProp').value.trim(), client=g('afClient').value; if(!prop||!client)return err('物件名・号室と、顧客を入れてください');
+        snap(); DB.seq++; cid='N'+DB.seq+DEV;
+        DB.cases.unshift({id:cid,client,prop,kind:KINDS.indexOf('入居中修繕')>=0?'入居中修繕':(KINDS[0]||''),addr:src?src.addr||'':'',keyInfo:src?src.keyInfo||'':'',madori:src?src.madori||'':'',propCode:src?src.propCode||'':'',
+          memo:note,rep:g('afRep').value||'',mgr:'',st:STATUS[0]||'受付',live:true,ord:'未',sales:0,add:0,bill:'',done:'',plan:'',report:'',photo:'未',kisan:'',want:g('afDue').value||''}); }
+      DB.afters=afList(); DB.afters.push({id:'AF'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)+DEV,case:cid,kind,note,recv:g('afRecv').value||fmtD(new Date()),contact:'',due:g('afDue').value||'',st:'受付',done:'',rep:g('afRep').value||'',by:(ME&&ME.name)||''});
+      el.remove(); save(); render(); toast(kind==='手直し'?'手直しを足した':'入居中修繕の案件を立てて、アフター対応に足した',undo); } });
+  document.body.appendChild(el); draw();
+}
 /* 事故・苦情の記録（案件ごと。[{d:日付,k:種類,t:内容,by:入れた人}]）。月次の「担当ごと」で件数を数える */
 const TR_KINDS=['事故','苦情','その他'];
 const troublesOf=c=>Array.isArray(c&&c.troubles)?c.troubles:[];
@@ -2661,7 +2766,7 @@ function orderSheet(oid){
   window.addEventListener('focus',chk);
 })();
 /* ================= tabs ================= */
-const TABS=[['ledger','案件台帳'],['order','見積・発注'],['proc','工程を組む'],['board','手配ボード'],['kanko','完工予定'],['insp','検査カレンダー'],
+const TABS=[['ledger','案件台帳'],['order','見積・発注'],['proc','工程を組む'],['board','手配ボード'],['kanko','完工予定'],['insp','検査カレンダー'],['after','アフター対応'],
             ['bill','請求'],['pay','支払'],['pl','月次'],['vendor','協力業者'],['client','顧客'],['master','設定'],['check','要確認']];
 let tab='ledger', selCase=null, selProc=null;
 let fClient='すべて', fMonth='すべて', fStatus='すべて', fQ='', bMonth=THIS_M, kMonth=THIS_M;
@@ -2703,6 +2808,7 @@ const TABIC={
   proc:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h6M11 17.5h6"/>',
   board:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="10" rx="1.5"/><rect x="16" y="4" width="5" height="13" rx="1.5"/>',
   kanko:'<path d="M5 21V4"/><path d="M5 5h11l-2 3.5 2 3.5H5"/>',
+  after:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2-2z"/>',
   insp:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 15.5l2.5 2.5 4.5-4.5"/>',
   bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8l2.5 3.5L14.5 8M12 11.5V16M9.5 12.5h5M9.5 14.5h5"/>',
   pay:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/>',
@@ -2719,7 +2825,7 @@ function renderTabs(){
   issues().forEach(i=>{const c=B[i.c]; if(c&&c.live)seen.add(i.k+'|'+i.c);});
   const n=seen.size;
   document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>
-    `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}</button>`).join('');
+    `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}${k==='after'&&afOpen().length?`<i class="bdg">${afOpen().length}</i>`:''}</button>`).join('');
   const slim=document.body.classList.contains('slim'), mf=document.getElementById('menuFold'); if(mf){ mf.textContent=slim?'≫':'≪ メニューをたたむ'; mf.title=slim?'メニューを開く':'メニューをたたんで、画面を広く使う'; }
   document.getElementById('src').innerHTML=(HIDE?'':`<button class="btn small" id="hideOn" title="押した時点にある案件をすべて画面から隠す。データは消えない。このブラウザだけ">今までの案件を隠す</button><br>`)+
     `運用中 ${DB.cases.filter(c=>c.live).length} 件／過去 ${DB.cases.filter(c=>!c.live).length} 件／工程 ${DB.procs.length} 件`+
@@ -4704,6 +4810,9 @@ function vCase(){
         ${F('売上（税抜）',`<input type="number" data-cf="sales" value="${c.sales||0}" step="100">`)}${F('追加受注（税抜）',`<input type="number" data-cf="add" value="${c.add||0}" step="100">`)}
         ${F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`)}${F('報告日',D('report'))}</div>
         <p class="note" style="margin:10px 0 0">案件の番号 ${esc(c.id)}${c.caseNo||c.recv?'　受注受付 '+esc(c.caseNo||c.recv):''}　変えた瞬間に保存される。</p></div>
+      <div class="card" id="afCard"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">アフター対応（手直し・入居中修繕）</h3><span class="note" style="margin:0">${afList().filter(a=>a.case===c.id).length?afList().filter(a=>a.case===c.id).length+'件':'なし'}</span><span class="grow"></span>
+          ${ME&&ME.role!=='viewer'?`<button class="btn small" data-afnew="${esc(c.id)}">＋ 手直しを足す</button>`:''}</div>
+        ${afList().filter(a=>a.case===c.id).length?`<div class="tw" style="max-height:none"><table class="aft">${afHead(true)}<tbody>${afRows(afList().filter(a=>a.case===c.id),true)}</tbody></table></div>`:'<p class="note" style="margin:0">この案件に、依頼元から手直しの連絡が来たら、ここから足す。左のメニューの「アフター対応」に並ぶ。</p>'}</div>
       <div class="card" id="trCard"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">事故・苦情</h3><span class="note" style="margin:0">${troublesOf(c).length?troublesOf(c).length+'件':'記録なし'}</span><span class="grow"></span><span class="note" style="margin:0">この現場で起きた事故・苦情を残す。月次の「担当ごと」で件数が出る</span></div>
         ${troublesOf(c).length?`<table class="cft" style="margin-bottom:8px"><tbody>${troublesOf(c).map((x,i)=>`<tr><td style="width:70px">${md(x.d)||'—'}</td><td style="width:70px"><b style="color:var(--warn)">${esc(x.k||'')}</b></td><td>${esc(x.t||'')}</td><td style="width:110px">${esc(x.by||'')}</td><td style="width:60px">${ME&&ME.role!=='viewer'?`<button class="btn small danger" data-trdel="${i}">外す</button>`:''}</td></tr>`).join('')}</tbody></table>`:''}
         ${ME&&ME.role!=='viewer'?`<div class="bar" style="margin:0;gap:6px"><input type="date" id="trD" value="${fmtD(new Date())}"><select id="trK">${opts(TR_KINDS,'苦情')}</select><input type="text" id="trT" placeholder="内容（例：近隣から騒音の苦情。作業時間を変更して対応）" style="flex:1;min-width:240px"><button class="btn small" id="trAdd">記録する</button></div>`:''}</div>`;
@@ -5310,13 +5419,13 @@ function vPl(){
     const hq=ME&&ME.role==='hq', me=(ME&&ME.name)||'', NONE='（未設定）';
     const who=c=>(repBy==='rep'?c.rep:c.mgr)||NONE;
     /* 評価の数字：b＝実行予算 − 実際原価（プラス＝予算より安く収めた）／wn＝完了希望日のある完工済みの件数、wo＝そのうち期日までに完工した件数／tr＝事故・苦情の件数 */
-    const Z=()=>({s:0,c:0,n:0,b:0,wn:0,wo:0,tr:0});
-    const evalOf=c=>{ const ls=linesOf(c.id), b=ls.reduce((a,l)=>a+lineBud(l)-lineAmt(l),0), has=!!(c.done&&c.want); return {b,wn:has?1:0,wo:has&&String(c.done).slice(0,10)<=String(c.want).slice(0,10)?1:0,tr:troublesOf(c).length}; };
+    const Z=()=>({s:0,c:0,n:0,b:0,wn:0,wo:0,tr:0,af:0});
+    const evalOf=c=>{ const ls=linesOf(c.id), b=ls.reduce((a,l)=>a+lineBud(l)-lineAmt(l),0), has=!!(c.done&&c.want); return {b,wn:has?1:0,wo:has&&String(c.done).slice(0,10)<=String(c.want).slice(0,10)?1:0,tr:troublesOf(c).length,af:afList().filter(a=>a.case===c.id&&a.kind==='手直し').length}; };
     const bcell=x=>`<td class="r" style="color:${x.b<0?'var(--warn)':x.b>0?'var(--ok)':'inherit'}" title="実行予算 − 実際原価。マイナス＝予算を超えた">${x.b?yen(x.b):'—'}</td>`;
     const wcell=x=>`<td class="r" title="完了希望日のある完工済み ${x.wn}件のうち、期日までに完工 ${x.wo}件" style="color:${x.wn&&x.wo<x.wn?'var(--warn)':'inherit'}">${x.wn?Math.round(x.wo/x.wn*100)+'%<small style="color:var(--sub);margin-left:4px">'+x.wo+'/'+x.wn+'</small>':'—'}</td>`;
-    const tcell=x=>`<td class="r" style="color:${x.tr?'var(--warn)':'inherit'};font-weight:${x.tr?700:400}">${x.tr||'—'}</td>`;
+    const tcell=x=>`<td class="r" style="color:${x.af?'var(--warn)':'inherit'};font-weight:${x.af?700:400}" title="この担当の案件に付いた、手直しの件数">${x.af||'—'}</td><td class="r" style="color:${x.tr?'var(--warn)':'inherit'};font-weight:${x.tr?700:400}">${x.tr||'—'}</td>`;
     const R={}; DB.cases.forEach(c=>{ const m=mOf(c); if(!agg[m])return; const w=who(c); if(!hq&&w!==me)return; const r=R[w]=R[w]||{t:Z(),m:{}}; const x=r.m[m]=r.m[m]||Z(), s=salesEx(c), k=costOf(c.id), e=evalOf(c);
-      [x,r.t].forEach(o=>{ o.s+=s; o.c+=k; o.n++; o.b+=e.b; o.wn+=e.wn; o.wo+=e.wo; o.tr+=e.tr; }); });
+      [x,r.t].forEach(o=>{ o.s+=s; o.c+=k; o.n++; o.b+=e.b; o.wn+=e.wn; o.wo+=e.wo; o.tr+=e.tr; o.af+=e.af; }); });
     const names=REPS().filter(n=>R[n]).concat(Object.keys(R).filter(n=>REPS().indexOf(n)<0&&n!==NONE).sort()).concat(R[NONE]?[NONE]:[]);
     if(!repMonth||!agg[repMonth])repMonth=agg[nowM]?nowM:MS[0];
     const gp=x=>x.s-x.c, rate=x=>x.s?((x.s-x.c)/x.s*100).toFixed(1)+'%':'—', low=x=>x.s>0&&(x.s-x.c)/x.s*100<PL_LOW;
@@ -5331,7 +5440,7 @@ function vPl(){
         <span class="bseg"><button class="${repBy==='rep'?'on':''}" data-repby="rep">営業担当</button><button class="${repBy==='mgr'?'on':''}" data-repby="mgr">施工管理</button></span>
         <span class="grow"></span><span class="note" style="margin:0">${hq?'管理者：全員の分が見える':'自分の分だけが見える'}　計上：${DB.basis==='請求'?'請求月':'完工した月'}</span></div>
       ${names.length?`<div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${repMonth.slice(0,4)}年${+repMonth.slice(5,7)}月　${repBy==='rep'?'営業担当':'施工管理'}ごと</h3><span class="note" style="margin:0">下の年度の表で月を押すと、その月に変わる</span></div>
-        <div class="tw" style="max-height:none"><table id="repMonthT"><thead><tr><th>担当</th><th class="r">件数</th><th class="r">売上（税抜）</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r" title="実行予算 − 実際原価">予算との差額</th><th class="r" title="完了希望日までに完工した割合">期日を守った割合</th><th class="r">事故・苦情</th></tr></thead><tbody>
+        <div class="tw" style="max-height:none"><table id="repMonthT"><thead><tr><th>担当</th><th class="r">件数</th><th class="r">売上（税抜）</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r" title="実行予算 − 実際原価">予算との差額</th><th class="r" title="完了希望日までに完工した割合">期日を守った割合</th><th class="r">手直し</th><th class="r">事故・苦情</th></tr></thead><tbody>
           ${names.map(mrow).join('')}${names.length>1?`<tr class="sum"><td><b>合計</b></td><td class="r"><b>${mt.n}</b></td><td class="r"><b>${yen(mt.s)}</b></td><td class="r"><b>${yen(mt.c)}</b></td><td class="r"><b>${yen(gp(mt))}</b></td><td class="r"><b>${rate(mt)}</b></td>${bcell(mt)}${wcell(mt)}${tcell(mt)}</tr>`:''}</tbody></table></div>
         <p class="note" style="margin:8px 0 0">予算との差額＝実行予算 − 実際原価（プラスは、予算より安く収めた分。マイナスは赤）。期日を守った割合＝完了希望日のある完工済みの案件のうち、その日までに完工した割合。事故・苦情＝案件ページの「案件情報」に記録した件数。</p></div>
       <div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${plFy}年度　${repBy==='rep'?'営業担当':'施工管理'}ごと</h3><span class="note" style="margin:0">上の数字＝売上、下の小さい数字＝粗利（税抜・円）。粗利率が ${PL_LOW}% 未満は赤</span></div>
@@ -5339,10 +5448,10 @@ function vPl(){
           ${names.map(n=>`<tr><td class="g">${n===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(n)}</td>${MS.map(m=>mcell(R[n].m[m],m)).join('')}<td class="r ptot"><span class="v">${num(R[n].t.s)}</span></td><td class="r ptot"><span class="v">${num(gp(R[n].t))}</span></td><td class="r ptot" style="font-weight:700;color:${low(R[n].t)?'var(--warn)':'inherit'}">${rate(R[n].t)}</td></tr>`).join('')}
           ${names.length>1?`<tr class="band gross"><td class="g">合計</td>${MS.map(m=>mcell(tot(m),m)).join('')}<td class="r ptot"><span class="v">${num(yt.s)}</span></td><td class="r ptot"><span class="v">${num(gp(yt))}</span></td><td class="r ptot">${rate(yt)}</td></tr>`:''}</tbody></table></div>
         <h3 style="font-size:13.5px;margin:14px 0 6px">${plFy}年度の合計</h3>
-        <div class="tw" style="max-height:none"><table id="repTotalT"><thead><tr><th>担当</th><th class="r">件数</th><th class="r">売上（税抜）</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r" title="実行予算 − 実際原価">予算との差額</th><th class="r" title="完了希望日までに完工した割合">期日を守った割合</th><th class="r">事故・苦情</th></tr></thead><tbody>
+        <div class="tw" style="max-height:none"><table id="repTotalT"><thead><tr><th>担当</th><th class="r">件数</th><th class="r">売上（税抜）</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r" title="実行予算 − 実際原価">予算との差額</th><th class="r" title="完了希望日までに完工した割合">期日を守った割合</th><th class="r">手直し</th><th class="r">事故・苦情</th></tr></thead><tbody>
           ${names.map(n=>trow(n,R[n].t)).join('')}${names.length>1?`<tr class="sum"><td><b>合計</b></td><td class="r"><b>${yt.n}</b></td><td class="r"><b>${yen(yt.s)}</b></td><td class="r"><b>${yen(yt.c)}</b></td><td class="r"><b>${yen(gp(yt))}</b></td><td class="r"><b>${rate(yt)}</b></td>${bcell(yt)}${wcell(yt)}${tcell(yt)}</tr>`:''}</tbody></table></div></div>
       <div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${repMonth.slice(0,4)}年${+repMonth.slice(5,7)}月の案件　${list.length}件</h3></div>
-        ${list.length?`<div class="tw" style="max-height:420px"><table><thead><tr><th>${repBy==='rep'?'営業担当':'施工管理'}</th><th>物件</th><th>依頼元</th><th>状態</th><th class="r">売上</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r">予算との差額</th><th>完了希望日 → 完了日</th><th class="r">事故・苦情</th></tr></thead><tbody>
+        ${list.length?`<div class="tw" style="max-height:420px"><table><thead><tr><th>${repBy==='rep'?'営業担当':'施工管理'}</th><th>物件</th><th>依頼元</th><th>状態</th><th class="r">売上</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r">予算との差額</th><th>完了希望日 → 完了日</th><th class="r">手直し</th><th class="r">事故・苦情</th></tr></thead><tbody>
           ${list.map(({c,s,k})=>`<tr><td>${who(c)===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(who(c))}</td><td><a class="cplink" data-cpage="${c.id}">${esc(c.prop||'（物件未入力）')}</a></td><td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td><span class="st ${stCls(c.st)}">${esc(c.st)}</span></td>
             <td class="r">${yen(s)}</td><td class="r">${yen(k)}</td><td class="r" style="color:${s-k<0?'var(--warn)':'inherit'}">${yen(s-k)}</td><td class="r">${s?((s-k)/s*100).toFixed(1)+'%':'—'}</td>${bcell(evalOf(c))}<td>${c.want?md(c.want):'—'} → ${c.done?md(c.done):'—'}${c.done&&c.want?(String(c.done).slice(0,10)<=String(c.want).slice(0,10)?' <span style="color:var(--ok)">○</span>':' <span style="color:var(--warn);font-weight:700">遅れ</span>'):''}</td>${tcell(evalOf(c))}</tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:0">この月の案件は無い。</p>'}</div>`
       :`<div class="card empty">${hq?'この年度に、数える案件が無い。':`この年度に、${esc(me||'あなた')} さんが${repBy==='rep'?'営業担当':'施工管理'}の案件は無い。`}<br>担当は、案件ページの「案件情報」で入れる。担当者の名前の一覧は、設定 →「利用者」で決める。</div>`}`;
@@ -5550,7 +5659,7 @@ function withHidden(fn){
 }
 function paint(){
   document.getElementById('main').innerHTML=(tab==='case'?'':hideBar()+inboxBanner())+(
-    tab==='case'?vCase():tab==='vendor'?vVendors():tab==='client'?vClients():tab==='ledger'?vLedger():tab==='order'?vOrder():tab==='proc'?vProc():tab==='board'?vBoard():tab==='kanko'?vKanko():tab==='insp'?vInsp():
+    tab==='case'?vCase():tab==='vendor'?vVendors():tab==='client'?vClients():tab==='ledger'?vLedger():tab==='order'?vOrder():tab==='proc'?vProc():tab==='board'?vBoard():tab==='kanko'?vKanko():tab==='insp'?vInsp():tab==='after'?vAfter():
     tab==='bill'?vBill():tab==='pay'?vPay():tab==='pl'?vPl():tab==='master'?vMaster():vCheck());
 }
 
@@ -5923,6 +6032,12 @@ document.addEventListener('click',e=>{
   if(e.target.dataset&&e.target.dataset.plview){ plView=e.target.dataset.plview; render(); return; }
   if(e.target.dataset&&e.target.dataset.repby){ repBy=e.target.dataset.repby; render(); return; }
   { const rm=e.target.closest&&e.target.closest('[data-repm]'); if(rm){ repMonth=rm.dataset.repm; render(); return; } }
+  if(e.target.id==='afAdd'){ afAddForm(''); return; }
+  if(e.target.dataset&&e.target.dataset.afnew){ afAddForm(e.target.dataset.afnew); return; }
+  if(e.target.dataset&&e.target.dataset.afkind){ afKindF=e.target.dataset.afkind; render(); return; }
+  if(e.target.dataset&&e.target.dataset.afcontact){ afSet(e.target.dataset.afcontact,'contact',fmtD(new Date())); render(); toast('最初の連絡をした日を入れた',undo); return; }
+  if(e.target.dataset&&e.target.dataset.afgo){ openCasePage(e.target.dataset.afgo,'工程'); return; }
+  if(e.target.dataset&&e.target.dataset.afdel){ if(!confirm('このアフター対応の行を消しますか？（案件は消えません）'))return; snap(); DB.afters=afList().filter(a=>a.id!==e.target.dataset.afdel); save(); render(); toast('消した',undo); return; }
   if(e.target.id==='trAdd'&&cpCase){ const c=DB.cases.find(x=>x.id===cpCase), t=(document.getElementById('trT').value||'').trim(); if(!c)return; if(!t){ toast('内容を入れてください'); return; }
     setField(c.id,'troubles',troublesOf(c).concat([{d:document.getElementById('trD').value||fmtD(new Date()),k:document.getElementById('trK').value,t,by:(ME&&ME.name)||''}])); render(); toast('事故・苦情を記録した',undo); return; }
   if(e.target.dataset&&e.target.dataset.trdel!=null&&cpCase){ const c=DB.cases.find(x=>x.id===cpCase); if(!c||!confirm('この記録を外しますか？'))return; setField(c.id,'troubles',troublesOf(c).filter((x,i)=>i!==+e.target.dataset.trdel)); render(); toast('記録を外した',undo); return; }
@@ -6253,6 +6368,8 @@ document.addEventListener('change',e=>{
   if(el.id==='cpCat'){cpUpCat=el.value;render();return;}
   if(el.id==='cpPh'){cpUpPh=el.value;return;}
   if(el.id==='cpFiles'){cpAddFiles(el.files); el.value=''; return;}
+  if(el.id==='afMine'){ afMine=el.checked; render(); return; } if(el.id==='afDone'){ afShowDone=el.checked; render(); return; }
+  if(el.classList&&el.classList.contains('afi')){ const tr=el.closest('[data-af]'); if(tr){ afSet(tr.dataset.af,el.dataset.aff,el.value); render(); } return; }
   if(el.classList&&el.classList.contains('fsel')){ el.classList.toggle('on',el.value==='1'); return; }
   if(el.classList&&el.classList.contains('phin')){cpAddFiles(el.files,el.dataset.k,el.dataset.p); el.value=''; return;}
   if(el.classList&&el.classList.contains('cfin')){cfAdd(el.files,el.dataset.k); el.value=''; return;}

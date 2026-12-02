@@ -1035,45 +1035,51 @@ function staffnLoad(force){ if(!sb||staffnBusy||(STAFFN&&!force))return; staffnB
    手直し＝元の案件にぶら下げる（費用は元の案件の原価に乗る）。入居中修繕＝新しい案件を立てて、それにぶら下げる。
    先延ばしにしないように、左のメニューに一覧を出し、終わっていない件数を数字で出す。
    目安：連絡が来てから1日以内に、こちらから最初の連絡をする（contact）。過ぎたら赤。 */
-const AF_KINDS=['手直し','入居中修繕'], AF_STS=['未着手','日程調整中','手配済み','対応済み'], AF_DONE='対応済み';
+/* アフター対応のステータス（案件のステータスとは別）。上から順に進む。「報告済み」「見送り」で閉じる（一覧から消える） */
+const AF_KINDS=['手直し','入居中修繕'], AF_STS=['受付','1次連絡済み','日程調整中','日程調整済み','対応中','対応済み','報告済み','見送り'], AF_CLOSED=['報告済み','見送り'], AF_FIXED=['対応済み','報告済み'];
+const afClosed=a=>AF_CLOSED.indexOf(a.st)>=0;
 let afMine=false, afShowDone=false, afKindF='すべて';
 const afList=()=>Array.isArray(DB.afters)?DB.afters:[];
-const afOpen=()=>afList().filter(a=>a.st!==AF_DONE);
+const afOpen=()=>afList().filter(a=>!afClosed(a));
 const afDays=(a,b)=>{ if(!a)return null; const d=Math.round((new Date((b||fmtD(new Date()))+'T00:00:00')-new Date(a+'T00:00:00'))/864e5); return isNaN(d)?null:d; };
 /* いま気をつけること：lv＝ng（赤）／warn（黄）／''。 */
 function afAlert(a){
-  if(a.st===AF_DONE)return {lv:'',t:''};
+  if(afClosed(a))return {lv:'',t:''};
   const today=fmtD(new Date()), d=afDays(a.recv);
-  if(!a.contact)return d!=null&&d>=1?{lv:'ng',t:`最初の連絡がまだ（連絡が来てから${d}日）`}:{lv:'warn',t:'今日中に、最初の連絡をする'};
+  if(a.st==='受付'||!a.contact)return d!=null&&d>=1?{lv:'ng',t:`最初の連絡がまだ（連絡が来てから${d}日）`}:{lv:'warn',t:'今日中に、最初の連絡をする'};
+  if(a.st==='対応済み')return {lv:'warn',t:'依頼元へ報告して「報告済み」にする'};
   if(a.due&&a.due<today)return {lv:'ng',t:`期限を${afDays(a.due)}日過ぎている`};
-  if(a.st==='未着手')return {lv:'warn',t:'日程と業者を決める'};
-  if(a.st==='日程調整中')return {lv:'warn',t:'業者を手配する'};
-  return {lv:'',t:'対応が終わったら「対応済み」にする'};
+  if(a.st==='1次連絡済み')return {lv:'warn',t:'日程の調整を始める'};
+  if(a.st==='日程調整中')return {lv:'warn',t:'日程を決めて、業者を手配する'};
+  if(a.st==='日程調整済み')return {lv:'',t:'対応の日を待つ（当日になったら「対応中」）'};
+  return {lv:'',t:'終わったら「対応済み」にする'};
 }
-function afSet(id,f,v){ const a=afList().find(x=>x.id===id); if(!a)return; snap('after:'+id+':'+f); a[f]=v;
-  if(f==='st'){ if(v===AF_DONE){ if(!a.done)a.done=fmtD(new Date()); if(!a.contact)a.contact=a.done; } else a.done=''; }
+/* ステータスを変えると、日付も付いてくる：受付より先へ進めたら「最初の連絡」、対応済み・報告済みにしたら「対応した日」 */
+function afSet(id,f,v){ const a=afList().find(x=>x.id===id); if(!a)return; snap('after:'+id+':'+f); a[f]=v; const today=fmtD(new Date());
+  if(f==='contact'&&v&&a.st==='受付')a.st='1次連絡済み';
+  if(f==='st'){ if(v!=='受付'&&v!=='見送り'&&!a.contact)a.contact=today; if(AF_FIXED.indexOf(v)>=0){ if(!a.done)a.done=today; } else a.done=''; }
   save(); }
 function afRows(list,inCase){
   const ro=!ME||ME.role==='viewer';
-  return list.map(a=>{ const c=DB.cases.find(x=>x.id===a.case)||{}, al=afAlert(a), d=afDays(a.recv,a.st===AF_DONE?a.done:'');
-    return `<tr data-af="${esc(a.id)}" class="${a.st===AF_DONE?'afdone':''}"><td><span class="cl" style="background:${a.kind==='手直し'?'#F3D9B0':'#CFE0F2'}">${esc(a.kind)}</span></td>
+  return list.map(a=>{ const c=DB.cases.find(x=>x.id===a.case)||{}, al=afAlert(a), d=afDays(a.recv,a.done||'');
+    return `<tr data-af="${esc(a.id)}" class="${afClosed(a)?'afdone':''}"><td><span class="cl" style="background:${a.kind==='手直し'?'#F3D9B0':'#CFE0F2'}">${esc(a.kind)}</span></td>
       ${inCase?'':`<td><a class="cplink" data-cpage="${esc(a.case)}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a><small class="tx">${esc(c.client||'')}</small></td>`}
       <td>${ro?esc(a.note||''):`<input type="text" class="afi" data-aff="note" value="${esc(a.note||'')}" placeholder="内容" style="width:100%;min-width:160px">`}</td>
-      <td style="white-space:nowrap">${md(a.recv)||'—'}<small class="tx">${d==null?'':a.st===AF_DONE?`${d}日で対応`:`${d}日経過`}</small></td>
+      <td style="white-space:nowrap">${md(a.recv)||'—'}<small class="tx">${d==null?'':a.done?`${d}日で対応`:`${d}日経過`}</small></td>
       <td style="white-space:nowrap">${a.contact?md(a.contact):ro?'—':`<button class="btn small ${al.lv==='ng'?'danger':''}" data-afcontact="${esc(a.id)}" title="依頼元・入居者へ、最初の連絡をした">連絡した</button>`}</td>
       <td>${ro?(md(a.due)||'—'):`<input type="date" class="afi" data-aff="due" value="${esc(a.due||'')}" style="width:132px">`}</td>
       <td>${ro?esc(a.rep||''):repSel(a.rep,'class="afi" data-aff="rep" style="width:96px"')}</td>
       <td>${ro?esc(a.st):`<select class="afi" data-aff="st">${opts(AF_STS,a.st)}</select>`}</td>
       <td class="afal ${al.lv}">${esc(al.t)}</td>
-      <td style="white-space:nowrap">${inCase||a.st===AF_DONE?'':`<button class="btn small" data-afgo="${esc(a.case)}" title="この案件の「工程」を開いて、業者を手配する">手配する</button> `}${ro?'':`<button class="x" data-afdel="${esc(a.id)}" title="この行を消す">×</button>`}</td></tr>`; }).join('');
+      <td style="white-space:nowrap">${inCase||afClosed(a)||a.st==='対応済み'?'':`<button class="btn small" data-afgo="${esc(a.case)}" title="この案件の「工程」を開いて、業者を手配する">手配する</button> `}${ro?'':`<button class="x" data-afdel="${esc(a.id)}" title="この行を消す">×</button>`}</td></tr>`; }).join('');
 }
-const afHead=inCase=>`<thead><tr><th style="width:92px">種類</th>${inCase?'':'<th>物件</th>'}<th>内容</th><th style="width:96px">連絡の来た日</th><th style="width:86px">最初の連絡</th><th style="width:140px">期限</th><th style="width:104px">担当</th><th style="width:118px">状態</th><th>次にやること</th><th style="width:${inCase?40:110}px"></th></tr></thead>`;
+const afHead=inCase=>`<thead><tr><th style="width:92px">種類</th>${inCase?'':'<th>物件</th>'}<th>内容</th><th style="width:96px">連絡の来た日</th><th style="width:86px">最初の連絡</th><th style="width:140px">期限</th><th style="width:104px">担当</th><th style="width:128px">ステータス</th><th>次にやること</th><th style="width:${inCase?44:136}px"></th></tr></thead>`;
 function vAfter(){
   const me=(ME&&ME.name)||'', all=afList();
-  let list=all.filter(a=>(afShowDone||a.st!==AF_DONE)&&(afKindF==='すべて'||a.kind===afKindF)&&(!afMine||a.rep===me));
-  const rank=a=>a.st===AF_DONE?9:({ng:0,warn:1,'':2})[afAlert(a).lv];
+  let list=all.filter(a=>(afShowDone||!afClosed(a))&&(afKindF==='すべて'||a.kind===afKindF)&&(!afMine||a.rep===me));
+  const rank=a=>afClosed(a)?9:({ng:0,warn:1,'':2})[afAlert(a).lv];
   list=list.slice().sort((a,b)=>rank(a)-rank(b)||String(a.recv||'9').localeCompare(String(b.recv||'9')));
-  const op=afOpen(), ng=op.filter(a=>afAlert(a).lv==='ng').length, noc=op.filter(a=>!a.contact).length;
+  const op=afOpen(), ng=op.filter(a=>afAlert(a).lv==='ng').length, noc=op.filter(a=>a.st==='受付'||!a.contact).length;
   return `<div class="bar"><h2>アフター対応</h2><span class="note" style="margin:0">手直し・入居中修繕。先延ばしにしないための一覧</span><span class="grow"></span>
       <span class="bseg">${['すべて'].concat(AF_KINDS).map(k=>`<button class="${afKindF===k?'on':''}" data-afkind="${k}">${k}</button>`).join('')}</span>
       <label style="font-size:12.5px"><input type="checkbox" id="afMine" ${afMine?'checked':''}> 自分の担当だけ</label>
@@ -1091,13 +1097,14 @@ function vAfter(){
 function afAddForm(cid0){
   const el=document.createElement('div'); el.className='ask'; let kind='手直し';
   const live=DB.cases.slice().sort((a,b)=>String(b.id).localeCompare(String(a.id)));
+  const afLabel=c=>`${c.prop||''}　〔${c.id||''}〕`, pick=v=>{ v=String(v||'').trim(); const m=/〔([^〕]+)〕\s*$/.exec(v); return (m&&DB.cases.find(x=>x.id===m[1]))||live.find(x=>(x.prop||'')===v)||null; };
   const draw=()=>{ el.innerHTML=`<div class="dlg" style="max-width:580px"><h4>アフター対応を足す</h4>
     <div class="fg">
       <div class="full"><label class="fl">種類</label><span class="bseg">${AF_KINDS.map(k=>`<button type="button" class="${kind===k?'on':''}" data-afk="${k}">${k}</button>`).join('')}</span>
         <span class="note" style="margin:0 0 0 8px">${kind==='手直し'?'納めた工事の不具合・やり残し。元の案件にぶら下げる':'入居中の故障など。新しい案件を立てる'}</span></div>
       <div class="full"><label class="fl">${kind==='手直し'?'元の案件 ＊':'前の案件から写す（同じ物件の案件があれば選ぶ。住所・鍵情報・間取りを写す）'}</label>
-        <input type="text" id="afCaseQ" list="afCaseL" placeholder="物件名で探す" value="${cid0?esc((DB.cases.find(x=>x.id===cid0)||{}).prop||''):''}" autocomplete="off">
-        <datalist id="afCaseL">${live.slice(0,600).map(c=>`<option value="${esc(c.prop||'')}">${esc(c.client||'')}　${esc(c.st||'')}</option>`).join('')}</datalist></div>
+        <input type="text" id="afCaseQ" list="afCaseL" placeholder="物件名で探す" value="${cid0?esc(afLabel(DB.cases.find(x=>x.id===cid0)||{})):''}" autocomplete="off">
+        <datalist id="afCaseL">${live.slice(0,600).map(c=>`<option value="${esc(afLabel(c))}">${esc(c.client||'')}　${esc(c.st||'')}${c.done?'　完了 '+md(c.done):''}</option>`).join('')}</datalist></div>
       ${kind==='入居中修繕'?`<div class="full"><label class="fl">物件名・号室 ＊</label><input type="text" id="afProp" placeholder="例：コンシェリア恵比寿 102"></div>
         <div><label class="fl">顧客 ＊</label><select id="afClient">${opts(CLIENTS(),'','（選ぶ）')}</select></div>`:''}
       <div class="full"><label class="fl">内容 ＊</label><input type="text" id="afNote" placeholder="例：浴室のコーキングが切れている／エアコンが動かない"></div>
@@ -1107,13 +1114,13 @@ function afAddForm(cid0){
     </div>
     <p class="note" id="afErr" style="color:var(--warn);margin:8px 0 0"></p>
     <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes">足す</button></div></div>`;
-    const q=el.querySelector('#afCaseQ'), sync=()=>{ if(kind!=='入居中修繕')return; const c=live.find(x=>(x.prop||'')===q.value.trim()); if(c){ const p=el.querySelector('#afProp'), cl=el.querySelector('#afClient'); if(p&&!p.value)p.value=c.prop||''; if(cl&&!cl.value)cl.value=c.client||''; } };
+    const q=el.querySelector('#afCaseQ'), sync=()=>{ if(kind!=='入居中修繕')return; const c=pick(q.value); if(c){ const p=el.querySelector('#afProp'), cl=el.querySelector('#afClient'); if(p&&!p.value)p.value=c.prop||''; if(cl&&!cl.value)cl.value=c.client||''; } };
     q.addEventListener('change',sync); sync(); };
   el.addEventListener('click',e=>{ const t=e.target;
     if(t.dataset.afk){ kind=t.dataset.afk; draw(); return; }
     if(t.id==='askNo'){ el.remove(); return; }
     if(t.id==='askYes'){ const g=id=>el.querySelector('#'+id), err=m=>{ g('afErr').textContent=m; };
-      const src=live.find(x=>(x.prop||'')===g('afCaseQ').value.trim())||(cid0&&kind==='手直し'?DB.cases.find(x=>x.id===cid0):null), note=g('afNote').value.trim();
+      const src=pick(g('afCaseQ').value), note=g('afNote').value.trim();
       if(!note)return err('内容を入れてください');
       let cid='';
       if(kind==='手直し'){ if(!src)return err('元の案件を、候補から選んでください'); cid=src.id; snap(); }
@@ -1121,7 +1128,7 @@ function afAddForm(cid0){
         snap(); DB.seq++; cid='N'+DB.seq+DEV;
         DB.cases.unshift({id:cid,client,prop,kind:KINDS.indexOf('入居中修繕')>=0?'入居中修繕':(KINDS[0]||''),addr:src?src.addr||'':'',keyInfo:src?src.keyInfo||'':'',madori:src?src.madori||'':'',propCode:src?src.propCode||'':'',
           memo:note,rep:g('afRep').value||'',mgr:'',st:STATUS[0]||'受付',live:true,ord:'未',sales:0,add:0,bill:'',done:'',plan:'',report:'',photo:'未',kisan:'',want:g('afDue').value||''}); }
-      DB.afters=afList(); DB.afters.push({id:'AF'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)+DEV,case:cid,kind,note,recv:g('afRecv').value||fmtD(new Date()),contact:'',due:g('afDue').value||'',st:'未着手',done:'',rep:g('afRep').value||'',by:(ME&&ME.name)||''});
+      DB.afters=afList(); DB.afters.push({id:'AF'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)+DEV,case:cid,kind,note,recv:g('afRecv').value||fmtD(new Date()),contact:'',due:g('afDue').value||'',st:'受付',done:'',rep:g('afRep').value||'',by:(ME&&ME.name)||''});
       el.remove(); save(); render(); toast(kind==='手直し'?'手直しを足した':'入居中修繕の案件を立てて、アフター対応に足した',undo); } });
   document.body.appendChild(el); draw();
 }
