@@ -54,9 +54,10 @@ const VT='aa11bb22cc33dd44ee55ff66';
   await p.evaluate(()=>{ tab='proc'; pCase='CK1'; render(); }); await w();
   ok('工程を組む：区分の選択肢が新しい一覧になる', (await p.$$eval('#main select option',a=>a.map(o=>o.textContent))).includes('防水'));
   // データベース側：業者ページ用の関数が、役目で見る
+  await q("insert into lines(id,case_id,no,name,qty,unit,kind) select 'LKI',case_id,90,'完了検査・写真撮影',1,'式',kind from procs where id='PK1'");
   const ins=await q("select * from my_inspections($1,current_date,current_date)",[VT]), ask=await q("select * from my_ask_items($1)",[VT]);
   ok('DB：名前を変えた検査の工程が「検査」として出る。自社施工の明細の行数も数える', ins.length===2&&ins.every(x=>x.self_lines===1)&&ins.map(x=>x.proc_id).sort().join()==='PK1,PK4', ins);
-  ok('DB：検査の打診には、自社施工（名前を変えたあと）の明細が出る', ask.length===1&&ask[0].items.length===1&&ask[0].items[0].name==='巾木の補修', ask);
+  ok('DB：検査の打診には、職種が検査（名前を変えたあと）の明細が出る。自社施工の明細は出ない', ask.length===1&&ask[0].items.length===1&&ask[0].items[0].name==='完了検査・写真撮影', ask);
   const kr=await one("select kind_role('hq','完了検査') a, kind_role('hq','防水') b, kind_name('hq','own') c, kind_role('hq','検査') d");
   ok('DB：役目の引き当て（名前を変えた検査＝insp・足した職種＝役目なし・自社施工の今の名前・昔の「検査」＝insp）', kr.a==='insp'&&kr.b===''&&kr.c==='社内作業'&&kr.d==='insp', kr);
   // 業者ページ：検査の工程に、検査用の表示（間取り・自社施工）が出る
