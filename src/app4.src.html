@@ -394,12 +394,12 @@ table.ln th.nmcol,table.ln td.nmcol{min-width:230px}
 table.ln .x{border:none;background:none;color:var(--warn);font-weight:900;cursor:pointer;font-size:15px;padding:0}
 table.ln .x.pk{color:var(--sub);font-weight:600;font-size:11px;margin-left:3px;border:1px solid var(--line);border-radius:4px;padding:1px 4px;vertical-align:middle}
 table.ln .x.pk:hover{color:var(--ink);border-color:var(--ink)}
-table.ln tr.ghead td{background:#F3EFE7;border-top:2px solid var(--line);padding:1px 8px}
+table.ln tr.ghead td{background:#F2F3F3;border-top:1px solid var(--line);padding:1px 8px}
 /* 列の固定（ピン） */
 table.ln td.pinc{position:sticky;z-index:2;background:var(--card)}table.ln thead th.pinc{z-index:6}
 table.ln tr.cutln td.pinc{background:var(--warn-bg)}table.ln tbody tr.on td.pinc{background:var(--ok-bg)}
 table.ln .pinl{box-shadow:2px 0 0 #8E9AA0}
-table.ln tr.ghead td.pinc{background:#F3EFE7}table.ln .pinbar{position:sticky}
+table.ln tr.ghead td.pinc{background:#F2F3F3}table.ln .pinbar{position:sticky}
 table.ln.pinned tfoot td.lab{left:0;z-index:4}   /* 合計の見出しも左に残す */
 .pinb{display:inline-block;border:none;background:none;cursor:pointer;padding:0 2px;margin-left:4px;color:#B5BCC0;vertical-align:-2px;line-height:1}.pinb svg{width:13px;height:13px;display:block}.pinb.on{color:var(--acc)}.pinb:hover{color:var(--ink)}
 table.ln td.rn{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums;padding-right:4px}
@@ -473,24 +473,29 @@ input.avq{height:30px;width:150px;border-radius:8px;border:1px solid #8A9792;bac
 .mseg button{all:unset;cursor:pointer;padding:5px 16px;font-size:13px;font-weight:700;color:var(--sub);border-left:1px solid var(--line)}
 .mseg button:first-child{border-left:0}.mseg button.on{background:var(--acc);color:#fff}
 /* 列ごとに縦の線。販売・原価・粗利のまとまりの境目は太い線 */
-table.ln th,table.ln td{border-right:1px solid #DDD8CC}
+table.ln th,table.ln td{border-right:1px solid #EFEDE8}
 table.ln tr>:last-child{border-right:none}
 table.ln tr.ghead td{border-right:none}
-table.ln :not(.gs)+.gs,table.ln .gs+.gc,table.ln :not(.gc)+.gc,table.ln .gc+.gp,table.ln :not(.gp)+.gp,table.ln .gp+:not(.gp),table.ln .gs+:not(.gs):not(.gc),table.ln .gc+:not(.gc):not(.gp){border-left:2px solid #8E9AA0}
-table.ln th.gs,table.ln td.gs{background:#EEF4FA}table.ln th.gc,table.ln td.gc{background:#FBF3E6}table.ln th.gp,table.ln td.gp{background:#EEF6F0}
+table.ln :not(.gs)+.gs,table.ln .gs+.gc,table.ln :not(.gc)+.gc,table.ln .gc+.gp,table.ln :not(.gp)+.gp,table.ln .gp+:not(.gp),table.ln .gs+:not(.gs):not(.gc),table.ln .gc+:not(.gc):not(.gp){border-left:1px solid #AEB6BA}
+/* 配色：色は意味のあるところだけ。明細の行は白、列のまとまり（販売・原価・粗利）は見出しの上の細い線と文字の色で示す。赤＝気をつける数字、緑＝良い状態、塗りつぶしのボタンは「次にやること」だけ */
+table.ln th.gs,table.ln th.gc,table.ln th.gp,table.ln tr.sumrow td.gs,table.ln tr.sumrow td.gc,table.ln tr.sumrow td.gp{background:#F5F6F6}
+table.ln tr.gh th.gs{box-shadow:inset 0 3px 0 #5B8DB8;color:#2F5F8A;font-weight:700}
+table.ln tr.gh th.gc{box-shadow:inset 0 3px 0 #C9963B;color:#8A6417;font-weight:700}
+table.ln tr.gh th.gp{box-shadow:inset 0 3px 0 #4E9A6E;color:#1F6B45;font-weight:700}
+table.ln tr.ghead .btn.primary,.obot #applyPrice.primary,label.btn.primary:has(#pdfFile){background:var(--card);color:var(--acc);border-color:var(--acc)}
 table.ln tr.gh th{text-align:center;font-size:11.5px;padding:3px 4px;border-bottom:0}
 table.ln td.ro{color:var(--sub)}
 .mtimp td{font-size:12px;padding:3px 6px;vertical-align:middle}.mtimp tr.un td{background:var(--warn-bg)}.mtimp tr.sk td{color:var(--sub)}
 .ccode{font-weight:400}.ccode b{letter-spacing:.3px}
-table.ln tr.ko td{background:#F3F8FA;padding-top:1px;padding-bottom:1px}table.ln tr.ko td.pinc{background:#F3F8FA}
-table.ln tr.ko .li{font-size:12px}table.ln tr.ko.bought td{background:#F1F8F3}table.ln tr.ko.bought td.pinc{background:#F1F8F3}
-table.ln tr.khead td{background:#E6EFF3;font-weight:700;font-size:12px;padding:4px 10px}
-.ktag{font-size:10.5px;font-weight:700;background:#D6E6F0;border-radius:9px;padding:1px 7px;white-space:nowrap}
+table.ln tr.ko td,table.ln tr.ko td.pinc{background:#F7F8F8;padding-top:1px;padding-bottom:1px}
+table.ln tr.ko .li{font-size:12px;border-color:#E6E3DC}
+table.ln tr.khead td{background:#F2F3F3;font-weight:700;font-size:12px;padding:4px 10px}
+.ktag{font-size:11px;color:var(--sub);white-space:nowrap}
 .kl{color:var(--sub);display:inline-block;width:20px;text-align:center}
-.madd{border:1px solid var(--line);border-radius:6px;font-size:10.5px;line-height:1.5;padding:0 3px;margin-left:3px;cursor:pointer;color:#1F6F8B;background:#E3F0F6;border-color:#9CC4D6;font-weight:700;white-space:nowrap}.madd:hover{background:#1F6F8B;color:#fff;border-color:#1F6F8B}
+.madd{border:1px solid var(--line);border-radius:6px;font-size:10.5px;line-height:1.5;padding:0 3px;margin-left:3px;cursor:pointer;color:var(--acc);background:var(--card);border-color:#B7CFD1;font-weight:700;white-space:nowrap}.madd:hover{background:var(--acc);color:#fff;border-color:var(--acc)}
 .mst{border:1px solid var(--acc);background:var(--card);color:var(--acc);border-radius:6px;font-size:11px;font-weight:700;padding:1px 2px;cursor:pointer;width:100%;max-width:92px;white-space:nowrap}
 table.ln td.mstc{padding-left:3px;padding-right:3px;text-align:center}
-.mst.on{background:var(--ok-bg);border-color:transparent;color:var(--ok)}
+.mst.on{background:none;border-color:transparent;color:var(--ok)}
 .sumrow .mbk{margin-left:10px;color:var(--sub)}
 .bpen{border:0;background:none;color:var(--sub);cursor:pointer;padding:0 0 0 4px;font-size:12px;opacity:.45}.bpen:hover{opacity:1;color:var(--acc)}
 table.ln td.ldrag{cursor:grab;white-space:nowrap;user-select:none}table.ln td.ldrag .grip{color:#B5B0A4;margin-right:3px;font-size:13px}table.ln td.ldrag:hover .grip{color:var(--acc)}
@@ -1073,6 +1078,16 @@ const matBud=m=>Math.round((+m.qty||0)*(+m.budget||0));
 const matAmt=m=>m.bought?Math.round((+m.qty||0)*(+m.price||0)):0;
 const matSee=m=>m.bought?matAmt(m):matBud(m);   /* 見込み：注文済みは実際の額、まだなら予定の額 */
 const matCost=cid=>matsOf(cid).reduce((a,m)=>a+matAmt(m),0);
+/* 材料の単価の呼び出し：前に買ったことのある品名（いちばん新しい注文の単価・買う先・単位）→ 無ければ単価表の原価 */
+const matKey=x=>String(x||'').normalize('NFKC').replace(/[\s　]/g,'').toLowerCase();
+function matRecall(name,skipId){
+  const k=matKey(name); if(!k)return null;
+  const hs=(DB.mats||[]).filter(m=>m.id!==skipId&&matKey(m.name)===k&&((m.bought&&+m.price>0)||+m.budget>0))
+    .sort((a,b)=>String(b.bought||'').localeCompare(String(a.bought||'')));
+  if(hs.length){ const h=hs[0], bought=!!(h.bought&&+h.price>0); return {price:bought?+h.price:+h.budget,shop:h.shop||'',unit:h.unit||'',from:bought?`前に買った単価（${h.shop||'買う先なし'} ${md(h.bought)}）`:'前に入れた予定の単価'}; }
+  const p=(DB.prices||[]).find(x=>+x.price>0&&(matKey(x.name)===k||String(x.alias||'').split(/[,、\n]/).some(a=>matKey(a)===k)));
+  return p?{price:+p.price,shop:'',unit:p.unit||'',from:'単価表の原価'}:null;
+}
 const matSweep=()=>{ const ls=new Set((DB.lines||[]).map(l=>l.id)), cs=new Set(DB.cases.map(c=>c.id)); DB.mats=(DB.mats||[]).filter(m=>cs.has(m.case)&&(!m.line||ls.has(m.line))); };
 /* 案件No：通販の注文画面（Amazon ビジネスの「発注番号」、モノタロウの「参照番号」など）に入れる番号。案件の id の数字から作る */
 const caseCode=c=>{ const m=/^[A-Z]+(\d+)/.exec(String((c&&c.id)||'')); return m?'AW-'+m[1]:''; };
@@ -2239,7 +2254,8 @@ function lineHints(){
   const specs=uniq(SPEC_DEF.concat(cnt('spec'))).slice(0,120);
   const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>`;
   const shops=uniq(['Amazon','モノタロウ','楽天','在庫','立て替え'].concat((DB.mats||[]).map(m=>String(m.shop||'').trim()))).slice(0,40);
-  return dl('dlName',names)+dl('dlSpec',specs)+dl('dlShop',shops);
+  const mnames=uniq((DB.mats||[]).slice().sort((a,b)=>String(b.bought||'').localeCompare(String(a.bought||''))).map(m=>String(m.name||'').trim())).slice(0,300);
+  return dl('dlName',names)+dl('dlSpec',specs)+dl('dlShop',shops)+dl('dlMat',mnames);
 }
 /* 明細を職種ごとの大項目にまとめる。区分なしは先頭（先に決めてもらう）。発注済の行も同じ区分の下に並ぶ */
 function lineGroups(ls){
@@ -2475,7 +2491,7 @@ function orderPanel(c){
     const head=`<td class="rn"></td><td></td><td><span class="ktag">材料・経費</span></td>`;
     if(M==='まとめ')return `<tr class="ko" data-m="${m.id}">${head}<td class="nmcol"><span class="kl">└</span>${esc(m.name||'（品名なし）')}</td><td>${esc(m.shop||'')}</td>
       <td class="gs"></td><td class="r gc">${matSee(m)?yen(matSee(m)):'—'}</td><td class="gp" colspan="2"></td><td>${b?`<span class="st ok">注文済 ${md(m.bought)}</span>`:'<span class="note" style="margin:0">まだ注文していない</span>'}</td></tr>`;
-    const nm=`<td class="nmcol" style="white-space:nowrap"><span class="kl">└</span><input type="text" class="li mi" data-mf="name" list="dlName" autocomplete="off" value="${esc(m.name||'')}" placeholder="品名（材料・経費）" style="width:calc(100% - 22px)"></td>
+    const nm=`<td class="nmcol" style="white-space:nowrap"><span class="kl">└</span><input type="text" class="li mi" data-mf="name" list="dlMat" autocomplete="off" value="${esc(m.name||'')}" placeholder="品名（材料・経費）" style="width:calc(100% - 22px)"></td>
       <td><input type="text" class="li mi" data-mf="shop" list="dlShop" autocomplete="off" value="${esc(m.shop||'')}" placeholder="買う先"></td>`;
     const qu=`<td class="gc"><input type="number" class="li mi" data-mf="qty" value="${+m.qty||0}" step="0.1"></td><td class="gc"><select class="li mi" data-mf="unit">${opts(UNITS,m.unit||'個')}</select></td>`;
     const memo=`<td><input type="text" class="li mi" data-mf="memo" value="${esc(m.memo||'')}"></td><td><button class="x" data-mdel="${m.id}" title="この子明細を消す">×</button></td>`;
@@ -6673,6 +6689,10 @@ document.addEventListener('change',e=>{
     const tr=el.closest('[data-m]'), m=tr&&(DB.mats||[]).find(x=>x.id===tr.dataset.m); if(!m)return;
     const f=el.dataset.mf, num=f==='qty'||f==='budget'||f==='price', nv=num?(+el.value||0):el.value;
     if(m[f]===nv)return; snap('mat:'+m.id+':'+f); m[f]=nv;
+    if(f==='name'&&nv&&!m.bought&&!(+m.budget)&&!(+m.price)){   /* 品名を入れたら、前に買った単価を呼び出す（金額がまだ空のときだけ） */
+      const h=matRecall(nv,m.id);
+      if(h){ if(oMode==='発注')m.price=h.price; else m.budget=h.price; if(!m.shop&&h.shop)m.shop=h.shop; if(h.unit&&UNITS.indexOf(h.unit)>=0)m.unit=h.unit;
+        toast(`${h.from} ${yen(h.price)} を入れた${oMode==='発注'?'。注文したら「注文した」を押す':''}`); } }
     if(f==='price'&&nv>0&&!m.bought){ m.bought=fmtD(new Date()); toast('実際の単価を入れたので「注文済み」にした（案件の原価に入る）'); }
     save(); renderSoon(); return; }
   if(el.dataset.bud){   /* 発注のタブ：鉛筆から実行予算の単価を直す。実際原価はそのまま */

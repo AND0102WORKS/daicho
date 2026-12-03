@@ -88,6 +88,14 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 読み直しても残る
   await p.reload(); await p.waitForTimeout(1800); await open('発注');
   ok('読み直しても、子明細と原価はそのまま', (await p.$$('tr.ko')).length===3&&(await p.evaluate(()=>costOf('C1302')))===cost0+9980+660);
+  // 単価の呼び出し：前に買った品名を入れると、単価・買う先が入る
+  await open('見積'); await p.click('tr[data-l="LB"] [data-madd="LB"]'); await w();
+  const idr=await p.evaluate(()=>DB.mats[DB.mats.length-1].id);
+  ok('品名の欄の候補に、前に買った品名が出る', await p.evaluate(()=>[...document.querySelectorAll('#dlMat option')].some(o=>o.value.includes('TKS05301J'))));
+  await p.evaluate(id=>{ const i=document.querySelector(`tr[data-m="${id}"] .mi[data-mf="name"]`); i.value='シングルレバー混合水栓 TKS05301J'; i.dispatchEvent(new Event('change',{bubbles:true})); },idr); await saved();
+  const rc=await one("select budget,shop,bought_date from mats where id=$1",[idr]);
+  ok('前に買った品名を選ぶと、そのときの単価（9,980）と買う先（Amazon）が予定に入る。注文済みにはならない', +rc.budget===9980&&rc.shop==='Amazon'&&!rc.bought_date, rc);
+  ok('知らせに「前に買った単価」と出る', (await T('body')).includes('前に買った単価'));
   // ---- 注文履歴の取り込み（Amazon ビジネス＝UTF-8、モノタロウ＝Shift-JIS）
   const fs=require('fs'), os=require('os'), path=require('path'), {execFileSync}=require('child_process');
   const prop=(await one("select prop from cases where id='C1302'")).prop;
