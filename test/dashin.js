@@ -75,6 +75,12 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
     // 業者が業者ページで承諾した（共有の保存から届いた）とき
     const p1=DB.procs.find(x=>x.id==='P1'); p1.ask='受諾'; p1.askAt=new Date().toISOString(); render(); }); await p.waitForTimeout(500);
   ok('業者が承諾すると、開いている台帳に「承諾した」と出る', (await T('#toast')).includes('長沼俊介 さんが承諾した'), await T('#toast'));
+  // 検査の打診の窓：職種が検査の明細が伝わる。無いときは赤い注意にしない
+  const ins=await p.evaluate(()=>{ const pr={case:'C1302',kind:KK.insp}; const a=askItems(pr).length;
+    DB.lseq++; DB.lines.push({id:'L'+DB.lseq+'k',case:'C1302',name:'完了検査',spec:'',qty:1,unit:'式',sell:0,price:0,kind:KK.insp,who:'',memo:'',order:''});
+    DB.lseq++; DB.lines.push({id:'L'+DB.lseq+'k',case:'C1302',name:'巾木の補修',spec:'',qty:1,unit:'式',sell:0,price:0,kind:KK.own,who:'',memo:'',order:''});
+    return {a,b:askItems(pr)}; });
+  ok('検査の打診で伝わるのは、職種が検査の明細（自社施工の行は入らない）', ins.a===0&&ins.b.length===1&&ins.b[0].includes('完了検査'), ins);
   await p.evaluate(()=>{ tab='check'; render(); }); await w();
   ok('要確認にも「承諾された・発注書まだ」として残る', (await T('#main')).includes('承諾された・発注書まだ'));
   ok('ページのエラーなし', errs.length===0, errs);

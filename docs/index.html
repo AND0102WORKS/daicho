@@ -3237,7 +3237,8 @@ const avMatch=(v,k)=>isInsp(k)?canInspect(v):vendorKinds(v).indexOf(k)>=0;
 const askLink=v=>(typeof vendorLink==='function'&&v&&v.token)?vendorLink(v):'';
 /* 打診する工程で、その業者が受け持つ工事：その区分の明細（検査の人は自社施工）。金額は出さない（数量・単位は発注する側のもの） */
 function askItems(p){
-  return linesOf(p.case).filter(l=>!l.cut&&+l.qty>0&&String((l.name||'')+(l.spec||'')).trim()&&(isInsp(p.kind)?l.kind===KK.own:l.kind===p.kind))
+  /* 打診で伝えるのは、その職種の明細だけ。検査も同じ（職種が検査の行）。全体の工事は、検査の発注書のほうに載る（金額なし） */
+  return linesOf(p.case).filter(l=>!l.cut&&+l.qty>0&&String((l.name||'')+(l.spec||'')).trim()&&(isInsp(p.kind)?isInsp(l.kind):l.kind===p.kind))
     .map(l=>`${l.spec?l.spec+' ':''}${l.name}　${costQty(l)}${costUnit(l)}`);
 }
 function askMessage(c,p,v){
@@ -3296,6 +3297,7 @@ function askSheet(cid,who,ds,de){
     <p style="margin:4px 0 10px;font-size:14px;line-height:1.7">${esc(draft.kind)}　<b>${esc(who)}</b> さん　<b>${spanLabel(draft)}</b><br>${esc(c.prop||'')}</p>
     ${clash.length?`<p class="note" style="margin:0 0 8px;color:var(--warn)">${[...new Set(clash)].slice(0,4).map(esc).join('<br>')}${clash.length>4?'<br>ほか':''}</p>`:''}
     ${its.length?`<div class="askits"><b>${esc(who)} さんに伝わる内容（${esc(draft.kind)}の明細 ${its.length}件）</b>${its.slice(0,8).map(x=>`<div>・${esc(x)}</div>`).join('')}${its.length>8?`<div>ほか${its.length-8}件</div>`:''}</div>`
+      :isInsp(draft.kind)?`<p class="note" style="margin:0 0 8px">この案件には「${esc(draft.kind)}」の明細がまだ無いので、打診では日程と物件が伝わる。この現場の全体の工事は、検査の発注書に載る（金額なし）。</p>`
       :`<p class="note" style="margin:0 0 8px;color:var(--warn)">この案件には「${esc(draft.kind)}」の明細がまだ無い（または名前が空）。業者には日程と物件だけが伝わる。先に「見積・発注」で明細に名前と区分を付けると、内容も伝わる。</p>`}
     <p class="note" style="margin:0 0 12px"><b>まだ何も入っていません。</b>「打診する」で工程に入り、業者ページに「受けられる／都合が悪い」が出ます${reach.n?`（${esc(who)} さんの携帯に通知が出ます）`:`（${esc(who)} さんは携帯の通知が未設定。押したあとに文面をコピーして知らせます）`}。
       電話などでもう話が付いているときは「承諾済み」。</p>

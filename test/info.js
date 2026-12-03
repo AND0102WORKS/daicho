@@ -36,6 +36,12 @@ const fs=require('fs'), path=require('path'), STORE=path.join(require('os').tmpd
   // ほかの業者のリンクでは見られない
   const bad=await v.evaluate(async()=>{ const r=await sb.rpc('my_case_info',{p_token:'wrongtoken',p_proc:'P1'}); const f=await sb.functions.invoke('case-photos',{body:{token:'wrongtoken',proc:'P1'}}); return [r.data,(f.data.photos||[]).length]; });
   ok('ちがうリンクでは詳細も写真も出ない', bad[0]===null&&bad[1]===0, bad);
+  // 検査の打診・詳細に出るのは、職種が検査の明細（自社施工の行ではない）
+  await q("insert into lines(id,case_id,no,name,spec,qty,unit,sell,price,kind) values ('LIK1','C1302',91,'完了検査','全室',1,'式',0,0,'AW検査'),('LIK2','C1302',92,'巾木の補修','洋室',2,'m',0,0,'自社施工')");
+  await q("insert into procs(id,case_id,kind,who,start_date,ask,ask_at) values ('PIK1','C1302','AW検査',(select name from vendors where id='V1'),current_date+3,'打診中',now())");
+  const ai=(await q("select items from my_ask_items($1) where proc_id='PIK1'",[VT])).rows[0].items.map(x=>x.name).join(',');
+  const ci=(await q("select my_case_info($1,'PIK1') j",[VT])).rows[0].j.items.map(x=>x.name).join(',');
+  ok('検査の打診と案件の詳細：職種が検査の明細だけが出る（自社施工の行は出ない）', ai==='完了検査'&&ci==='完了検査', {ai,ci});
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();
