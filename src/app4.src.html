@@ -492,6 +492,11 @@ table.ln td.ro{color:var(--sub)}
 .psug .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psug .t small{color:var(--sub)}.psug b{font-size:13px}
 .psug .pr{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:10.5px;padding:1px 6px;cursor:pointer;color:var(--sub);white-space:nowrap}.psug .pr:hover{color:var(--acc);border-color:var(--acc)}
 .psug .ph{padding:4px 10px;font-size:11px;color:var(--sub);background:var(--card2)}
+.zan{display:inline-flex;align-items:center;gap:12px;white-space:nowrap}.zan .zk{display:inline-flex;align-items:baseline;gap:5px}.zan .zk small{color:var(--sub);font-size:11px}.zan .zk b{font-size:13.5px}
+.zan .zk.big b{font-size:17px;color:var(--ok)}.zan .zk.big.ng b{color:var(--warn)}
+.zan .zbar{display:inline-flex;width:120px;height:8px;border-radius:5px;background:#E6E9E9;overflow:hidden}.zan .zbar i{display:block;height:100%}.zan .zbar .d{background:var(--acc)}.zan .zbar .w{background:#8FBFC2}.zan .zbar.ng .d,.zan .zbar.ng .w{background:var(--warn)}
+@media(max-width:1400px){.zan .zbar{display:none}.zan{gap:9px}}
+.gz{font-size:11.5px;color:var(--sub);white-space:nowrap}.gz b{color:var(--ok)}.gz b.ng{color:var(--warn)}
 .ccode{font-weight:400}.ccode b{letter-spacing:.3px}
 table.ln tr.ko td,table.ln tr.ko td.pinc{background:#F7F8F8;padding-top:1px;padding-bottom:1px}
 table.ln tr.ko .li{font-size:12px;border-color:#E6E3DC}
@@ -2310,6 +2315,7 @@ function groupHead(c,g,ncol){
     <td colspan="${(ncol||14)-2}"><div class="bar" style="margin:0;gap:8px">
       ${k?`<span class="cl" style="background:${kcol(k)};font-size:12.5px">${esc(k)}</span>`:`<b style="color:var(--warn)">区分なし</b><span class="note" style="margin:0">行をチェックして下の「区分をつける」で分ける</span>`}
       <span class="note" style="margin:0">${g.rows.length}行　販売 ${yen(gs)}　原価 ${gc?yen(gc):'—'}　粗利 ${gs?yen(gs-gc):'—'}${free.length&&done.length?`　未発注 ${free.length}行 ${yen(amt)}`:''}</span>
+      ${(x=>oMode==='発注'&&x&&(x.b||x.a)?`<span class="gz" data-gz="${esc(k)}" title="この職種の残り＝実行予算 ${yen(x.b)} − 実際原価に入っている額 ${yen(x.a)}（材料・経費も入る）">${gzHtml(x)}</span>`:'')(zanLast&&zanLast.G[k])}
       ${ocol?`<span class="ocol">${ocol}</span>`:''}
       ${k&&free.length&&!canOrderKind(k)?`<span class="note" style="margin:0 0 0 auto">自社で行う（発注しない）。自社施工は検査のボリュームに入る</span>`:''}
       ${k&&free.length&&isInsp(k)&&oMode==='発注'?`<span class="note" style="margin:0" title="社内の人が検査するときは、下の帯の「${esc(k)}の発注書を作る」で、金額なしの発注書を作る">検査を外注するときは、原価を入れてここから発注する</span>`:''}
@@ -2415,6 +2421,7 @@ function orderPanel(c){
   /* 見出しの金額は案件台帳と同じ税抜（税込は吹き出し）。原価＝工程の発注金額の合計（costOf） */
   const ms=matsOf(c.id), kidsOf=id=>ms.filter(m=>m.line===id), orph=ms.filter(m=>!ls.some(l=>l.id===m.line));
   const mBud=ms.reduce((a,m)=>a+matBud(m),0), mAct=ms.reduce((a,m)=>a+matAmt(m),0), mSee=ms.reduce((a,m)=>a+matSee(m),0);
+  const Z=zanLast=zanCalc(c.id);
   const pcost=costOf(c.id), freeCost=Math.round(free.reduce((a,l)=>a+lineAmt(l),0))+(mSee-mAct);   /* まだ注文していない材料は、予定の額で見込みに入れる */
   const emb=tab==='case';   /* 案件ページの中：物件名は上に出ているので繰り返さない。住所・鍵が未入力のときだけ欄を出す */
   const head=emb?'':`<div class="card ohead">
@@ -2556,15 +2563,16 @@ function orderPanel(c){
   /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
   const foot=lineHints()+`<div class="obot"><div class="obrow">
       <button class="btn small" id="addLine">＋ 1行足す</button>
-      <button class="btn small" id="matImp" title="Amazon ビジネス・モノタロウの注文履歴（CSV）を取り込んで、案件No で案件に振り分ける。全部の案件の分をまとめて入れられる">材料の注文履歴を取り込む</button>
+      <button class="btn small" id="matImp" title="Amazon ビジネス・モノタロウの注文履歴（CSV）を取り込んで、案件No で案件に振り分ける。全部の案件の分をまとめて入れられる">注文履歴を取り込む</button>
       <button class="btn small" id="addMat" title="行にチェックを入れてから押すと、その項目の下に材料・経費の子明細を足す（何行でも）。チェック無しで押すと、項目に付けない行を足す（駐車場代・共通の消耗品など）">＋ 材料・経費${selIds.length?`（チェックした ${selIds.length}行に）`:''}</button>
       ${(()=>{ const np=ls.filter(l=>!l.order&&+l.qty>0&&!l.price).length, na=ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length;
         /* 発注のタブ：実際原価が空の行に、単価表の原価をまとめて入れる。見積のタブ：販売価格と原価 */
         return oMode==='発注'?(np?`<button class="btn small primary" id="applyPrice" title="実際原価の単価が空の行に、単価表の原価をまとめて入れる（名称が単価表と同じ行）">単価表から実際原価をまとめて入れる（${np}行）</button>`:'')
           :(na?`<button class="btn small" id="applyPrice">単価表から単価を入れる（${na}行）</button>`:''); })()}
-      ${selIds.length?'':(free.length?'<span class="note" style="margin:0">行の左の□にチェックを入れると、その行で発注を作れる。区分の見出しの「この区分で発注」でも作れる。</span>':'')}
+      ${selIds.length||(oMode==='発注'&&(Z.bs||Z.as))?'':(free.length?'<span class="note" style="margin:0">行の左の□にチェックを入れると、その行で発注を作れる。区分の見出しの「この区分で発注」でも作れる。</span>':'')}
       ${inspFree(c.id).map(p=>`<button class="btn small" data-inspord="${p.id}" title="金額は載せない。この現場の全体の工事と工程表が載る">${esc(p.kind)}の発注書を作る（${esc(p.who)}${p.date?' '+md(p.date):''}）</button>`).join('')}
       <span class="grow"></span>
+      ${oMode==='発注'&&(Z.bs||Z.as)?`<span class="zan" id="zanBox" title="${zanTitle(Z)}">${zanHtml(Z)}</span>`:''}
       ${ods.length?`<button class="btn small" id="oJump" title="この案件の発注の一覧（下）へ">この案件の発注 ${ods.length}件 ↓</button>`:''}</div>${bar}</div>`;
   return head+estPanel(c,sellSum)+`<div class="lnzone${lnMax&&ls.length?' max':''}">`+tools+table+foot+'</div>'+olist;
 }
@@ -2649,7 +2657,7 @@ function askOrder(cid,who0,pid0){
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="dlg"><h4>発注を作る</h4>
     <p class="note" style="margin:0 0 10px">${esc(c.prop||'現場')}　${ids.length}行
-      ${yen(amt)}（税抜）／税込 ${yen(Math.round(amt*1.1))}</p>
+      ${yen(amt)}（税抜）／税込 ${yen(Math.round(amt*1.1))}${(z=>z.bs?`　／　実行予算の残り <b style="color:${z.bs-z.as<0?'var(--warn)':'var(--ok)'}">${yen(z.bs-z.as)}</b>（この発注の分は入っている）`:'')(zanCalc(c.id))}</p>
     <div class="fg">
       <div class="full"><label class="fl">工程から引く（「工程を組む」で決めた業者・日程）</label>
         <select id="oqProc"><option value="">（工程を使わない。新しく1本作る）</option>${
@@ -4340,6 +4348,30 @@ function askPricePick(lid){
   };
   setTimeout(()=>q.focus(),0);
 }
+/* ===== 実行予算の残り（発注のタブ）=====
+   使った＝実際原価に入っている額（まだ発注していない行も数える。金額を打った時点で残りが減る）＋注文済みの材料・経費。合計の行の「実際原価」と同じ数字。
+   ov＝打っている途中の欄（まだ保存していない値）を当てて計算する。打つたびに、下の帯と職種の見出しの残りを書き直す */
+function zanCalc(cid,ov){
+  const fx=(x,k)=>ov&&ov[k]===x.id?{...x,[ov.f]:ov.v}:x, gk=l=>l.kind||'';
+  const ls=linesOf(cid).map(l=>fx(l,'l')), G={}, g=k=>G[k]=G[k]||{b:0,a:0}; let bs=0,as=0,done=0;
+  ls.forEach(l=>{ const b=lineBud(l), a=lineAmt(l); bs+=b; as+=a; if(l.order)done+=a; const x=g(gk(l)); x.b+=b; x.a+=a; });
+  matsOf(cid).forEach(m0=>{ let m=fx(m0,'m'); if(ov&&ov.m===m.id&&ov.f==='price'&&+ov.v>0&&!m.bought)m={...m,bought:'-'};   /* 単価を打つと注文済みになるので、その前提で数える */
+    const b=matBud(m), a=matAmt(m); bs+=b; as+=a; done+=a; const l=ls.find(x=>x.id===m.line); if(l){ const x=g(gk(l)); x.b+=b; x.a+=a; } });
+  return {bs,as,done,G};
+}
+const zanHtml=z=>{ const rem=z.bs-z.as, pc=v=>z.bs>0?Math.max(0,Math.min(100,v/z.bs*100)):(v>0?100:0), d=pc(z.done), w=Math.min(100-d,pc(z.as-z.done));
+  return `<span class="zk"><small>予算</small><b>${yen(z.bs)}</b></span><span class="zk"><small>使った</small><b>${yen(z.as)}</b></span><span class="zk big${rem<0?' ng':''}"><small>残り</small><b>${yen(rem)}</b></span>
+    <span class="zbar${rem<0?' ng':''}"><i class="d" style="width:${d}%"></i><i class="w" style="width:${w}%"></i></span>`; };
+const zanTitle=z=>`実行予算 ${yen(z.bs)} − 使った ${yen(z.as)}（発注済み・注文済み ${yen(z.done)}＋まだ発注していない ${yen(z.as-z.done)}）。使った＝実際原価に入っている額。金額を打っている途中でも、その場で変わる。棒の濃い色＝発注済み・注文済み、薄い色＝まだ発注していない`;
+const gzHtml=x=>`残り <b class="${x.b-x.a<0?'ng':''}">${yen(x.b-x.a)}</b>`;
+let zanLast=null;
+document.addEventListener('input',e=>{ const t=e.target; if(!t||!t.closest||oMode!=='発注'||!oCase)return; const box=document.getElementById('zanBox'); if(!box)return;
+  const tl=t.closest('tr[data-l]'), tm=t.closest('tr[data-m]'), lf=t.dataset.lf, mf=t.dataset.mf; let ov=null;
+  if(tl&&(lf==='price'||lf==='cqty'))ov={l:tl.dataset.l,f:lf,v:+t.value||0};
+  else if(tm&&(mf==='price'||mf==='qty'))ov={m:tm.dataset.m,f:mf,v:+t.value||0};
+  else return;
+  const z=zanCalc(oCase,ov); box.innerHTML=zanHtml(z); box.title=zanTitle(z);
+  document.querySelectorAll('[data-gz]').forEach(sp=>{ const x=z.G[sp.dataset.gz]; if(x)sp.innerHTML=gzHtml(x); }); });
 /* ===== 発注の原価の呼び出し =====
    単価表（会社として決めた単価）が先、無ければ「前に発注した単価」（今ある発注書の明細から探す。新しく保存するものは無い）。
    前に発注した単価は、名称がぴったり同じ行だけ。下書きの発注書は数えない */

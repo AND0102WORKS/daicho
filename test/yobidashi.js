@@ -75,6 +75,17 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 発注先を選ばずに押す：単価表だけ
   await open(); await p.click('[data-gprice]'); await saved();
   ok('発注先を選ばずに押すと、単価表にある行だけ入る（前回の単価は使わない）', (await price('LD'))===2500&&(await price('LB'))===0, {d:await price('LD'),b:await price('LB')});
+  // 実行予算の残り（下の帯・職種の見出し。打っている途中で変わる）
+  await open();
+  const zt=async()=>({box:await T('#zanBox'),g:await T('[data-gz]')});
+  let z=await zt();
+  ok('下の帯に：実行予算 22,500・使った 2,500・残り 20,000。職種の見出しにも残り', z.box.includes('22,500')&&z.box.includes('2,500')&&z.box.includes('20,000')&&z.g.includes('残り')&&z.g.includes('20,000'), z);
+  await p.click(pr('LA')); await p.keyboard.press('Escape'); await p.fill(pr('LA'),''); await p.type(pr('LA'),'21000'); await p.waitForTimeout(200);
+  z=await zt();
+  ok('金額を打っている途中（欄を離れる前）に、残りがその場で変わる（−1,000・赤）。保存はまだ', z.box.includes('-1,000')&&!!(await p.$('#zanBox .zk.big.ng'))&&z.g.includes('-1,000')&&(await price('LA'))===0, z);
+  await p.press(pr('LA'),'Tab'); await saved();
+  z=await zt();
+  ok('欄を離れて保存したあとも同じ数字。合計の行の差額とも同じ', (await price('LA'))===21000&&z.box.includes('-1,000')&&(await T('tr.sumrow')).includes('-1,000'), z);
   // 見積のタブでは候補は出ない
   await p.evaluate(()=>{ oMode='見積'; render(); }); await w(); await p.click(pr('LB')); await w();
   ok('見積のタブでは、候補は出ない（発注のタブだけ）', !(await p.$('.psug')));
