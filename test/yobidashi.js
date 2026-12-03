@@ -86,6 +86,12 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.press(pr('LA'),'Tab'); await saved();
   z=await zt();
   ok('欄を離れて保存したあとも同じ数字。合計の行の差額とも同じ', (await price('LA'))===21000&&z.box.includes('-1,000')&&(await T('tr.sumrow')).includes('-1,000'), z);
+  // 金額が入っている行では、候補は自分からは出ない。↓ で出せる
+  await p.click(pr('LD')); await w(); await p.click(pr('LA')); await w();
+  ok('金額がすでに入っている行では、押しても候補は出ない', !(await p.$('.psug')));
+  await p.keyboard.press('ArrowDown'); await w();
+  ok('↓ キーを押すと候補が出る', !!(await p.$('.psug')));
+  await p.keyboard.press('Escape'); await w();
   // 見積のタブでは候補は出ない
   await p.evaluate(()=>{ oMode='見積'; render(); }); await w(); await p.click(pr('LB')); await w();
   ok('見積のタブでは、候補は出ない（発注のタブだけ）', !(await p.$('.psug')));
