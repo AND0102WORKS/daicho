@@ -2301,7 +2301,7 @@ function estPanel(c,sellSum){
            :`<label class="estf">見積金額（税抜）<input type="number" data-est="estAmt" value="${c.estAmt||''}" step="100" placeholder="0" style="width:96px" title="${c.estAmt?'税込 '+yen(inc(c.estAmt)):''}"></label>`}
       <button class="btn small${own&&!sellSum?' primary':''}" data-ested="${c.id}" title="項目・数量・単価を入れて見積書を作る。入れた行は、受注後そのまま発注の明細になる">${sellSum?'見積を直す':'この画面で見積を作る'}</button>
       ${!own&&sellSum?`<button class="btn small" data-estimate="${c.id}">見積書を出す</button>`:''}
-      ${file}
+      ${file}${!own&&sent&&!won&&!c.estFile?'<span class="flag" title="依頼元に出した見積書を、ここに残しておく">見積書が未添付</span>':''}
       <span class="grow"></span>
       ${won?`<span class="st done">受注済み</span><button class="btn small" data-estopen="0">たたむ</button>`
            :`${sent?'<span class="st wip">見積提出済み</span>':`<button class="btn small" data-estgo="submit|${c.id}">見積を提出した</button>`}
@@ -2322,11 +2322,12 @@ function estGo(cid,what){
   if(!repGuard(cid,what==='submit'?'見積を提出にしてください':'受注にしてください'))return;
   snap('est:'+cid);
   if(own&&sellSum)c.estAmt=sellSum;
+  linesOf(cid).forEach(l=>{ if(!hasBud(l)&&(+l.price||0)>0)l.budget=+l.price; });   /* 見積を出した（受注した）ときの原価を、実行予算として残す。まだ原価を入れていない行は、あとで最初に入れた金額が予算になる */
   if(!c.estDate&&(what==='submit'||c.estAmt))c.estDate=fmtD(new Date());
   if(what==='submit'){ if(stIdx(c.st)<stIdx(SK.quote))c.st=SK.quote; }
   else { if(stIdx(c.st)<stIdx(SK.won))c.st=SK.won; if(!(+c.sales>0)&&+c.estAmt>0)c.sales=+c.estAmt; }
   if(what==='won'){ oMode='発注'; try{ localStorage.setItem('aw-omode','発注'); }catch(e){} }
-  save(); render(); toast(what==='submit'?'見積提出にした':'受注にした。下で発注を作る',undo);
+  save(); render(); toast(what==='submit'?(!own&&!c.estFile?'見積提出にした。出した見積書のファイルを付けておいてください':'見積提出にした'):'受注にした。下で発注を作る',undo);
 }
 async function estUpload(cid,file){
   const c=DB.cases.find(x=>x.id===cid); if(!c||!file||!sb)return;
@@ -2432,7 +2433,7 @@ function orderPanel(c){
     const memo=`<td><input type="text" class="li" data-lf="memo" value="${esc(l.memo||'')}"></td>`;
     const del=`<td>${l.order?'':`<button class="x" data-dell="${l.id}">×</button>`}</td>`;
     const body=M==='見積'?no+chk+spec+name+kind+sell+cost+prof+`<td class="r gp">${pct(sv,cs)}</td>`+memo+del
-      :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${costQty(l)}</td><td class="gs ro">${esc(costUnit(l))}</td><td class="r gs ro">${budP(l)?yen(budP(l)):'—'}</td><td class="r gs"><b>${bd?yen(bd):'—'}</b></td>`
+      :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${costQty(l)}</td><td class="gs ro">${esc(costUnit(l))}</td><td class="r gs ro">${budP(l)?yen(budP(l)):'—'}</td><td class="r gs">${hasBud(l)&&!budP(l)&&ac?'<span class="flag" title="見積に無かった出費。実行予算は0円として、差額に出る。予算を入れるなら「見積」のタブの原価に入れる">予算外</span>':`<b>${bd?yen(bd):'—'}</b>`}</td>`
         +cost+`<td class="r gp" style="color:${bd-ac<0?'var(--warn)':'var(--sub)'}">${bd||ac?yen(bd-ac):'—'}</td>`+prof+memo+del
       :no+chk+`<td>${esc(l.spec||'')}</td><td class="nmcol">${esc(l.name)}${cut?' <span class="cl cutbadge">'+(l.cut?'依頼元が削除':'数量0')+'</span>':''}</td>
         <td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:'—'}</td>
@@ -6254,7 +6255,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='addLine'&&oCase){
     snap(); DB.lseq++;
     const nid='L'+DB.lseq+DEV;
-    DB.lines.push({id:nid,case:oCase,name:'',spec:'',qty:1,unit:'式',sell:0,price:0,kind:'',who:'',memo:'',order:''});   /* 区分は勝手に決めない */
+    DB.lines.push({id:nid,case:oCase,name:'',spec:'',qty:1,unit:'式',sell:0,price:0,kind:'',who:'',memo:'',order:'',budget:oMode==='発注'?0:''});   /* 発注のタブで足した行＝見積に無かった出費。実行予算は0（予算外）にして、差額に出す */   /* 区分は勝手に決めない */
     save(); render();
     const i3=document.querySelector('tr[data-l="'+nid+'"] .li[data-lf="spec"]'); if(i3){ i3.scrollIntoView({block:'center'}); i3.focus(); }
     return;}
@@ -6511,7 +6512,7 @@ document.addEventListener('change',e=>{
     const was=l[f];
     const nv=(f==='qty'||f==='price'||f==='sell'||f==='cqty')?(+el.value||0):el.value;
     const tabM=el.closest('table.ln')?(/m-(見積|発注)/.exec(el.closest('table.ln').className)||[])[1]:'';
-    if(f==='price'&&tabM==='見積'&&hasBud(l)){ if(budP(l)===nv)return; snap('line:'+l.id+':budget'); l.budget=nv; save(); renderSoon(); return; }   /* 実行予算だけ直す。実際原価はそのまま */
+    if(f==='price'&&tabM==='見積'&&hasBud(l)){ if(budP(l)===nv)return; snap('line:'+l.id+':budget'); if(!l.order&&(+l.price||0)===budP(l))l.price=nv;   /* まだ発注していなくて、実際原価が予算と同じ行は、一緒に動かす（見積の出し直し） */ l.budget=nv; save(); renderSoon(); return; }   /* 実行予算だけ直す。実際原価はそのまま */
     if(String(was)===String(nv))return;
     snap('line:'+l.id+':'+f);
     if(f==='price'&&tabM==='発注'&&!hasBud(l)&&(+was||0)>0)l.budget=+was;   /* 実行予算として残す */

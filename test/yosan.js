@@ -45,7 +45,30 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await mode('発注'); await p.check('tr[data-l="LY1"] .lchk'); await w(); await p.click('#mkOrder'); await w(); await p.click('.ask #askYes'); await saved();
   const sh=await T('.ob');
   ok('発注書に出るのは実際原価（¥12,000）', sh.includes('12,000')&&!sh.includes('11,000'), sh.slice(0,120));
-  await p.click('.ask #askNo').catch(()=>{}); await w(); await mode('発注'); await p.screenshot({path:__dirname+'/yosan.png'});
+  await p.click('.ask #askNo').catch(()=>{}); await w(); await p.evaluate(()=>document.querySelectorAll('.ask').forEach(x=>x.remove()));
+  // 発注のタブで足した行＝見積に無かった出費（予算外）
+  await mode('発注'); await p.click('#addLine'); await saved();
+  const nl=await one("select id,budget from lines where case_id='C1302' and id not in ('LY1','LY2') order by updated_at desc limit 1");
+  ok('発注のタブで「1行足す」：実行予算は0円で入る', nl.budget===0, nl);
+  await p.fill(`tr[data-l="${nl.id}"] [data-lf="name"]`,'諸経費'); await p.keyboard.press('Tab'); await setP(nl.id,2000);
+  d=await one("select price,budget from lines where id=$1",[nl.id]); const rt=await T(`tr[data-l="${nl.id}"]`);
+  ok('実際原価に 2,000 を入れても実行予算は0のまま。行に「予算外」、差額は −2,000', d.price===2000&&d.budget===0&&rt.includes('予算外')&&/[-−]¥?2,000/.test(rt.replace(/\s/g,'')), {d,rt:rt.slice(0,160)});
+  await mode('見積'); await setP(nl.id,1500);
+  d=await one("select price,budget from lines where id=$1",[nl.id]);
+  ok('予算外の行に予算を入れるなら、見積のタブの原価に入れる（実際原価はそのまま）', d.price===2000&&d.budget===1500, d);
+  await p.click('#addLine'); await saved();
+  ok('見積のタブで足した行は、今まで通り（実行予算は空＝実際原価と同じ）', (await one("select count(*)::int n from lines where case_id='C1302' and budget is null and name=''")).n===1);
+  // 見積を提出したとき、そのときの原価を実行予算として残す
+  await q("delete from lines where case_id='C1302' and name=''"); await q("update cases set st='受付', est_amt=50000 where id='C1302'"); await q("insert into lines(id,case_id,no,name,spec,qty,unit,sell,price,kind) values ('LY8','C1302',8,'洗面台交換','',1,'台',30000,20000,'設備'),('LY9','C1302',9,'未定の行','',1,'式',0,0,'設備')");
+  await p.reload(); await p.waitForTimeout(1500); await mode('見積');
+  await p.click('[data-estgo="submit|C1302"]'); await saved();
+  d=await q("select id,price,budget from lines where id in ('LY8','LY9') order by id");
+  ok('「見積を提出した」：原価の入っている行は、その金額が実行予算として残る。まだ入れていない行は空のまま', d[0].budget===20000&&d[1].budget===null, d);
+  ok('見積書のファイルを付けていないと「見積書が未添付」の印が出る（提出は止めない）', (await T('.estcard')).includes('見積書が未添付')&&(await one("select st from cases where id='C1302'")).st==='見積提出');
+  await setP('LY8',21000);
+  d=await one("select price,budget from lines where id='LY8'");
+  ok('提出のあと見積のタブで原価を直す（出し直し）：まだ発注していない行は、予算と実際原価が一緒に動く', d.price===21000&&d.budget===21000, d);
+  await mode('発注'); await p.screenshot({path:__dirname+'/yosan.png'});
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();
