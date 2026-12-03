@@ -480,6 +480,7 @@ table.ln :not(.gs)+.gs,table.ln .gs+.gc,table.ln :not(.gc)+.gc,table.ln .gc+.gp,
 table.ln th.gs,table.ln td.gs{background:#EEF4FA}table.ln th.gc,table.ln td.gc{background:#FBF3E6}table.ln th.gp,table.ln td.gp{background:#EEF6F0}
 table.ln tr.gh th{text-align:center;font-size:11.5px;padding:3px 4px;border-bottom:0}
 table.ln td.ro{color:var(--sub)}
+.mtimp td{font-size:12px;padding:3px 6px;vertical-align:middle}.mtimp tr.un td{background:var(--warn-bg)}.mtimp tr.sk td{color:var(--sub)}
 .ccode{font-weight:400}.ccode b{letter-spacing:.3px}
 table.ln tr.ko td{background:#F3F8FA;padding-top:1px;padding-bottom:1px}table.ln tr.ko td.pinc{background:#F3F8FA}
 table.ln tr.ko .li{font-size:12px}table.ln tr.ko.bought td{background:#F1F8F3}table.ln tr.ko.bought td.pinc{background:#F1F8F3}
@@ -2531,6 +2532,7 @@ function orderPanel(c){
   /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
   const foot=lineHints()+`<div class="obot"><div class="obrow">
       <button class="btn small" id="addLine">＋ 1行足す</button>
+      <button class="btn small" id="matImp" title="Amazon ビジネス・モノタロウの注文履歴（CSV）を取り込んで、案件No で案件に振り分ける。全部の案件の分をまとめて入れられる">材料の注文履歴を取り込む</button>
       <button class="btn small" id="addMat" title="項目に付けない材料・経費を足す（駐車場代・共通の消耗品など）。項目に付けるときは、名称の右の「＋材」">＋ 材料・経費</button>
       ${(()=>{ const np=ls.filter(l=>!l.order&&+l.qty>0&&!l.price).length, na=ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length;
         /* 発注のタブ：実際原価が空の行に、単価表の原価をまとめて入れる。見積のタブ：販売価格と原価 */
@@ -5526,6 +5528,87 @@ function vPay0(){
       いまの台帳の支払一覧は、工程ごとに手で打つ「月」列でしか集計していないので、その月が空だと支払から丸ごと落ちる。ここでは月が空なら予定日の月で拾うようにしてある。</p>`;
 }
 
+/* ===== 材料の注文履歴を取り込む（Amazon ビジネス・モノタロウの CSV）。ブラウザの中だけで読む（外に送らない） =====
+   注文のときに入れた番号（案件No AW-1394）で案件に振り分ける。番号が無いものは、物件名がぴったり同じ案件を候補にする。
+   「在庫用」「社内用」は案件に入れない。同じ注文は2回入らない（ext＝注文番号＋商品の番号） */
+function csvRows(t){
+  const R=[]; let r=[], f='', q=false;
+  for(let i=0;i<t.length;i++){ const ch=t[i];
+    if(q){ if(ch==='"'){ if(t[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
+    else if(ch==='"')q=true; else if(ch===','){ r.push(f); f=''; }
+    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&t[i+1]==='\n')i++; r.push(f); f=''; if(r.length>1||r[0]!=='')R.push(r); r=[]; }
+    else f+=ch; }
+  r.push(f); if(r.length>1||r[0]!=='')R.push(r); return R;
+}
+function matCsvText(buf){ try{ return new TextDecoder('utf-8',{fatal:true}).decode(buf); }catch(e){ return new TextDecoder('shift_jis').decode(buf); } }
+function matCsvParse(text){
+  const rows=csvRows(String(text||'').replace(/^﻿/,'')), h=(rows[0]||[]).map(x=>String(x).trim()), ix=k=>h.indexOf(k);
+  const n=v=>+String(v==null?'':v).replace(/[^\d.-]/g,'')||0, d=v=>{ const m=/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/.exec(String(v||'')); return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:''; };
+  const g=(r,k)=>ix(k)>=0?String(r[ix(k)]==null?'':r[ix(k)]).trim():'';
+  const items=[];
+  /* 同じ注文の同じ明細が2行に分かれていることがある（分けて出荷・一部の返品など）。2行目からは金額を目印に足して、別の行として扱う */
+  const uniq=()=>{ const seen={}; items.forEach(x=>{ if(seen[x.ext]){ x.ext=x.ext+':'+x.qty+'x'+x.amt; x.rep=1; } seen[x.ext]=1; }); };
+  if(ix('ASIN')>=0&&ix('注文番号')>=0){
+    rows.slice(1).forEach(r=>{ const no=g(r,'注文番号'), as=g(r,'ASIN'); if(!no||!as)return; if(/キャンセル/.test(g(r,'注文状況')))return;
+      const qty=n(g(r,'商品の数量'))||1, amt=n(g(r,'商品および配送料の合計（税抜）'))||n(g(r,'商品の小計（税抜）'));
+      items.push({ext:'AMZ:'+no+':'+as,date:d(g(r,'注文日')),codes:[g(r,'発注番号'),g(r,'プロジェクトコード'),g(r,'任意フィールド1')].filter(Boolean),name:g(r,'商品名'),qty,amt,shop:'Amazon',no}); });
+    uniq(); return {shop:'Amazon ビジネス',items};
+  }
+  if(ix('注文書番号')>=0&&ix('明細番号')>=0){
+    rows.slice(1).forEach(r=>{ const no=g(r,'注文書番号'), ln=g(r,'明細番号'); if(!no||!ln)return; if(/キャンセル|返品/.test(g(r,'配送状況')))return;
+      const qty=n(g(r,'数量'))||1, amt=n(g(r,'金額'))-n(g(r,'うち消費税'));
+      items.push({ext:'MNT:'+no+':'+ln,date:d(g(r,'日時')),codes:[g(r,'参照番号'),g(r,'費用負担先'),g(r,'特記事項'),g(r,'摘要')].filter(Boolean),name:[g(r,'商品名'),g(r,'品番')].filter(Boolean).join(' '),qty,amt,shop:'モノタロウ',no}); });
+    uniq(); return {shop:'モノタロウ',items};
+  }
+  return {shop:'',items:[],err:'この表の形は読めない。Amazon ビジネスの「注文履歴レポート」か、モノタロウの「注文履歴」の CSV を選んでください。'};
+}
+const matNorm=x=>String(x||'').normalize('NFKC').replace(/[\s　]/g,'').toLowerCase();
+function matGuess(codes){
+  const ns=(codes||[]).map(matNorm);
+  for(const t of ns){ const m=/aw[-‐ー−－]?(\d{3,6})/.exec(t); if(m){ const c=DB.cases.find(x=>caseCode(x)==='AW-'+m[1]); if(c)return {cid:c.id,how:'番号'}; } }
+  if(ns.some(t=>/在庫/.test(t)))return {skip:'在庫用'};
+  if(ns.some(t=>/社内/.test(t)))return {skip:'社内用'};
+  for(const t of ns){ if(t.length<3)continue; const cs=DB.cases.filter(x=>matNorm(x.prop)===t); if(cs.length===1)return {cid:cs[0].id,how:'物件名'}; }
+  return {};
+}
+const matCaseLabel=c=>`${caseCode(c)} ${c.prop||''}`;
+function matImport(){
+  const el=document.createElement('div'); el.className='ask'; let P=null, R=[], dup=0;
+  const caseOf=v=>{ const m=/^AW-(\d+)/.exec(String(v||'').trim()); return m?DB.cases.find(x=>caseCode(x)==='AW-'+m[1]):null; };
+  const dests=(r)=>{ if(!r.cid)return ''; const ls=linesOf(r.cid), ms=matsOf(r.cid).filter(m=>!m.bought&&!m.ext);
+    return `<select class="li" data-mid="${r.i}"><option value="">項目に付けない</option>${ms.length?`<optgroup label="予定していた材料に、金額を入れる">${ms.map(m=>`<option value="m:${m.id}"${r.dest==='m:'+m.id?' selected':''}>${esc(m.name||'（品名なし）')}　予定 ${yen(matBud(m))}</option>`).join('')}</optgroup>`:''}
+      ${ls.length?`<optgroup label="明細の項目の下に足す">${ls.map(l=>`<option value="l:${l.id}"${r.dest==='l:'+l.id?' selected':''}>${esc(l.name||'（名称なし）')}</option>`).join('')}</optgroup>`:''}</select>`; };
+  const pick=r=>{ r.dest=''; if(!r.cid)return; const a=matNorm(r.name); const m=matsOf(r.cid).find(m=>!m.bought&&!m.ext&&matNorm(m.name).length>=4&&(a.includes(matNorm(m.name))||matNorm(m.name).includes(a.slice(0,8)))); if(m)r.dest='m:'+m.id; };
+  const draw=()=>{ const n=R.filter(r=>r.cid).length, tot=R.filter(r=>r.cid).reduce((a,r)=>a+r.amt,0);
+    el.innerHTML=`<div class="dlg" style="max-width:1280px;width:96vw"><h4>材料の注文履歴を取り込む</h4>
+    <p class="note" style="margin:0 0 10px">Amazon ビジネスの「注文履歴レポート」、モノタロウの「注文履歴」の CSV を選ぶ。注文のときに入れた案件No（AW-○○○○）で、案件に振り分ける。金額は税抜で入り、案件の原価になる。表はこの画面の中だけで読む（外には送らない）。同じ注文は2回入らない。</p>
+    <div class="bar" style="margin:0 0 10px"><label class="btn small primary" style="cursor:pointer">CSV を選ぶ<input type="file" id="mtFile" accept=".csv,text/csv" hidden></label>
+      ${P?`<span class="note" style="margin:0">${P.err?`<b style="color:var(--warn)">${esc(P.err)}</b>`:`<b>${esc(P.shop)}</b>　${P.items.length}行${dup?`（うち ${dup}行は取り込み済みなので出していない）`:''}　案件が決まっている ${n}行／決まっていない ${R.filter(r=>!r.cid&&!r.skip).length}行／在庫用・社内用 ${R.filter(r=>r.skip&&!r.cid).length}行`}</span>`:''}</div>
+    ${R.length?`<div class="tw" style="max-height:52vh"><table class="mtimp"><thead><tr><th style="width:74px">注文日</th><th>品名</th><th class="r" style="width:44px">数量</th><th class="r" style="width:80px">金額（税抜）</th><th style="width:190px">注文のときの番号・メモ</th><th style="width:300px">案件</th><th style="width:230px">入れる先</th></tr></thead><tbody>
+      ${R.map(r=>`<tr data-mi="${r.i}" class="${r.cid?'':(r.skip?'sk':'un')}"><td>${esc(md(r.date)||'')}</td><td title="${esc(r.name)}">${esc(r.name.slice(0,46))}${r.rep?' <small style="color:var(--warn)" title="同じ注文の同じ明細が、表の中に2行ある（分けて出荷・一部の返品など）。金額を確かめる">同じ明細の2行目。確かめる</small>':''}</td><td class="r">${r.qty}</td><td class="r">${yen(r.amt)}</td>
+        <td title="${esc(r.codes.join(' ／ '))}">${esc(r.codes.join(' ／ ').slice(0,26))||'<span class="note" style="margin:0">（なし）</span>'}</td>
+        <td><input type="text" class="li" data-mic="${r.i}" list="dlMtCase" value="${esc(r.cid?matCaseLabel(DB.cases.find(x=>x.id===r.cid)):'')}" placeholder="${r.skip?r.skip+'（入れない）':'番号か物件名で探す（空＝入れない）'}">${r.how==='物件名'?'<small style="color:var(--warn)">物件名が同じ案件。確かめる</small>':''}</td>
+        <td>${dests(r)}</td></tr>`).join('')}</tbody></table></div>
+      <datalist id="dlMtCase">${DB.cases.filter(c=>caseCode(c)).slice().sort((a,b)=>String(b.id).localeCompare(String(a.id))).slice(0,600).map(c=>`<option value="${esc(matCaseLabel(c))}"></option>`).join('')}</datalist>
+      <p class="note" style="margin:8px 0 0">案件が空の行は取り込まない（あとで同じ CSV をもう一度選べば、残りだけが出る）。</p>`:(P&&!P.err?'<p class="note" style="margin:0">新しく取り込む行は無い。</p>':'')}
+    <div class="askbtn" style="margin-top:14px"><span class="grow"></span><button class="btn small" id="askNo">閉じる</button>${n?`<button class="btn small primary" id="askYes">${n}行を取り込む（${yen(tot)}）</button>`:''}</div></div>`; };
+  el.addEventListener('change',async e=>{ const t=e.target;
+    if(t.id==='mtFile'&&t.files&&t.files[0]){ P=matCsvParse(matCsvText(await t.files[0].arrayBuffer()));
+      const have=new Set((DB.mats||[]).map(m=>m.ext).filter(Boolean)); dup=P.items.filter(x=>have.has(x.ext)).length;
+      R=P.items.filter(x=>!have.has(x.ext)).map((x,i)=>{ const g=matGuess(x.codes), r={...x,i,cid:g.cid||'',how:g.how||'',skip:g.skip||'',dest:''}; pick(r); return r; }); draw(); return; }
+    if(t.dataset.mic!=null){ const r=R[+t.dataset.mic], c=caseOf(t.value); r.cid=c?c.id:''; r.how=''; pick(r); draw(); return; }
+    if(t.dataset.mid!=null){ R[+t.dataset.mid].dest=t.value; return; } });
+  el.addEventListener('click',e=>{ const t=e.target;
+    if(t.id==='askNo'){ el.remove(); return; }
+    if(t.id==='askYes'){ const go=R.filter(r=>r.cid); if(!go.length)return; snap(); DB.mats=DB.mats||[]; const by=(ME&&ME.name)||'';
+      go.forEach((r,k)=>{ const price=r.qty?Math.round(r.amt/r.qty*100)/100:r.amt, bought=r.date||fmtD(new Date());
+        const m=r.dest.slice(0,2)==='m:'?DB.mats.find(x=>x.id===r.dest.slice(2)):null;
+        if(m){ if(!m.memo&&matNorm(m.name)!==matNorm(r.name))m.memo=r.name.slice(0,60); m.qty=r.qty; m.price=price; m.bought=bought; m.shop=r.shop; m.ext=r.ext; return; }
+        DB.mats.push({id:'MT'+Date.now().toString(36)+k.toString(36)+Math.random().toString(36).slice(2,5)+DEV,case:r.cid,line:r.dest.slice(0,2)==='l:'?r.dest.slice(2):'',name:r.name.slice(0,80),shop:r.shop,qty:r.qty,unit:'個',budget:0,price,bought,memo:'',ext:r.ext,by}); });
+      const cs=new Set(go.map(r=>r.cid)).size, tot=go.reduce((a,r)=>a+r.amt,0);
+      el.remove(); save(); render(); toast(`${go.length}行を取り込んだ（${cs}件の案件・${yen(tot)}）。案件の原価に入った`,undo); } });
+  document.body.appendChild(el); draw();
+}
 /* ================= 月次 ================= */
 /* 月次：損益の表（月が横、各月に金額と比率）。年度は5月始まり。
    売上高と外注費は台帳から。材料費・駐車場代と販管費は会計ソフト（freee）から取り込む予定で、いまは枠だけ */
@@ -6320,6 +6403,7 @@ document.addEventListener('click',e=>{
     save(); render();
     const i3=document.querySelector('tr[data-l="'+nid+'"] .li[data-lf="spec"]'); if(i3){ i3.scrollIntoView({block:'center'}); i3.focus(); }
     return;}
+  if(e.target.id==='matImp'){ matImport(); return; }
   { const cc=e.target.closest('[data-ccopy]'); if(cc){ copyText(cc.dataset.ccopy,`案件No ${cc.dataset.ccopy} をコピーした。通販の注文画面の「発注番号」「参照番号」に貼る`); return; } }
   { const ma=e.target.closest('[data-madd]'), am=e.target.id==='addMat';
     if((ma||am)&&oCase){ snap(); DB.mats=DB.mats||[];

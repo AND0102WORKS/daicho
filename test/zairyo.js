@@ -80,6 +80,51 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 読み直しても残る
   await p.reload(); await p.waitForTimeout(1800); await open('発注');
   ok('読み直しても、子明細と原価はそのまま', (await p.$$('tr.ko')).length===3&&(await p.evaluate(()=>costOf('C1302')))===cost0+9980+660);
+  // ---- 注文履歴の取り込み（Amazon ビジネス＝UTF-8、モノタロウ＝Shift-JIS）
+  const fs=require('fs'), os=require('os'), path=require('path'), {execFileSync}=require('child_process');
+  const prop=(await one("select prop from cases where id='C1302'")).prop;
+  await q("insert into mats(id,case_id,line_id,name,shop,qty,unit,budget) values ('MTX','C1302','LB','養生シート 業務用','Amazon',1,'個',1200)");
+  await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1400); await open('発注');
+  const costA=await p.evaluate(()=>costOf('C1302'));
+  const fa=path.join(os.tmpdir(),'amz_test.csv'), fm=path.join(os.tmpdir(),'mnt_test.csv');
+  fs.writeFileSync(fa,'﻿注文日,注文番号,発注番号,注文状況,ASIN,商品名,商品の数量,商品の小計（税抜）\n'
+    +'2026/12/02,250-1,AW-1302,保留中,B001,"養生シート 業務用 1.8m×50m, 厚手",1,1350\n'
+    +'2026/12/02,250-1,在庫用,保留中,B002,養生テープ,10,5345\n'
+    +'2026/12/02,250-2,,保留中,B003,電球 E26,2,1000\n'
+    +`2026/12/01,250-3,${prop},保留中,B004,コーキング材,3,1500\n`
+    +'2026/12/01,250-4,AW-1302,キャンセル済み,B005,取り消した品,1,9999\n');
+  execFileSync('python3',['-c',"import sys;open(sys.argv[1],'wb').write(sys.argv[2].encode('cp932'))",fm,
+    '注文書番号,日時,参照番号,特記事項,明細番号,商品名,品番,商品単価,数量,金額,うち消費税,配送状況,費用負担先,摘要\r\n'
+    +'77001,2026/12/03 10:46:13,AW1302,,1,ミニレフ球,R50,599,2,1318,120,出荷済,,\r\n'
+    +'77001,2026/12/03 10:46:13,AW1302,,2,配送費,,500,1,550,50,-,,\r\n'
+    +'77002,2026/12/03 11:00:00,,,1,軍手,G1,300,1,330,30,出荷済,在庫用,\r\n']);
+  await p.click('#matImp'); await w();
+  await p.setInputFiles('#mtFile',fa); await w();
+  const ia=await p.evaluate(()=>({n:document.querySelectorAll('.mtimp tbody tr').length, head:document.querySelector('.ask .bar').textContent.replace(/\s+/g,' '),
+    cs:[...document.querySelectorAll('.mtimp [data-mic]')].map(i=>i.value), d0:(document.querySelector('.mtimp tr[data-mi="0"] select')||{}).value, btn:(document.querySelector('.ask #askYes')||{}).textContent, warn:document.querySelector('.mtimp tr[data-mi="3"]').textContent.includes('物件名が同じ')}));
+  ok('Amazon の表：キャンセルの行は出ない（4行）。案件No の行と、物件名がぴったり同じ行は、案件が入っている', ia.n===4&&ia.cs[0].startsWith('AW-1302')&&ia.cs[1]===''&&ia.cs[2]===''&&ia.cs[3].startsWith('AW-1302')&&ia.warn, ia);
+  ok('予定していた材料（養生シート）と品名が近いので、「金額を入れる先」に選ばれている', ia.d0==='m:MTX', ia.d0);
+  ok('在庫用・番号なしは取り込まない。ボタンは「2行を取り込む（¥2,850）」', ia.btn.includes('2行を取り込む')&&ia.btn.includes('2,850')&&ia.head.includes('在庫用・社内用 1行'), ia.btn);
+  await p.click('.ask #askYes'); await saved();
+  const mx=await one("select * from mats where id='MTX'"), mk=await one("select * from mats where ext_key='AMZ:250-3:B004'");
+  ok('予定の行に実際の額が入り、注文済みになる（注文日・目印つき）', +mx.price===1350&&!!mx.bought_date&&mx.ext_key==='AMZ:250-1:B001'&&+mx.budget===1200, {p:mx.price,e:mx.ext_key});
+  ok('予定に無い品は、新しい子明細として入る（数量3・単価500・項目に付けない）', !!mk&&+mk.qty===3&&+mk.price===500&&mk.line_id===''&&mk.shop==='Amazon', mk&&{q:mk.qty,p:mk.price});
+  ok('案件の原価に入る（＋1,350＋1,500）', (await p.evaluate(()=>costOf('C1302')))===costA+2850);
+  await p.click('#matImp'); await w(); await p.setInputFiles('#mtFile',fa); await w();
+  const ia2=await p.evaluate(()=>({n:document.querySelectorAll('.mtimp tbody tr').length, head:document.querySelector('.ask .bar').textContent}));
+  ok('同じ表をもう一度選ぶと、取り込み済みの2行は出ない（残りの2行だけ）', ia2.n===2&&ia2.head.includes('2行は取り込み済み'), ia2);
+  // 手で案件を選ぶ
+  await p.evaluate(()=>{ const i=document.querySelector('.mtimp tr[data-mi="1"] [data-mic]'); i.value='AW-1302 '; i.dispatchEvent(new Event('change',{bubbles:true})); }); await w();
+  ok('決まっていない行は、番号を入れて案件を選べる', (await T('.ask #askYes')).includes('1行を取り込む'));
+  await p.click('.ask #askNo'); await w();
+  // モノタロウ（Shift-JIS）
+  await p.click('#matImp'); await w(); await p.setInputFiles('#mtFile',fm); await w();
+  const im=await p.evaluate(()=>({head:document.querySelector('.ask .bar').textContent, rows:[...document.querySelectorAll('.mtimp tbody tr')].map(r=>r.textContent.replace(/\s+/g,' ').slice(0,60)), cs:[...document.querySelectorAll('.mtimp [data-mic]')].map(i=>i.value), btn:(document.querySelector('.ask #askYes')||{}).textContent}));
+  ok('モノタロウの表（Shift-JIS）：文字化けせずに読める。参照番号の AW1302 で案件に入る。金額は税抜（1,198・配送費 500）', im.head.includes('モノタロウ')&&im.rows[0].includes('ミニレフ球')&&im.rows[0].includes('1,198')&&im.rows[1].includes('配送費')&&im.cs[0].startsWith('AW-1302')&&im.cs[2]===''&&im.btn.includes('1,698'), im);
+  await p.click('.ask #askYes'); await saved();
+  ok('取り込める（2行。在庫用は入らない）', (await one("select count(*)::int n from mats where ext_key like 'MNT:%'")).n===2&&(await p.evaluate(()=>costOf('C1302')))===costA+2850+1698);
+  await p.evaluate(()=>undo()); await saved();
+  ok('元に戻すで、取り込みをやめられる', (await one("select count(*)::int n from mats where ext_key like 'MNT:%'")).n===0);
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();
