@@ -486,6 +486,12 @@ table.ln tr.ghead .btn.primary,.obot #applyPrice.primary,label.btn.primary:has(#
 table.ln tr.gh th{text-align:center;font-size:11.5px;padding:3px 4px;border-bottom:0}
 table.ln td.ro{color:var(--sub)}
 .mtimp td{font-size:12px;padding:3px 6px;vertical-align:middle}.mtimp tr.un td{background:var(--warn-bg)}.mtimp tr.sk td{color:var(--sub)}
+.psug{position:fixed;z-index:60;background:var(--card);border:1px solid var(--acc);border-radius:9px;box-shadow:0 8px 22px rgba(0,0,0,.16);font-size:12.5px;overflow:hidden}
+.psug .pi{display:flex;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line2);align-items:center;cursor:pointer}.psug .pi:hover,.psug .pi.on{background:#E6F2F2}
+.psug .k{font-size:10.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:#EEF0F1;white-space:nowrap}.psug .k.a{background:#DDEDED;color:var(--acc)}
+.psug .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psug .t small{color:var(--sub)}.psug b{font-size:13px}
+.psug .pr{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:10.5px;padding:1px 6px;cursor:pointer;color:var(--sub);white-space:nowrap}.psug .pr:hover{color:var(--acc);border-color:var(--acc)}
+.psug .ph{padding:4px 10px;font-size:11px;color:var(--sub);background:var(--card2)}
 .ccode{font-weight:400}.ccode b{letter-spacing:.3px}
 table.ln tr.ko td,table.ln tr.ko td.pinc{background:#F7F8F8;padding-top:1px;padding-bottom:1px}
 table.ln tr.ko .li{font-size:12px;border-color:#E6E3DC}
@@ -2310,6 +2316,7 @@ function groupHead(c,g,ncol){
       ${k&&free.length&&canOrderKind(k)&&oMode==='発注'?`<span class="grow"></span>
         <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px">発注先
           <select class="gwho" style="height:26px;font-size:12px">${vendorSel(whos.length===1?whos[0]:'')}</select></label>
+        ${(n=>n?`<button class="btn small" data-gprice="${esc(k)}" title="実際原価が空の行に、単価をまとめて入れる。単価表が先、無ければ、選んだ発注先に前に発注した単価（名称と単位が同じ行だけ）">単価を入れる（${n}行）</button>`:'')(free.filter(l=>+l.qty>0&&!(+l.price)).length)}
         <button class="btn small primary" data-gord="${esc(k)}">この区分で発注を作る（${free.length}行）</button>`:''}
     </div></td></tr>`;
 }
@@ -4333,6 +4340,82 @@ function askPricePick(lid){
   };
   setTimeout(()=>q.focus(),0);
 }
+/* ===== 発注の原価の呼び出し =====
+   単価表（会社として決めた単価）が先、無ければ「前に発注した単価」（今ある発注書の明細から探す。新しく保存するものは無い）。
+   前に発注した単価は、名称がぴったり同じ行だけ。下書きの発注書は数えない */
+function priceHist(name){
+  const k=priceKey(name); if(!k)return [];
+  const om={}; (DB.orders||[]).forEach(o=>{ om[o.id]=o; });
+  const by={};
+  (DB.lines||[]).forEach(l=>{ if(!l.order||!(+l.price>0)||priceKey(l.name)!==k)return; const o=om[l.order]; if(!o||o.st==='下書き'||!o.who)return;
+    const d=String(o.start||o.sent||''), cur=by[o.who]; if(cur&&cur.date>=d)return;
+    const c=DB.cases.find(x=>x.id===l.case)||{}; by[o.who]={who:o.who,price:+l.price,unit:costUnit(l),date:d,prop:c.prop||''}; });
+  return Object.values(by).sort((a,b)=>b.date.localeCompare(a.date));
+}
+/* この行の発注先の見当：行の発注先 → 職種の見出しで選んである発注先 → 工程で決めた業者 */
+function lineWho(l){
+  if(l.who)return l.who;
+  const tr=document.querySelector(`tr[data-l="${l.id}"]`); let g=tr; while(g&&!g.classList.contains('ghead'))g=g.previousElementSibling;
+  const sel=g&&g.querySelector('.gwho'); if(sel&&sel.value)return sel.value;
+  const ps=DB.procs.filter(p=>p.case===l.case&&p.kind===l.kind&&p.who&&!p.order); return ps.length===1?ps[0].who:'';
+}
+function priceCands(l){
+  const c=DB.cases.find(x=>x.id===l.case)||{}, who=lineWho(l), u=costUnit(l), out=[];
+  const p=findPrice(l.name,who,u,c.client||''); if(p&&+p.price>0)out.push({tag:'単価表',t:p.name+(p.who?'／'+p.who:''),price:+p.price,reg:0});
+  const hs=priceHist(l.name), inTbl=(w,pr)=>DB.prices.some(x=>priceKey(x.name)===priceKey(l.name)&&(x.who||'')===w&&+x.price===pr);
+  hs.filter(h=>h.who===who).concat(hs.filter(h=>h.who!==who).slice(0,3)).forEach(h=>out.push({tag:'前回',mine:h.who===who,t:h.who,sub:`${md(h.date)} ${h.prop}`.trim()+(h.unit!==u?`　単位 ${h.unit}`:''),price:h.price,who:h.who,unit:h.unit,reg:inTbl(h.who,h.price)?0:1}));
+  if(hasBud(l)&&budP(l)>0)out.push({tag:'予算',t:'実行予算と同じ',price:budP(l),reg:0});
+  return out;
+}
+let psug=null, psugSkip='';
+function priceSugHide(){ if(psug){ psug.el.remove(); psug=null; } }
+function priceSugShow(inp){
+  priceSugHide(); const tr=inp.closest('tr[data-l]'), l=tr&&DB.lines.find(x=>x.id===tr.dataset.l); if(!l||l.order)return;
+  const cs=priceCands(l); if(!cs.length)return;
+  const el=document.createElement('div'); el.className='psug'; const r=inp.getBoundingClientRect();
+  el.innerHTML=cs.map((x,i)=>`<div class="pi" data-pi="${i}"><span class="k${x.tag==='単価表'||x.mine?' a':''}">${x.tag}</span><span class="t">${esc(x.t)}${x.sub?` <small>${esc(x.sub)}</small>`:''}</span><b>${yen(x.price)}</b>${x.reg?`<button type="button" class="pr" data-preg="${i}" title="この単価を、設定の単価表に登録する（${esc(x.who)}の単価として）。次からは「単価表」として先に出る">単価表に登録</button>`:''}</div>`).join('')
+    +'<div class="ph">押すと入る（↓↑で選んで Enter でも）。手で打ってもよい</div>';
+  document.body.appendChild(el);
+  const w=Math.min(460,window.innerWidth-16); el.style.width=w+'px'; el.style.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';
+  const h=el.offsetHeight; el.style.top=(r.bottom+h+6>window.innerHeight?Math.max(4,r.top-h-4):r.bottom+4)+'px';
+  psug={el,inp,l,cs,i:-1};
+  el.addEventListener('mousedown',e=>{ e.preventDefault(); const g=e.target.closest('[data-preg]'), it=e.target.closest('[data-pi]');
+    if(g){ priceSugReg(+g.dataset.preg); return; } if(it)priceSugPick(+it.dataset.pi); });
+}
+function priceSugPick(i){
+  if(!psug)return; const {l,cs}=psug, x=cs[i]; if(!x)return; priceSugHide();
+  snap('line:'+l.id+':price'); l.price=x.price; psugSkip=l.id; save(); render();
+  toast(`${x.tag==='前回'?`前回の単価（${x.t}）`:x.tag==='単価表'?'単価表の単価':'実行予算と同じ額'} ${yen(x.price)} を入れた`,undo);
+}
+function priceSugReg(i){
+  if(!psug)return; const {l,cs}=psug, x=cs[i]; if(!x||!l.name)return; priceSugHide();
+  snap('pick'); DB.prseq++;
+  DB.prices.push({id:'PR'+DB.prseq+DEV,name:l.name.trim(),kind:l.kind||guessKind(l.name),unit:x.unit||costUnit(l),price:x.price,who:x.who||'',client:'',memo:''});
+  l.price=x.price; psugSkip=l.id; save(); render(); toast(`単価表に登録して ${yen(x.price)} を入れた（${x.who||'共通'}）`,undo);
+}
+document.addEventListener('focusin',e=>{ const t=e.target; if(!(t&&t.matches&&t.matches('table.ln.m-発注 tr[data-l] input[data-lf="price"]'))){ priceSugHide(); return; }
+  const id=t.closest('tr').dataset.l; if(psugSkip===id){ psugSkip=''; return; } psugSkip=''; priceSugShow(t); });
+document.addEventListener('focusout',e=>{ if(psug&&e.target===psug.inp)setTimeout(()=>{ if(psug&&document.activeElement!==psug.inp)priceSugHide(); },120); });
+document.addEventListener('input',e=>{ if(psug&&e.target===psug.inp)priceSugHide(); });
+document.addEventListener('scroll',()=>priceSugHide(),true);
+document.addEventListener('keydown',e=>{ if(!psug||e.target!==psug.inp)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); const n=psug.cs.length; psug.i=((psug.i+(e.key==='ArrowDown'?1:-1))%n+n)%n;
+    psug.el.querySelectorAll('.pi').forEach((d,j)=>d.classList.toggle('on',j===psug.i)); }
+  else if(e.key==='Enter'&&psug.i>=0){ e.preventDefault(); e.stopPropagation(); priceSugPick(psug.i); }
+  else if(e.key==='Escape')priceSugHide(); },true);
+/* 職種の見出しの「単価を入れる」：実際原価が空の行に、単価表 → その業者の前回の単価（名称・単位が同じ行だけ）をまとめて入れる */
+function groupPrices(cid,kind,who){
+  const c=DB.cases.find(x=>x.id===cid)||{}, rows=linesOf(cid).filter(l=>!l.order&&(l.kind||'')===kind&&+l.qty>0&&!(+l.price));
+  if(!rows.length){ toast('実際原価が空の行は無い'); return; }
+  snap(); let a=0,b=0; const miss=[];
+  rows.forEach(l=>{ const u=costUnit(l), p=findPrice(l.name,who,u,c.client||'');
+    if(p&&+p.price>0){ l.price=+p.price; a++; return; }
+    const h=who?priceHist(l.name).find(x=>x.who===who&&x.unit===u):null;
+    if(h){ l.price=h.price; b++; return; } miss.push(l.name||'（名称なし）'); });
+  if(!(a+b)){ undoStack.pop(); toast(who?`単価表にも、${who} への前の発注にも、同じ名称の行が無かった（${miss.length}行）。手で入れる`:'単価表に同じ名称の行が無かった。発注先を選ぶと、その業者に前に発注した単価も使える'); return; }
+  save(); render();
+  toast(`${[a?`単価表から ${a}行`:'',b?`前回の単価（${who}）から ${b}行`:''].filter(Boolean).join('・')} 入れた${miss.length?`／${miss.length}行は無いので手で入れる（${miss.slice(0,2).join('・')}${miss.length>2?' ほか':''}）`:''}${who?'':'／発注先を選ぶと、その業者の前回の単価も使える'}`,undo);
+}
 /** 明細の原価が空の行に、単価マスタから原価単価を入れる */
 function applyPrices(cid){
   const cl=(DB.cases.find(x=>x.id===cid)||{}).client||'';
@@ -5918,6 +6001,7 @@ function fitProc(){
 window.addEventListener('resize',()=>{ if(inOrder())fitLnw(); if(inProc())fitProc(); });
 function render(){
   if(!SESSION||!ME){ paintLogin(); return; }
+  if(typeof priceSugHide==='function')priceSugHide();
   flApply(); tApply(); vtApply(); afApply(); try{ askWatch(); }catch(e){}
   tipHide(); keepView();
   const mem=memView();
@@ -6442,6 +6526,7 @@ document.addEventListener('click',e=>{
   if(dll){snap(); DB.lines=DB.lines.filter(l=>l.id!==dll.dataset.dell); matSweep(); save(); render();
     toast('明細を1行消した',undo); return;}
   const pk=e.target.closest('[data-pick]'); if(pk){askPricePick(pk.dataset.pick);return;}
+  { const gp=e.target.closest('[data-gprice]'); if(gp&&oCase){ const tr=gp.closest('tr'), sel=tr&&tr.querySelector('.gwho'); groupPrices(oCase,gp.dataset.gprice,sel?sel.value:''); return; } }
   const go=e.target.closest('[data-gord]'); if(go&&oCase){
     const k=go.dataset.gord, tr=go.closest('tr');
     const who=tr?tr.querySelector('.gwho').value:'';
