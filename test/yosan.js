@@ -53,6 +53,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.fill(`tr[data-l="${nl.id}"] [data-lf="name"]`,'諸経費'); await p.keyboard.press('Tab'); await setP(nl.id,2000);
   d=await one("select price,budget from lines where id=$1",[nl.id]); const rt=await T(`tr[data-l="${nl.id}"]`);
   ok('実際原価に 2,000 を入れても実行予算は0のまま。行に「予算外」、差額は −2,000', d.price===2000&&d.budget===0&&rt.includes('予算外')&&/[-−]¥?2,000/.test(rt.replace(/\s/g,'')), {d,rt:rt.slice(0,160)});
+  await p.click(`tr[data-l="${nl.id}"] [data-bedit]`); await w(); await p.fill(`[data-bud="${nl.id}"]`,'1200'); await p.keyboard.press('Tab'); await saved();
+  d=await one("select price,budget from lines where id=$1",[nl.id]);
+  ok('発注のタブ：実行予算の鉛筆を押すと、予算の単価だけ直せる（実際原価はそのまま）', d.price===2000&&d.budget===1200&&!(await p.$('[data-bud]')), d);
   await mode('見積'); await setP(nl.id,1500);
   d=await one("select price,budget from lines where id=$1",[nl.id]);
   ok('予算外の行に予算を入れるなら、見積のタブの原価に入れる（実際原価はそのまま）', d.price===2000&&d.budget===1500, d);

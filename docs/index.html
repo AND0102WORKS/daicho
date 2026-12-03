@@ -485,6 +485,7 @@ table.ln :not(.gs)+.gs,table.ln .gs+.gc,table.ln :not(.gc)+.gc,table.ln .gc+.gp,
 table.ln th.gs,table.ln td.gs{background:#EEF4FA}table.ln th.gc,table.ln td.gc{background:#FBF3E6}table.ln th.gp,table.ln td.gp{background:#EEF6F0}
 table.ln tr.gh th{text-align:center;font-size:11.5px;padding:3px 4px;border-bottom:0}
 table.ln td.ro{color:var(--sub)}
+.bpen{border:0;background:none;color:var(--sub);cursor:pointer;padding:0 0 0 4px;font-size:12px;opacity:.45}.bpen:hover{opacity:1;color:var(--acc)}
 table.ln td.ldrag{cursor:grab;white-space:nowrap;user-select:none}table.ln td.ldrag .grip{color:#B5B0A4;margin-right:3px;font-size:13px}table.ln td.ldrag:hover .grip{color:var(--acc)}
 table.ln tr.ldragging{opacity:.35}table.ln tr.dropB td{box-shadow:inset 0 3px 0 var(--acc)}table.ln tr.dropA td{box-shadow:inset 0 -3px 0 var(--acc)}
 table.ln .li.dq{border-color:#D99A2B;background:#FFF8E8}
@@ -2355,6 +2356,7 @@ function siteInfo(c){
     <span class="note" style="margin:0" title="住所は業者ページの工程と発注書に出る。鍵情報は発注書と、業者ページの工程に出る。打診の段階では鍵情報は出ない">業者ページ・発注書に出る</span></div>`;
 }
 /* 表を広げる：明細の表を画面いっぱいにする（上の欄をかくす）。押した状態は、このブラウザで覚えておく */
+let budEdit=null;   /* 発注のタブ：鉛筆を押して、実行予算の単価を直している行 */
 let lnMax=false; try{ lnMax=localStorage.getItem('aw-lnmax')==='1'; }catch(e){}
 function orderPanel(c){
   const ls=linesOf(c.id);
@@ -2433,7 +2435,7 @@ function orderPanel(c){
     const memo=`<td><input type="text" class="li" data-lf="memo" value="${esc(l.memo||'')}"></td>`;
     const del=`<td>${l.order?'':`<button class="x" data-dell="${l.id}">×</button>`}</td>`;
     const body=M==='見積'?no+chk+spec+name+kind+sell+cost+prof+`<td class="r gp">${pct(sv,cs)}</td>`+memo+del
-      :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${costQty(l)}</td><td class="gs ro">${esc(costUnit(l))}</td><td class="r gs ro">${budP(l)?yen(budP(l)):'—'}</td><td class="r gs">${hasBud(l)&&!budP(l)&&ac?'<span class="flag" title="見積に無かった出費。実行予算は0円として、差額に出る。予算を入れるなら「見積」のタブの原価に入れる">予算外</span>':`<b>${bd?yen(bd):'—'}</b>`}</td>`
+      :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${costQty(l)}</td><td class="gs ro">${esc(costUnit(l))}</td><td class="r gs ro" style="white-space:nowrap">${budEdit===l.id?`<input type="number" class="li" data-bud="${l.id}" value="${budP(l)}" style="width:74px" title="実行予算の単価。入れて Enter">`:`${budP(l)?yen(budP(l)):'—'}<button class="bpen" data-bedit="${l.id}" title="実行予算の単価を直す（見積のときに入れ忘れた・予算を見直した、というときだけ）。実際原価は変わらない">✎</button>`}</td><td class="r gs">${hasBud(l)&&!budP(l)&&ac?'<span class="flag" title="見積に無かった出費。実行予算は0円として、差額に出る。予算を入れるなら「見積」のタブの原価に入れる">予算外</span>':`<b>${bd?yen(bd):'—'}</b>`}</td>`
         +cost+`<td class="r gp" style="color:${bd-ac<0?'var(--warn)':'var(--sub)'}">${bd||ac?yen(bd-ac):'—'}</td>`+prof+memo+del
       :no+chk+`<td>${esc(l.spec||'')}</td><td class="nmcol">${esc(l.name)}${cut?' <span class="cl cutbadge">'+(l.cut?'依頼元が削除':'数量0')+'</span>':''}</td>
         <td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:'—'}</td>
@@ -6242,6 +6244,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='unskipInbox'){unskipInbox();return;}
   if(e.target.id==='reloadInbox'){reloadInbox();return;}
   if(e.target.id==='impPO'&&oCase){importPO(oCase);return;}
+  { const be=e.target.closest('[data-bedit]'); if(be){ budEdit=be.dataset.bedit; render(); const i=document.querySelector('[data-bud]'); if(i){ i.focus(); i.select(); } return; } }
   if(e.target.id==='lnMaxB'){ lnMax=!lnMax; try{ localStorage.setItem('aw-lnmax',lnMax?'1':'0'); }catch(x){} render(); return; }
   if(e.target.id==='applyPrice'&&oCase){applyPrices(oCase);return;}
   if(e.target.id==='impPrice'){askPriceImport();return;}
@@ -6482,6 +6485,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('.stsel'))return;   /* 一覧の中のステータス：行は開かない */
   const tr=e.target.closest('tr[data-c]'); if(tr){selCase=tr.dataset.c;render();return;}
 });
+document.addEventListener('focusout',e=>{ if(e.target&&e.target.dataset&&e.target.dataset.bud&&budEdit){ setTimeout(()=>{ if(budEdit&&!document.querySelector('[data-bud]:focus')){ budEdit=null; render(); } },150); } });
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='fClient'){fClient=el.value;render();return;}
@@ -6505,6 +6509,10 @@ document.addEventListener('change',e=>{
   if(el.id==='oSort'){oSort=el.value;render();return;}
   if(el.id==='oLSort'){oLSort=el.value;render();return;}
   if(el.id==='pSort'){pSort=el.value;render();return;}
+  if(el.dataset.bud){   /* 発注のタブ：鉛筆から実行予算の単価を直す。実際原価はそのまま */
+    const l=DB.lines.find(x=>x.id===el.dataset.bud), nv=+el.value||0; budEdit=null;
+    if(l&&budP(l)!==nv){ snap('line:'+l.id+':budget'); l.budget=nv; save(); }
+    renderSoon(); return; }
   if(el.classList.contains('li')){
     const tr=el.closest('[data-l]'); if(!tr)return;
     const l=DB.lines.find(x=>x.id===tr.dataset.l); if(!l)return;
