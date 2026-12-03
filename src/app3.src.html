@@ -480,6 +480,16 @@ table.ln :not(.gs)+.gs,table.ln .gs+.gc,table.ln :not(.gc)+.gc,table.ln .gc+.gp,
 table.ln th.gs,table.ln td.gs{background:#EEF4FA}table.ln th.gc,table.ln td.gc{background:#FBF3E6}table.ln th.gp,table.ln td.gp{background:#EEF6F0}
 table.ln tr.gh th{text-align:center;font-size:11.5px;padding:3px 4px;border-bottom:0}
 table.ln td.ro{color:var(--sub)}
+.ccode{font-weight:400}.ccode b{letter-spacing:.3px}
+table.ln tr.ko td{background:#F3F8FA;padding-top:1px;padding-bottom:1px}table.ln tr.ko td.pinc{background:#F3F8FA}
+table.ln tr.ko .li{font-size:12px}table.ln tr.ko.bought td{background:#F1F8F3}table.ln tr.ko.bought td.pinc{background:#F1F8F3}
+table.ln tr.khead td{background:#E6EFF3;font-weight:700;font-size:12px;padding:4px 10px}
+.ktag{font-size:10.5px;font-weight:700;background:#D6E6F0;border-radius:9px;padding:1px 7px;white-space:nowrap}
+.kl{color:var(--sub);display:inline-block;width:20px;text-align:center}
+.madd{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:10.5px;line-height:1.5;padding:0 3px;margin-left:3px;cursor:pointer;color:var(--sub);white-space:nowrap}.madd:hover{color:var(--acc);border-color:var(--acc)}
+.mst{border:1px solid var(--acc);background:var(--card);color:var(--acc);border-radius:6px;font-size:11px;font-weight:700;padding:1px 6px;cursor:pointer;width:84px;white-space:nowrap}
+.mst.on{background:var(--ok-bg);border-color:transparent;color:var(--ok)}
+.sumrow .mbk{margin-left:10px;color:var(--sub)}
 .bpen{border:0;background:none;color:var(--sub);cursor:pointer;padding:0 0 0 4px;font-size:12px;opacity:.45}.bpen:hover{opacity:1;color:var(--acc)}
 table.ln td.ldrag{cursor:grab;white-space:nowrap;user-select:none}table.ln td.ldrag .grip{color:#B5B0A4;margin-right:3px;font-size:13px}table.ln td.ldrag:hover .grip{color:var(--acc)}
 table.ln tr.ldragging{opacity:.35}table.ln tr.dropB td{box-shadow:inset 0 3px 0 var(--acc)}table.ln tr.dropA td{box-shadow:inset 0 -3px 0 var(--acc)}
@@ -880,7 +890,7 @@ function snap(key){
   lastSnapKey=key||null;
   undoStack.push(JSON.stringify({c:DB.cases,p:DB.procs,l:DB.lines||[],o:DB.orders||[],
     pr:DB.prices||[],v:DB.vendors||[],cl:DB.clients||[],rv:DB.recv||{},pd:DB.paid||{},of:DB.off||{},sk:DB.skip||{},
-    r:DB.reports||[],iv:DB.invoices||[],   /* 完了報告・請求書も控える（承認・支払明細・支払済を元に戻せるように） */
+    r:DB.reports||[],iv:DB.invoices||[],m:DB.mats||[],   /* 完了報告・請求書も控える（承認・支払明細・支払済を元に戻せるように） */
     rs:typeof remoteSeq==='number'?remoteSeq:0}));   /* rs＝この控えを取った時点までに受け取った「他の人の変更」の番号 */
   if(undoStack.length>40)undoStack.shift();}
 function undo(){if(!undoStack.length)return; const o=JSON.parse(undoStack[undoStack.length-1]); lastSnapKey=null;
@@ -889,7 +899,7 @@ function undo(){if(!undoStack.length)return; const o=JSON.parse(undoStack[undoSt
   undoStack.pop();
   DB.cases=o.c; DB.procs=o.p; if(o.l)DB.lines=o.l; if(o.o)DB.orders=o.o;
   if(o.pr)DB.prices=o.pr; if(o.v)DB.vendors=o.v; if(o.cl)DB.clients=o.cl; if(o.rv)DB.recv=o.rv; if(o.pd)DB.paid=o.pd;
-  if(o.of)DB.off=o.of; if(o.sk)DB.skip=o.sk; if(o.r)DB.reports=o.r; if(o.iv)DB.invoices=o.iv;
+  if(o.of)DB.off=o.of; if(o.sk)DB.skip=o.sk; if(o.r)DB.reports=o.r; if(o.iv)DB.invoices=o.iv; if(o.m)DB.mats=o.m;
   if(rt)remoteReplay(o.rs);   /* 控えを取った後に入った他の人・職人・業者の変更は残す（巻き戻さない） */
   save(); render(); toast('元に戻した');}
 load();
@@ -935,7 +945,18 @@ const procsOf=id=>DB.procs.filter(p=>p.case===id);
 /* 金額は入力も計算も税抜（2026-11 から）。税込は表示と請求額だけ。
    costOf＝工程の発注金額（税抜）の合計、salesEx＝売上＋追加受注（税抜）、salesOf＝その税込（請求額） */
 const inc=v=>Math.round((+v||0)*1.1);
-const costOf=id=>procsOf(id).reduce((a,p)=>a+(+p.amt||0),0);
+/* 材料・経費の子明細（DB.mats）：明細の項目の下にぶら下げる。Amazon などで買う物・立て替えた経費。発注書・見積書には出ない（社内だけ）。
+   budget＝見積のときの予定の単価、price＝実際に注文した単価、bought＝注文した日。注文済みになった分だけ、実際の原価に入る（案件台帳・月次も同じ数字） */
+const matsOf=cid=>(DB.mats||[]).filter(m=>m.case===cid);
+const matBud=m=>Math.round((+m.qty||0)*(+m.budget||0));
+const matAmt=m=>m.bought?Math.round((+m.qty||0)*(+m.price||0)):0;
+const matSee=m=>m.bought?matAmt(m):matBud(m);   /* 見込み：注文済みは実際の額、まだなら予定の額 */
+const matCost=cid=>matsOf(cid).reduce((a,m)=>a+matAmt(m),0);
+const matSweep=()=>{ const ls=new Set((DB.lines||[]).map(l=>l.id)), cs=new Set(DB.cases.map(c=>c.id)); DB.mats=(DB.mats||[]).filter(m=>cs.has(m.case)&&(!m.line||ls.has(m.line))); };
+/* 案件No：通販の注文画面（Amazon ビジネスの「発注番号」、モノタロウの「参照番号」など）に入れる番号。案件の id の数字から作る */
+const caseCode=c=>{ const m=/^[A-Z]+(\d+)/.exec(String((c&&c.id)||'')); return m?'AW-'+m[1]:''; };
+const procCost=id=>procsOf(id).reduce((a,p)=>a+(+p.amt||0),0);   /* 発注（業者へ）の分だけ */
+const costOf=id=>procCost(id)+matCost(id);
 const salesEx=c=>(+c.sales||0)+(+c.add||0);
 const salesOf=c=>inc(salesEx(c));
 const grossOf=c=>salesEx(c)-costOf(c.id);
@@ -946,7 +967,7 @@ const vendorTaxable=nm=>{ const v=(DB.vendors||[]).find(x=>x.name===nm); return 
 const orderTaxable=o=>!o||o.taxable!==false;
 const taxed=(v,taxable)=>taxable?inc(v):Math.round(+v||0);
 /* 原価の税込：工程ごとに発注先の課税区分で足す */
-const costIncOf=id=>procsOf(id).reduce((a,p)=>a+taxed(p.amt,vendorTaxable(p.who)),0);
+const costIncOf=id=>procsOf(id).reduce((a,p)=>a+taxed(p.amt,vendorTaxable(p.who)),0)+inc(matCost(id));
 const planOf=c=>c.done||c.plan||'';
 /* 案件の並び替え。起算日・完了希望日は空欄を後ろに回す */
 const SORTS=['起算日が近い順','完了希望日が近い順','完了予定が近い順','受注が古い順','新しい順'];
@@ -2118,7 +2139,8 @@ function lineHints(){
   const names=uniq((DB.prices||[]).reduce((a,x)=>a.concat([String(x.name||'').trim()],String(x.alias||'').split(/[,、\n]/).map(t=>t.trim())),[]).concat(cnt('name'))).slice(0,400);
   const specs=uniq(SPEC_DEF.concat(cnt('spec'))).slice(0,120);
   const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>`;
-  return dl('dlName',names)+dl('dlSpec',specs);
+  const shops=uniq(['Amazon','モノタロウ','楽天','在庫','立て替え'].concat((DB.mats||[]).map(m=>String(m.shop||'').trim()))).slice(0,40);
+  return dl('dlName',names)+dl('dlSpec',specs)+dl('dlShop',shops);
 }
 /* 明細を職種ごとの大項目にまとめる。区分なしは先頭（先に決めてもらう）。発注済の行も同じ区分の下に並ぶ */
 function lineGroups(ls){
@@ -2269,7 +2291,9 @@ function orderPanel(c){
   const sales=salesEx(c), ods=ordersOf(c.id), po=poRowsOf(c.id);
   const diff=sellSum&&c.sales&&sellSum!==(+c.sales);
   /* 見出しの金額は案件台帳と同じ税抜（税込は吹き出し）。原価＝工程の発注金額の合計（costOf） */
-  const pcost=costOf(c.id), freeCost=Math.round(free.reduce((a,l)=>a+lineAmt(l),0));
+  const ms=matsOf(c.id), kidsOf=id=>ms.filter(m=>m.line===id), orph=ms.filter(m=>!ls.some(l=>l.id===m.line));
+  const mBud=ms.reduce((a,m)=>a+matBud(m),0), mAct=ms.reduce((a,m)=>a+matAmt(m),0), mSee=ms.reduce((a,m)=>a+matSee(m),0);
+  const pcost=costOf(c.id), freeCost=Math.round(free.reduce((a,l)=>a+lineAmt(l),0))+(mSee-mAct);   /* まだ注文していない材料は、予定の額で見込みに入れる */
   const emb=tab==='case';   /* 案件ページの中：物件名は上に出ているので繰り返さない。住所・鍵が未入力のときだけ欄を出す */
   const head=emb?'':`<div class="card ohead">
     <div class="bar" style="margin:0;gap:8px">
@@ -2282,6 +2306,7 @@ function orderPanel(c){
     </div>${c.memo?`<p class="note omemo${oMemoOpen?' open':''}" title="${oMemoOpen?'押すとたたむ':'押すと全部見える'}">${esc(c.memo)}</p>`:''}</div>`;
   const tools=`<div class="bar" style="margin:0 0 8px">
     <h3 style="font-size:14px;margin:0">${lnMax?esc(c.prop||''):'② 明細'}</h3>
+    ${caseCode(c)?`<button class="btn small ccode" data-ccopy="${caseCode(c)}" title="材料を注文するとき、通販の注文画面に入れる番号（Amazon ビジネス＝「発注番号」、モノタロウ＝「参照番号」）。押すとコピーする。あとで注文の一覧を取り込むと、この番号で案件に振り分けられる">案件No <b>${caseCode(c)}</b> ⧉</button>`:''}
     <span class="mseg" title="表の形を切り替える">${[['見積','見積を作る（販売と原価の見込み）'],['発注','発注する（原価・区分・発注先）'],['まとめ','まとめ（見るだけ）']].map(([k,t])=>
       `<button type="button" class="${oMode===k?'on':''}" data-omode="${k}" title="${t}">${k}</button>`).join('')}</span>
     ${po.length?`<button class="btn small ${poLinesOf(c.id).length?'':'primary'}" id="impPO">${poLinesOf(c.id).length?'依頼元の発注書を入れ直す':'依頼元の発注書を取り込む'}（${po.length}行）</button>`:''}
@@ -2318,8 +2343,8 @@ function orderPanel(c){
       :`<td class="r rn ldrag" draggable="true" data-ldrag="${l.id}" title="つかんで上下に動かすと、行の順番を変えられる"><span class="grip">⠿</span>${++rowNo}</td>`;
     const chk=`<td class="n">${l.order||M==='まとめ'?'':`<input type="checkbox" class="lchk" ${oSel[l.id]?'checked':''}>`}</td>`;
     const spec=`<td><input type="text" class="li" data-lf="spec" list="dlSpec" autocomplete="off" value="${esc(l.spec||'')}"></td>`;
-    const name=`<td class="nmcol" style="white-space:nowrap"><input type="text" class="li" data-lf="name" list="dlName" autocomplete="off" value="${esc(l.name)}"${cut?' style="width:calc(100% - 78px)"':''}>${
-        cut?`<span class="cl cutbadge" style="margin-left:4px">${l.cut?'依頼元が削除':'数量0'}</span>`:''}</td>`;
+    const name=`<td class="nmcol" style="white-space:nowrap"><input type="text" class="li" data-lf="name" list="dlName" autocomplete="off" value="${esc(l.name)}" style="width:calc(100% - ${cut?112:34}px)">${
+        cut?`<span class="cl cutbadge" style="margin-left:4px">${l.cut?'依頼元が削除':'数量0'}</span>`:''}<button type="button" class="madd" data-madd="${l.id}" title="この項目に、材料・経費の子明細を足す（Amazon などで買う物・立て替えた経費）。発注書・見積書には出ない">＋材</button></td>`;
     const kind=`<td>${l.order?`<span class="st ${OSTC[o?o.st:'下書き']}" title="${esc(l.who||'')}">${esc(o?o.no:'発注済')}</span>`
         :`<select class="li" data-lf="kind"${l.kind?'':' style="border-color:var(--warn)"'}>${opts(PKINDS,l.kind,'（区分なし）')}</select>`}</td>`;
     const sell=`<td class="gs"><input type="number" class="li" data-lf="qty" value="${l.qty}" step="0.1"></td>
@@ -2332,30 +2357,49 @@ function orderPanel(c){
       <td class="gc" style="white-space:nowrap"><input type="number" class="li${M==='発注'&&hasBud(l)&&budP(l)!==(+l.price||0)?' dq':''}" data-lf="price" value="${M==='見積'?budP(l):(l.price||0)}" style="width:calc(100% - 24px)"${M==='見積'&&hasBud(l)&&budP(l)!==(+l.price||0)?` title="実際原価は ${yen(l.price||0)}（発注のタブで直した）"`:''}>${
         l.order?'':`<button class="x pk" data-pick="${l.id}" title="単価表から選ぶ／登録する">表</button>`}</td>
       <td class="r gc">${cs?yen(cs):'—'}</td>`;
-    const prof=`<td class="r gp" style="color:${sv&&sv-cs<0?'var(--warn)':'var(--sub)'}">${sv?yen(sv-cs):'—'}</td>`;
+    const kd=kidsOf(l.id), kc_=kd.reduce((a,m)=>a+(M==='見積'?matBud(m):matSee(m)),0), cs2=cs+kc_;   /* 粗利は、子明細（材料・経費）も引く */
+    const prof=`<td class="r gp" style="color:${sv&&sv-cs2<0?'var(--warn)':'var(--sub)'}"${kc_?` title="販売 ${yen(sv)} −（原価 ${yen(cs)} ＋ 材料・経費 ${yen(kc_)}）"`:''}>${sv?yen(sv-cs2):'—'}</td>`;
     const memo=`<td><input type="text" class="li" data-lf="memo" value="${esc(l.memo||'')}"></td>`;
     const del=`<td>${l.order?'':`<button class="x" data-dell="${l.id}">×</button>`}</td>`;
-    const body=M==='見積'?no+chk+spec+name+kind+sell+cost+prof+`<td class="r gp">${pct(sv,cs)}</td>`+memo+del
+    const body=M==='見積'?no+chk+spec+name+kind+sell+cost+prof+`<td class="r gp">${pct(sv,cs2)}</td>`+memo+del
       :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${costQty(l)}</td><td class="gs ro">${esc(costUnit(l))}</td><td class="r gs ro" style="white-space:nowrap">${budEdit===l.id?`<input type="number" class="li" data-bud="${l.id}" value="${budP(l)}" style="width:74px" title="実行予算の単価。入れて Enter">`:`${budP(l)?yen(budP(l)):'—'}<button class="bpen" data-bedit="${l.id}" title="実行予算の単価を直す（見積のときに入れ忘れた・予算を見直した、というときだけ）。実際原価は変わらない">✎</button>`}</td><td class="r gs">${hasBud(l)&&!budP(l)&&ac?'<span class="flag" title="見積に無かった出費。実行予算は0円として、差額に出る。予算を入れるなら「見積」のタブの原価に入れる">予算外</span>':`<b>${bd?yen(bd):'—'}</b>`}</td>`
         +cost+`<td class="r gp" style="color:${bd-ac<0?'var(--warn)':'var(--sub)'}">${bd||ac?yen(bd-ac):'—'}</td>`+prof+memo+del
       :no+chk+`<td>${esc(l.spec||'')}</td><td class="nmcol">${esc(l.name)}${cut?' <span class="cl cutbadge">'+(l.cut?'依頼元が削除':'数量0')+'</span>':''}</td>
         <td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:'—'}</td>
-        <td class="r gs">${sv?yen(sv):'—'}</td><td class="r gc">${cs?yen(cs):'—'}</td>${prof}<td class="r gp">${pct(sv,cs)}</td>
+        <td class="r gs">${sv?yen(sv):'—'}</td><td class="r gc">${cs?yen(cs):'—'}</td>${prof}<td class="r gp">${pct(sv,cs2)}</td>
         <td>${o?`<span class="ocell" data-osheet="${o.id}"><b>${esc(o.who||'')}</b> <span class="st ${OSTC[o.st]}">${esc(o.st)}</span></span>`:'<span class="note" style="margin:0">未発注</span>'}</td>`;
     return `<tr data-l="${l.id}" class="${cut?'cutln':''}${oSel[l.id]&&!l.order?' on':''}">${body}</tr>`; };
-  const table=ls.length?`<div class="lnw"><table class="ln m-${M}" style="min-width:${W}px"><thead>${H}</thead><tbody>
-    ${lineGroups(ls).map(g=>groupHead(c,g,ncol)+g.rows.map(row).join('')).join('')}
+  /* 子明細（材料・経費）の行。親と同じ列に入れる：職種の列＝買う先、原価の列＝予定（見積のタブ）／実際に注文した額（発注のタブ） */
+  const mrow=m=>{ const bd=matBud(m), ac=matAmt(m), b=!!m.bought;
+    const st=b?`<button type="button" class="mst on" data-mbuy="${m.id}" title="注文した日 ${m.bought}。押すと「まだ注文していない」に戻す">注文済 ${md(m.bought)}</button>`
+      :`<button type="button" class="mst" data-mbuy="${m.id}" title="注文したら押す。実際の単価が空なら、予定の単価をそのまま入れる。注文済みになると、案件の原価に入る">注文した</button>`;
+    const head=`<td class="rn"></td><td></td><td><span class="ktag">材料・経費</span></td>`;
+    if(M==='まとめ')return `<tr class="ko" data-m="${m.id}">${head}<td class="nmcol"><span class="kl">└</span>${esc(m.name||'（品名なし）')}</td><td>${esc(m.shop||'')}</td>
+      <td class="gs"></td><td class="r gc">${matSee(m)?yen(matSee(m)):'—'}</td><td class="gp" colspan="2"></td><td>${b?`<span class="st ok">注文済 ${md(m.bought)}</span>`:'<span class="note" style="margin:0">まだ注文していない</span>'}</td></tr>`;
+    const nm=`<td class="nmcol" style="white-space:nowrap"><span class="kl">└</span><input type="text" class="li mi" data-mf="name" list="dlName" autocomplete="off" value="${esc(m.name||'')}" placeholder="品名（材料・経費）" style="width:calc(100% - 22px)"></td>
+      <td><input type="text" class="li mi" data-mf="shop" list="dlShop" autocomplete="off" value="${esc(m.shop||'')}" placeholder="買う先"></td>`;
+    const qu=`<td class="gc"><input type="number" class="li mi" data-mf="qty" value="${+m.qty||0}" step="0.1"></td><td class="gc"><select class="li mi" data-mf="unit">${opts(UNITS,m.unit||'個')}</select></td>`;
+    const memo=`<td style="white-space:nowrap">${st}<input type="text" class="li mi" data-mf="memo" value="${esc(m.memo||'')}" style="width:calc(100% - 92px);margin-left:4px"></td><td><button class="x" data-mdel="${m.id}" title="この子明細を消す">×</button></td>`;
+    const mid=M==='見積'
+      ?`<td class="gs" colspan="4"></td>${qu}<td class="gc"><input type="number" class="li mi" data-mf="budget" value="${+m.budget||0}" title="注文する予定の単価（税抜）"></td><td class="r gc">${bd?yen(bd):'—'}</td><td class="gp" colspan="2"></td>`
+      :`<td class="r gs ro">${+m.qty||0}</td><td class="gs ro">${esc(m.unit||'個')}</td><td class="r gs ro">${+m.budget?yen(m.budget):'—'}</td><td class="r gs">${!bd&&ac?'<span class="flag" title="見積のときに予定していなかった出費。実行予算は0円として、差額に出る">予算外</span>':`<b>${bd?yen(bd):'—'}</b>`}</td>
+        ${qu}<td class="gc"><input type="number" class="li mi${b&&(+m.price||0)!==(+m.budget||0)?' dq':''}" data-mf="price" value="${b||+m.price?(+m.price||0):''}" placeholder="${+m.budget||''}" title="実際に注文した単価（税抜）。入れると「注文済み」になる"></td><td class="r gc">${b?yen(ac):'<span class="note" style="margin:0">未注文</span>'}</td>
+        <td class="r gp" style="color:${b&&bd-ac<0?'var(--warn)':'var(--sub)'}">${b?yen(bd-ac):'—'}</td><td class="gp"></td>`;
+    return `<tr class="ko${b?' bought':''}" data-m="${m.id}">${head}${nm}${mid}${memo}</tr>`; };
+  const table=ls.length||orph.length?`<div class="lnw"><table class="ln m-${M}" style="min-width:${W}px"><thead>${H}</thead><tbody>
+    ${lineGroups(ls).map(g=>groupHead(c,g,ncol)+g.rows.map(l=>row(l)+kidsOf(l.id).map(mrow).join('')).join('')).join('')}
+    ${orph.length?`<tr class="khead"><td colspan="${ncol}">材料・経費（明細の項目に付けていないもの）　${orph.length}行</td></tr>`+orph.map(mrow).join(''):''}
     </tbody><tfoot>${(()=>{   /* 合計の行。販売・原価・粗利を、それぞれの列の真下に */
-      const sb_=sales||sellSum, ct=pcost+freeCost, caseP=sb_-ct, rowP=sellSum-cost;
+      const sb_=sales||sellSum, ct=pcost+freeCost, caseP=sb_-ct, rowP=sellSum-cost-mSee;
       const nosales=!(+c.sales)&&sellSum>0&&stIdx(c.st)>=stIdx(SK.won);
       /* 販売・原価・粗利は、入力している行のすぐ下（合計の行の左）に出す。表を横に送っても左に残る */
-      const kc=M==='見積'?ls.reduce((a,l)=>a+lineBud(l),0):Math.round(cost), kp=sellSum-kc;
+      const kc=M==='見積'?ls.reduce((a,l)=>a+lineBud(l),0)+mBud:Math.round(cost)+mSee, kp=sellSum-kc;
       const kpi=`<span class="sumk" id="sumK"><small>販売</small><b title="税込 ${yen(inc(sellSum))}">${sellSum?yen(sellSum):'—'}</b><small>原価</small><b>${kc?yen(kc):'—'}</b><small>粗利</small><b style="color:${kp<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(kp)):'—'}</b>${sellSum?`<small style="margin-left:4px">${Math.round(kp/sellSum*1000)/10}%</small>`:''}</span>`;
-      const lab=`<td colspan="5" class="lab">合計（税抜）　${ls.length}行${kpi}${nosales?`<small class="w" title="請求・月次・案件台帳の売上は「受注額」を使う。明細の販売の合計は自動では入らない">受注額が未入力（このままだと請求は ¥0）</small><button class="btn small" data-setsales="${c.id}" style="margin-left:8px">明細の合計 ${yen(sellSum)} を受注額に入れる</button>`:''}${diff?`<small class="w" title="受注受付の売上（税抜）${yen(c.sales)} と、明細の販売の合計が違う">受注額 ${yen(c.sales)} と ${yen(Math.abs(sellSum-(+c.sales)))} 違う</small>`:''}${
+      const lab=`<td colspan="5" class="lab">合計（税抜）　${ls.length}行${kpi}${ms.length?`<small class="mbk" title="材料・経費の子明細 ${ms.length}行。予定の合計 ${yen(mBud)}／注文済みの合計 ${yen(mAct)}。注文済みの分が、案件の原価（案件台帳・月次）に入る">うち材料・経費 予定 ${yen(mBud)}・注文済 ${yen(mAct)}</small>`:''}${nosales?`<small class="w" title="請求・月次・案件台帳の売上は「受注額」を使う。明細の販売の合計は自動では入らない">受注額が未入力（このままだと請求は ¥0）</small><button class="btn small" data-setsales="${c.id}" style="margin-left:8px">明細の合計 ${yen(sellSum)} を受注額に入れる</button>`:''}${diff?`<small class="w" title="受注受付の売上（税抜）${yen(c.sales)} と、明細の販売の合計が違う">受注額 ${yen(c.sales)} と ${yen(Math.abs(sellSum-(+c.sales)))} 違う</small>`:''}${
         sb_&&caseP!==rowP?`<small class="cprof" title="${sales?'売上':'明細の販売計'} ${yen(sb_)} −（発注済みの原価 ${yen(pcost)} ＋ 未発注の明細の原価 ${yen(freeCost)}）">案件の粗利（見込み） <b style="color:${caseP<0?'var(--warn)':'var(--ok)'}">${yen(caseP)}</b> ${Math.round(caseP/sb_*1000)/10}%</small>`:''}</td>`;
-      if(M==='発注'){ const bs=ls.reduce((a,l)=>a+lineBud(l),0), as=Math.round(cost);
+      if(M==='発注'){ const bs=ls.reduce((a,l)=>a+lineBud(l),0)+mBud, as=Math.round(cost)+mAct;
         return `<tr class="sumrow">${lab}<td class="gs" colspan="3"></td><td class="r gs" title="実行予算の合計">${bs?yen(bs):'—'}</td><td class="gc" colspan="3"></td><td class="r gc" title="実際原価の合計">${as?yen(as):'—'}</td><td class="r gp" style="color:${bs-as<0?'var(--warn)':'var(--ok)'}" title="実行予算 − 実際原価">${bs||as?yen(bs-as):'—'}</td><td class="r gp" style="color:${rowP<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(rowP)):'—'}</td><td colspan="2"></td></tr>`; }
-      const bsum=M==='見積'?ls.reduce((a,l)=>a+lineBud(l),0):Math.round(cost);
+      const bsum=kc;
       const sv=`<td class="r gs" title="税込 ${yen(inc(sellSum))}">${sellSum?yen(sellSum):'—'}</td>`, cv=`<td class="r gc" title="明細の原価の合計">${bsum?yen(bsum):'—'}</td>`;
       const pv=`<td class="r gp" style="color:${sellSum-bsum<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(sellSum-bsum):'—'}</td><td class="r gp">${pct(sellSum,bsum)}</td>`;
       return `<tr class="sumrow">${lab}${M==='まとめ'?sv+cv+pv+'<td></td>':'<td class="gs" colspan="3"></td>'+sv+'<td class="gc" colspan="3"></td>'+cv+pv+'<td colspan="2"></td>'}</tr>`; })()}</tfoot></table></div>`
@@ -2390,6 +2434,7 @@ function orderPanel(c){
   /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
   const foot=lineHints()+`<div class="obot"><div class="obrow">
       <button class="btn small" id="addLine">＋ 1行足す</button>
+      <button class="btn small" id="addMat" title="項目に付けない材料・経費を足す（駐車場代・共通の消耗品など）。項目に付けるときは、名称の右の「＋材」">＋ 材料・経費</button>
       ${(()=>{ const np=ls.filter(l=>!l.order&&+l.qty>0&&!l.price).length, na=ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length;
         /* 発注のタブ：実際原価が空の行に、単価表の原価をまとめて入れる。見積のタブ：販売価格と原価 */
         return oMode==='発注'?(np?`<button class="btn small primary" id="applyPrice" title="実際原価の単価が空の行に、単価表の原価をまとめて入れる（名称が単価表と同じ行）">単価表から実際原価をまとめて入れる（${np}行）</button>`:'')
@@ -2724,7 +2769,7 @@ function pinApply(){
     return; }
   const hr=t.querySelector('thead tr:last-child'); if(!hr)return; const x0=t.getBoundingClientRect().left, lefts=[...hr.children].slice(0,oPin).map(th=>Math.round(th.getBoundingClientRect().left-x0));   /* 表の左端からの位置（offsetLeft は基準がずれるので使わない） */
   const mark=cells=>cells.forEach((c,i)=>{ if(i>=oPin)return; c.classList.add('pinc'); if(i===oPin-1)c.classList.add('pinl'); c.style.left=lefts[i]+'px'; });
-  mark([...hr.children]); t.querySelectorAll('tbody tr[data-l]').forEach(tr=>mark([...tr.children]));
+  mark([...hr.children]); t.querySelectorAll('tbody tr[data-l],tbody tr[data-m]').forEach(tr=>mark([...tr.children]));
   /* 上の見出し（販売・原価・粗利の帯）の左の空きと、区分ごとの見出しの行も、左に残す */
   const gh=t.querySelector('thead tr.gh th.pinh'); if(gh){ gh.classList.add('pinc','pinl'); gh.style.left='0px'; }
   const w=t.closest('.lnw'), vw=w?w.clientWidth:0;
@@ -5374,7 +5419,7 @@ function plEdit(){
   const it=plItems(), W={cogs:it.cogs.map(x=>({...x})), sga:it.sga.map(x=>({...x}))};
   const el=document.createElement('div'); el.className='ask';
   const list=(k,t,note)=>`<div class="pled"><h5>${t}<small>${note}</small></h5>
-    ${k==='cogs'?'<div class="plrow fix"><span class="nm">人件費（外注）</span><small>台帳の発注金額から自動で出る（変えられない）</small></div>':''}
+    ${k==='cogs'?'<div class="plrow fix"><span class="nm">人件費（外注）</span><small>台帳の発注金額から自動で出る（変えられない）</small></div><div class="plrow fix"><span class="nm">材料・経費（台帳）</span><small>明細に付けた材料・経費（注文済み）から自動で出る</small></div>':''}
     ${W[k].map((x,i)=>`<div class="plrow" data-k="${k}" data-i="${i}"><input type="text" class="li" value="${esc(x.name)}" placeholder="科目の名前">
       <button class="btn small" data-plmv="-1" ${i===0?'disabled':''} title="上へ">↑</button><button class="btn small" data-plmv="1" ${i===W[k].length-1?'disabled':''} title="下へ">↓</button>
       <button class="x" data-pldel="1" title="この科目を消す">×</button></div>`).join('')}
@@ -5403,9 +5448,9 @@ function vPl(){
   if(plFy==null)plFy=cm>=PL_FY_START?cy:cy-1;
   const MS=[]; for(let i=0;i<12;i++){ const m=PL_FY_START+i, y=plFy+(m>12?1:0); MS.push(`${y}-${String(m>12?m-12:m).padStart(2,'0')}`); }
   const mOf=c=>ym(DB.basis==='請求'?c.bill:planOf(c));
-  const agg={}; MS.forEach(m=>{ agg[m]={s:0,c:0,n:0}; });
-  DB.cases.forEach(c=>{ const m=mOf(c); if(!agg[m])return; agg[m].s+=salesEx(c); agg[m].c+=costOf(c.id); agg[m].n++; });
-  const T={s:0,c:0,n:0}; MS.forEach(m=>{ T.s+=agg[m].s; T.c+=agg[m].c; T.n+=agg[m].n; });
+  const agg={}; MS.forEach(m=>{ agg[m]={s:0,c:0,n:0,mt:0}; });
+  DB.cases.forEach(c=>{ const m=mOf(c); if(!agg[m])return; agg[m].s+=salesEx(c); agg[m].c+=costOf(c.id); agg[m].mt+=matCost(c.id); agg[m].n++; });
+  const T={s:0,c:0,n:0,mt:0}; MS.forEach(m=>{ T.s+=agg[m].s; T.c+=agg[m].c; T.mt+=agg[m].mt; T.n+=agg[m].n; });
   if(plMonth&&!agg[plMonth])plMonth='';
   const maxS=Math.max(1,...MS.map(m=>agg[m].s));
   const num=v=>Math.round(v||0).toLocaleString('ja-JP'), pctN=(v,s)=>s?v/s*100:null, pct=(v,s)=>s?(v/s*100).toFixed(1)+'%':'';
@@ -5451,7 +5496,7 @@ function vPl(){
     const Z=()=>({s:0,c:0,n:0,b:0,wn:0,wo:0,tr:0,af:0});
     /* アフター対応にかかった日数（連絡が来た日 → 対応した日）の平均。アフター対応の「担当」ごと。対応した日が、この年度のもの */
     const afAvg=w=>{ const l=afList().filter(a=>(w===null||(a.rep||NONE)===w)&&a.done&&a.recv&&agg[String(a.done).slice(0,7)]).map(a=>afDays(a.recv,a.done)).filter(d=>d!=null); return l.length?`${(l.reduce((x,y)=>x+y,0)/l.length).toFixed(1)}日<small style="color:var(--sub);margin-left:4px">${l.length}件</small>`:'—'; };
-    const evalOf=c=>{ const ls=linesOf(c.id), b=ls.reduce((a,l)=>a+lineBud(l)-lineAmt(l),0), has=!!(c.done&&c.want); return {b,wn:has?1:0,wo:has&&String(c.done).slice(0,10)<=String(c.want).slice(0,10)?1:0,tr:troublesOf(c).length,af:afList().filter(a=>a.case===c.id&&a.kind==='手直し').length}; };
+    const evalOf=c=>{ const ls=linesOf(c.id), b=ls.reduce((a,l)=>a+lineBud(l)-lineAmt(l),0)+matsOf(c.id).reduce((a,m)=>a+(m.bought?matBud(m)-matAmt(m):0),0), has=!!(c.done&&c.want); return {b,wn:has?1:0,wo:has&&String(c.done).slice(0,10)<=String(c.want).slice(0,10)?1:0,tr:troublesOf(c).length,af:afList().filter(a=>a.case===c.id&&a.kind==='手直し').length}; };
     const bcell=x=>`<td class="r" style="color:${x.b<0?'var(--warn)':x.b>0?'var(--ok)':'inherit'}" title="実行予算 − 実際原価。マイナス＝予算を超えた">${x.b?yen(x.b):'—'}</td>`;
     const wcell=x=>`<td class="r" title="完了希望日のある完工済み ${x.wn}件のうち、期日までに完工 ${x.wo}件" style="color:${x.wn&&x.wo<x.wn?'var(--warn)':'inherit'}">${x.wn?Math.round(x.wo/x.wn*100)+'%<small style="color:var(--sub);margin-left:4px">'+x.wo+'/'+x.wn+'</small>':'—'}</td>`;
     const tcell=x=>`<td class="r" style="color:${x.af?'var(--warn)':'inherit'};font-weight:${x.af?700:400}" title="この担当の案件に付いた、手直しの件数">${x.af||'—'}</td><td class="r" style="color:${x.tr?'var(--warn)':'inherit'};font-weight:${x.tr?700:400}">${x.tr||'—'}</td>`;
@@ -5502,8 +5547,9 @@ function vPl(){
     <div class="plw"><table class="plt"><thead>
       <tr><th class="g" colspan="2">（税抜・円）</th>${MS.map(m=>`<th class="r${mc(m)}" data-plm="${m}" title="押すと、この月の案件が下に出る">${m.slice(5,7)==='01'||m===MS[0]?`<small>${m.slice(0,4)}年</small>`:''}${+m.slice(5,7)}月</th>`).join('')}<th class="r ptot">年度合計</th></tr></thead><tbody>
       <tr class="band sales"><td class="g" colspan="2">売上高</td>${row(x=>x.s,{bar:1})}</tr>
-      ${plSga?`<tr class="sum cogs"><td class="g vert" rowspan="${2+IT.cogs.length}"><span>原価</span></td><td class="g2 rt">売上原価 合計</td>${row(x=>x.c,{ratio:1})}</tr>
-      <tr class="dt"><td class="g2">人件費（外注）</td>${row(x=>x.c,{ratio:1})}</tr>
+      ${plSga?`<tr class="sum cogs"><td class="g vert" rowspan="${3+IT.cogs.length}"><span>原価</span></td><td class="g2 rt">売上原価 合計</td>${row(x=>x.c,{ratio:1})}</tr>
+      <tr class="dt"><td class="g2">人件費（外注）</td>${row(x=>x.c-x.mt,{ratio:1})}</tr>
+      <tr class="dt"><td class="g2" title="見積・発注の明細に付けた「材料・経費」の子明細のうち、注文済みの分">材料・経費（台帳）</td>${row(x=>x.mt,{ratio:1})}</tr>
       ${IT.cogs.map(x=>`<tr class="dt"><td class="g2">${esc(x.name)}</td>${none()}</tr>`).join('')}`
       :`<tr class="sum cogs"><td class="g" colspan="2">売上原価</td>${row(x=>x.c,{ratio:1})}</tr>`}
       <tr class="band gross"><td class="g" colspan="2">売上総利益<small>粗利率</small></td>${row(x=>x.s-x.c,{ratio:1,flag:1})}</tr>
@@ -6150,8 +6196,19 @@ document.addEventListener('click',e=>{
     save(); render();
     const i3=document.querySelector('tr[data-l="'+nid+'"] .li[data-lf="spec"]'); if(i3){ i3.scrollIntoView({block:'center'}); i3.focus(); }
     return;}
+  { const cc=e.target.closest('[data-ccopy]'); if(cc){ copyText(cc.dataset.ccopy,`案件No ${cc.dataset.ccopy} をコピーした。通販の注文画面の「発注番号」「参照番号」に貼る`); return; } }
+  { const ma=e.target.closest('[data-madd]'), am=e.target.id==='addMat';
+    if((ma||am)&&oCase){ snap(); DB.mats=DB.mats||[];
+      const nid='MT'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)+DEV;
+      DB.mats.push({id:nid,case:oCase,line:ma?ma.dataset.madd:'',name:'',shop:'',qty:1,unit:'個',budget:0,price:0,bought:'',memo:'',ext:'',by:(ME&&ME.name)||''});
+      save(); render(); const i=document.querySelector('tr[data-m="'+nid+'"] .mi[data-mf="name"]'); if(i){ i.scrollIntoView({block:'nearest'}); i.focus(); } return; } }
+  { const mb=e.target.closest('[data-mbuy]'); if(mb){ const m=(DB.mats||[]).find(x=>x.id===mb.dataset.mbuy); if(!m)return; snap();
+      if(m.bought){ m.bought=''; save(); render(); toast('「まだ注文していない」に戻した（原価から外れる）',undo); return; }
+      if(!(+m.price))m.price=+m.budget||0; m.bought=fmtD(new Date()); save(); render();
+      toast(`注文済みにした　${m.name||'材料・経費'} ${yen(matAmt(m))}（案件の原価に入る）`,undo); return; } }
+  { const mdl=e.target.closest('[data-mdel]'); if(mdl){ snap(); DB.mats=(DB.mats||[]).filter(m=>m.id!==mdl.dataset.mdel); save(); render(); toast('材料・経費を1行消した',undo); return; } }
   const dll=e.target.closest('[data-dell]');
-  if(dll){snap(); DB.lines=DB.lines.filter(l=>l.id!==dll.dataset.dell); save(); render();
+  if(dll){snap(); DB.lines=DB.lines.filter(l=>l.id!==dll.dataset.dell); matSweep(); save(); render();
     toast('明細を1行消した',undo); return;}
   const pk=e.target.closest('[data-pick]'); if(pk){askPricePick(pk.dataset.pick);return;}
   const go=e.target.closest('[data-gord]'); if(go&&oCase){
@@ -6166,7 +6223,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='delSel'&&oCase){
     const n=DB.lines.filter(l=>l.case===oCase&&oSel[l.id]&&!l.order).length;
     snap(); const ids=DB.lines.filter(l=>l.case===oCase&&oSel[l.id]&&!l.order).map(l=>l.id); purgeShared('lines',ids);
-    DB.lines=DB.lines.filter(l=>!(l.case===oCase&&oSel[l.id]&&!l.order));
+    DB.lines=DB.lines.filter(l=>!(l.case===oCase&&oSel[l.id]&&!l.order)); matSweep();
     oSel={}; save(); render(); toast(`${n}行消した`, undo); return;}
   if(e.target.id==='clearLines'&&oCase){
     const keep=DB.lines.filter(l=>l.case===oCase&&l.order).length;
@@ -6181,7 +6238,7 @@ document.addEventListener('click',e=>{
     el.querySelector('#askNo').onclick=()=>el.remove();
     el.querySelector('#askYes').onclick=()=>{el.remove(); snap();
       const ids=DB.lines.filter(l=>l.case===oCase&&!l.order).map(l=>l.id);
-      DB.lines=DB.lines.filter(l=>!(l.case===oCase&&!l.order));
+      DB.lines=DB.lines.filter(l=>!(l.case===oCase&&!l.order)); matSweep();
       oSel={}; save(); render(); toast(`${n}行消した`, undo); purgeShared('lines',ids);};
     return;}
   const osh=e.target.closest('[data-osheet]'); if(osh){orderSheet(osh.dataset.osheet);return;}
@@ -6276,7 +6333,7 @@ document.addEventListener('click',e=>{
     const c=DB.cases.find(x=>x.id===selCase); snap();
     const skipped=!!(c&&c.recv&&DB.skip); if(skipped)recvKeys(c).forEach(k=>{ DB.skip[k]=1; });   /* 受注受付から作った案件：消したら見送りにする */
     DB.cases=DB.cases.filter(x=>x.id!==selCase); DB.procs=DB.procs.filter(p=>p.case!==selCase);
-    DB.lines=(DB.lines||[]).filter(l=>l.case!==selCase); DB.orders=(DB.orders||[]).filter(o=>o.case!==selCase);
+    DB.lines=(DB.lines||[]).filter(l=>l.case!==selCase); DB.orders=(DB.orders||[]).filter(o=>o.case!==selCase); DB.mats=(DB.mats||[]).filter(m=>m.case!==selCase);
     selCase=null; save(); render(); toast(`${(c||{}).prop||'案件'} を削除した${skipped?'（受注受付は見送りにした）':''}`,undo); return;}
   if(e.target.id==='closeDw'){selCase=null;render();return;}
   if(e.target.id==='undoBtn'){undo();return;}
@@ -6400,6 +6457,12 @@ document.addEventListener('change',e=>{
   if(el.id==='oSort'){oSort=el.value;render();return;}
   if(el.id==='oLSort'){oLSort=el.value;render();return;}
   if(el.id==='pSort'){pSort=el.value;render();return;}
+  if(el.dataset.mf){   /* 材料・経費の子明細の欄 */
+    const tr=el.closest('[data-m]'), m=tr&&(DB.mats||[]).find(x=>x.id===tr.dataset.m); if(!m)return;
+    const f=el.dataset.mf, num=f==='qty'||f==='budget'||f==='price', nv=num?(+el.value||0):el.value;
+    if(m[f]===nv)return; snap('mat:'+m.id+':'+f); m[f]=nv;
+    if(f==='price'&&nv>0&&!m.bought){ m.bought=fmtD(new Date()); toast('実際の単価を入れたので「注文済み」にした（案件の原価に入る）'); }
+    save(); renderSoon(); return; }
   if(el.dataset.bud){   /* 発注のタブ：鉛筆から実行予算の単価を直す。実際原価はそのまま */
     const l=DB.lines.find(x=>x.id===el.dataset.bud), nv=+el.value||0; budEdit=null;
     if(l&&budP(l)!==nv){ snap('line:'+l.id+':budget'); l.budget=nv; save(); }

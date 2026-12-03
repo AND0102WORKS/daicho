@@ -34,7 +34,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 科目の編集
   await p.evaluate(()=>{ tab='pl'; render(); }); await p.waitForTimeout(300);
   await p.click('[data-plsga="1"]'); await p.waitForTimeout(300);
-  ok('内訳をひらくと既定の科目（販管費 16・原価 人件費（外注）＋2）', (await p.$$('.plt tr.dt')).length===19&&(await T('.plt')).includes('旅費交通費'));
+  ok('内訳をひらくと既定の科目（販管費 16・原価 人件費（外注）＋材料・経費（台帳）＋2）', (await p.$$('.plt tr.dt')).length===20&&(await T('.plt')).includes('旅費交通費'));
   await p.click('#plEdit'); await p.waitForTimeout(300);
   await p.fill('.plrow[data-k="sga"][data-i="1"] input','旅費・交通費');
   await p.click('.plrow[data-k="sga"][data-i="2"] [data-pldel]'); await p.waitForTimeout(200);            // 燃料費を消す
