@@ -151,6 +151,10 @@ button.sub{padding:9px 12px;border-radius:8px;border:1px solid var(--line);backg
 .msheet label.pick .pickb{display:block;padding:15px 10px;border-radius:12px;background:var(--acc);color:#fff;font-weight:800;font-size:17px}
 .msheet label.pick .pickn{display:block;margin-top:6px;font-size:12.5px;color:var(--sub);font-weight:400}
 .msheet label.pick input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0}
+.msheet.dropon{outline:3px dashed var(--acc);outline-offset:-6px;background:#F1F8F8}
+.msheet.dropon label.pick .pickb{background:#0B4A4E}
+.pickd{display:none}
+@media (hover:hover) and (pointer:fine){ .pickd{display:inline} }
 .pseg button.more{border-style:dashed;color:var(--sub)}
 .rphoto .rpn{font-weight:800;font-size:14px}.rphoto .rpn.none{color:var(--warn)}.rphoto .thumbs .t{width:64px;height:64px}
 .rphoto{margin-top:12px;font-size:13px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -227,7 +231,7 @@ button.sub{padding:9px 12px;border-radius:8px;border:1px solid var(--line);backg
   <h3>写真</h3><div class="meta" id="pProp"></div>
   <label>区分</label><div class="pseg" id="pCats"></div>
   <div id="pPhase"><label id="pPhLab">施工前・施工後</label><div class="pseg"><button type="button" data-pph="前">施工前</button><button type="button" data-pph="後">施工後</button></div></div>
-  <label class="pick"><span class="pickb">＋ 写真を選ぶ</span><span class="pickn">何枚でも選べます。選ぶとすぐ送り始めます</span><input type="file" id="pFiles" accept="image/*" multiple></label>
+  <label class="pick"><span class="pickb">＋ 写真を選ぶ</span><span class="pickn">何枚でも選べます。選ぶとすぐ送り始めます<span class="pickd">。写真をこの窓に落としても入ります</span></span><input type="file" id="pFiles" accept="image/*" multiple></label>
   <div class="hint" id="pUp" style="margin:6px 0 0"></div>
   <div id="pMine"></div>
   <div class="btns"><button type="button" id="pClose">閉じる</button></div>
@@ -899,10 +903,28 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-r]'); if(t){ range=t.dataset.r; document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b===t)); load(); return; }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='cq'){ CQ=e.target.value; drawAll(); } });
-document.addEventListener('change',e=>{ if(e.target.id==='pFiles'&&PS){
-  const fs=Array.from(e.target.files||[]); e.target.value='';
+function psAdd(fs){
+  if(!PS||!fs.length)return;
   const ph=PHASED.indexOf(PS.cat)>=0?PS.phase:'';
-  fs.forEach(f=>{ const u={file:f,url:URL.createObjectURL(f),pid:PS.pid,cat:PS.cat,phase:ph}; PS.ups.push(u); upStart(u); }); drawPS(); } });
+  fs.forEach(f=>{ const u={file:f,url:URL.createObjectURL(f),pid:PS.pid,cat:PS.cat,phase:ph}; PS.ups.push(u); upStart(u); }); drawPS(); }
+document.addEventListener('change',e=>{ if(e.target.id==='pFiles'&&PS){
+  const fs=Array.from(e.target.files||[]); e.target.value=''; psAdd(fs); } });
+/* 写真の窓に、パソコンから写真をつかんで落としても入る（選んだときと同じ：いま選んでいる区分・施工前後で、すぐ送り始める）。
+   窓が開いていないとき・写真でないものは何もしない。窓の外に落としても、ブラウザがその写真を開いてページが消えないように止める */
+(function(){
+  const pm=document.getElementById('pm'), sh=pm.querySelector('.msheet'); let n=0;
+  const has=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf('Files')>=0;
+  const on=()=>PS&&!pm.hidden;
+  const mark=v=>sh.classList.toggle('dropon',v);
+  document.addEventListener('dragenter',e=>{ if(!has(e))return; e.preventDefault(); if(on()){ n++; mark(true); } });
+  document.addEventListener('dragover',e=>{ if(!has(e))return; e.preventDefault(); e.dataTransfer.dropEffect=on()?'copy':'none'; });
+  document.addEventListener('dragleave',e=>{ if(!has(e))return; if(on()){ n=Math.max(0,n-1); if(!n)mark(false); } });
+  document.addEventListener('drop',e=>{ if(!has(e))return; e.preventDefault(); n=0; mark(false); if(!on())return;
+    const all=Array.from(e.dataTransfer.files||[]), fs=all.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name));
+    if(all.length&&!fs.length){ alert('写真（画像のファイル）だけ入れられます。'); return; }
+    psAdd(fs);
+    if(fs.length<all.length){ const up=document.getElementById('pUp'); if(up)up.textContent=`写真でないファイル ${all.length-fs.length}件は入れていません`; } });
+})();
 /* 画面に戻ってきたら最新にする（朝に開きっぱなしのまま、予定が変わっていることがある） */
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!busy&&ME&&document.getElementById('rm').hidden){ loadOrders(); load(); if(mode==='bill')loadBill(); } });
 start();
