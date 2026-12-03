@@ -80,6 +80,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const zt=async()=>({box:await T('#zanBox'),g:await T('[data-gz]')});
   let z=await zt();
   ok('下の帯に：実行予算 22,500・使った 2,500・残り 20,000。職種の見出しにも残り', z.box.includes('22,500')&&z.box.includes('2,500')&&z.box.includes('20,000')&&z.g.includes('残り')&&z.g.includes('20,000'), z);
+  await p.waitForTimeout(1500);   // 前の保存の描き直しが終わってから打つ
   await p.click(pr('LA')); await p.keyboard.press('Escape'); await p.fill(pr('LA'),''); await p.type(pr('LA'),'21000'); await p.waitForTimeout(200);
   z=await zt();
   ok('金額を打っている途中（欄を離れる前）に、残りがその場で変わる（−1,000・赤）。保存はまだ', z.box.includes('-1,000')&&!!(await p.$('#zanBox .zk.big.ng'))&&z.g.includes('-1,000')&&(await price('LA'))===0, z);

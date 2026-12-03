@@ -4426,11 +4426,13 @@ function priceSugReg(i){
   l.price=x.price; psugSkip=l.id; save(); render(); toast(`単価表に登録して ${yen(x.price)} を入れた（${x.who||'共通'}）`,undo);
 }
 document.addEventListener('focusin',e=>{ const t=e.target; if(!(t&&t.matches&&t.matches('table.ln.m-発注 tr[data-l] input[data-lf="price"]'))){ priceSugHide(); return; }
-  const id=t.closest('tr').dataset.l; if(psugSkip===id){ psugSkip=''; return; } psugSkip=''; priceSugShow(t); });
+  const id=t.closest('tr').dataset.l; if(psugSkip===id){ psugSkip=''; return; } psugSkip=''; if(+t.value>0)return;   /* 金額が入っている行では出さない（実行予算どおりの行が多いので）。出したいときは ↓ キー */
+  priceSugShow(t); });
 document.addEventListener('focusout',e=>{ if(psug&&e.target===psug.inp)setTimeout(()=>{ if(psug&&document.activeElement!==psug.inp)priceSugHide(); },120); });
 document.addEventListener('input',e=>{ if(psug&&e.target===psug.inp)priceSugHide(); });
 document.addEventListener('scroll',()=>priceSugHide(),true);
-document.addEventListener('keydown',e=>{ if(!psug||e.target!==psug.inp)return;
+document.addEventListener('keydown',e=>{ if(!psug&&e.key==='ArrowDown'&&e.target&&e.target.matches&&e.target.matches('table.ln.m-発注 tr[data-l] input[data-lf="price"]')){ priceSugShow(e.target); if(psug)e.preventDefault(); return; }
+  if(!psug||e.target!==psug.inp)return;
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); const n=psug.cs.length; psug.i=((psug.i+(e.key==='ArrowDown'?1:-1))%n+n)%n;
     psug.el.querySelectorAll('.pi').forEach((d,j)=>d.classList.toggle('on',j===psug.i)); }
   else if(e.key==='Enter'&&psug.i>=0){ e.preventDefault(); e.stopPropagation(); priceSugPick(psug.i); }
