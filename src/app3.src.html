@@ -483,7 +483,7 @@ table.ln td.ro{color:var(--sub)}
 table.ln td.ldrag{cursor:grab;white-space:nowrap;user-select:none}table.ln td.ldrag .grip{color:#B5B0A4;margin-right:3px;font-size:13px}table.ln td.ldrag:hover .grip{color:var(--acc)}
 table.ln tr.ldragging{opacity:.35}table.ln tr.dropB td{box-shadow:inset 0 3px 0 var(--acc)}table.ln tr.dropA td{box-shadow:inset 0 -3px 0 var(--acc)}
 table.ln .li.dq{border-color:#D99A2B;background:#FFF8E8}
-.estcard.mini{padding:5px 12px;margin-bottom:6px}
+.estcard.mini,.estcard.slim{padding:5px 12px;margin-bottom:6px}.estcard.slim .estf input{height:26px}.estcard.slim .estf input[type=date]{width:132px}
 .estcard{padding:10px 14px;margin-bottom:10px;border-left:4px solid var(--acc)}.estcard.won{border-left-color:var(--line);background:var(--card2)}
 .estf{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)}.estf input{height:30px}.estf b{font-size:15px;color:var(--ink)}
 label.estup{cursor:pointer}
@@ -2182,22 +2182,21 @@ let estOpen=false;
 function estPanel(c,sellSum){
   const own=estMode(c)==='own', won=stIdx(c.st)>=stIdx(SK.won), sent=stIdx(c.st)>=stIdx(SK.quote);
   const amt=own?(won?(c.estAmt||sellSum):(sellSum||c.estAmt||0)):(c.estAmt||0);   /* 台帳で作る：受注までは明細の合計がそのまま見積金額 */
-  const file=c.estFile?`<button class="btn small" data-estview="${c.id}">見積書のファイルを見る</button><button class="x" data-estrm="${c.id}" title="ファイルを外す">×</button>`
-    :`<label class="btn small estup" title="依頼元に出した見積書の PDF・画像を残しておく">見積書のファイルを付ける<input type="file" id="estFile" accept="application/pdf,image/*" hidden></label>`;
+  const file=c.estFile?`<button class="btn small" data-estview="${c.id}" title="付けてある見積書のファイルを見る">ファイル</button><button class="x" data-estrm="${c.id}" title="ファイルを外す">×</button>`
+    :`<label class="btn small estup" title="依頼元に出した見積書の PDF・画像を残しておく">ファイルを付ける<input type="file" id="estFile" accept="application/pdf,image/*" hidden></label>`;
   if(won&&!estOpen)return `<div class="card estcard won mini"><div class="bar" style="margin:0;gap:10px;flex-wrap:nowrap">
       <h3 style="font-size:13px;margin:0">① 見積</h3><span class="st done">受注済み</span>
       <span class="estf">見積金額（税抜）<b>${amt?yen(amt):'—'}</b></span>${c.estDate?`<span class="estf">提出 ${md(c.estDate)}</span>`:''}
       ${sellSum?`<button class="btn small" data-estimate="${c.id}">見積書を出す</button>`:''}
       <span class="grow"></span><button class="btn small" data-estopen="1" title="提出日・見積金額・見積書のファイルを直す">ひらく</button></div></div>`;
-  return `<div class="card estcard${won?' won':''}">
-    <div class="bar" style="margin:0;gap:10px;flex-wrap:wrap">
-      <h3 style="font-size:14px;margin:0">① 見積</h3>
+  return `<div class="card estcard slim${won?' won':''}">
+    <div class="bar" style="margin:0;gap:8px;flex-wrap:wrap">
+      <h3 style="font-size:13px;margin:0">① 見積</h3>
       <span class="cl" style="background:${own?'var(--c-crea)':'var(--c-buddy)'}" title="顧客マスタの「見積の作り方」で切り替える">${own?'台帳で作る':'依頼元の画面で作る'}</span>
       <label class="estf">提出日<input type="date" data-est="estDate" value="${esc(c.estDate||'')}"></label>
       ${own?`<span class="estf">見積金額（税抜）<b>${yen(amt)}</b><small>税込 ${yen(inc(amt))}</small></span>
              <button class="btn small" data-estimate="${c.id}"${sellSum?'':' disabled title="下の明細に販売単価を入れると出せる"'}>見積書を出す</button>`
-           :`<label class="estf">見積金額（税抜）<input type="number" data-est="estAmt" value="${c.estAmt||''}" step="100" placeholder="0" style="width:110px"></label>
-             ${c.estAmt?`<small class="note" style="margin:0">税込 ${yen(inc(c.estAmt))}</small>`:''}`}
+           :`<label class="estf">見積金額（税抜）<input type="number" data-est="estAmt" value="${c.estAmt||''}" step="100" placeholder="0" style="width:96px" title="${c.estAmt?'税込 '+yen(inc(c.estAmt)):''}"></label>`}
       <button class="btn small${own&&!sellSum?' primary':''}" data-ested="${c.id}" title="項目・数量・単価を入れて見積書を作る。入れた行は、受注後そのまま発注の明細になる">${sellSum?'見積を直す':'この画面で見積を作る'}</button>
       ${!own&&sellSum?`<button class="btn small" data-estimate="${c.id}">見積書を出す</button>`:''}
       ${file}
