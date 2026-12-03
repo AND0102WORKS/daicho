@@ -487,8 +487,9 @@ table.ln tr.ko .li{font-size:12px}table.ln tr.ko.bought td{background:#F1F8F3}ta
 table.ln tr.khead td{background:#E6EFF3;font-weight:700;font-size:12px;padding:4px 10px}
 .ktag{font-size:10.5px;font-weight:700;background:#D6E6F0;border-radius:9px;padding:1px 7px;white-space:nowrap}
 .kl{color:var(--sub);display:inline-block;width:20px;text-align:center}
-.madd{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:10.5px;line-height:1.5;padding:0 3px;margin-left:3px;cursor:pointer;color:var(--sub);white-space:nowrap}.madd:hover{color:var(--acc);border-color:var(--acc)}
-.mst{border:1px solid var(--acc);background:var(--card);color:var(--acc);border-radius:6px;font-size:11px;font-weight:700;padding:1px 6px;cursor:pointer;width:84px;white-space:nowrap}
+.madd{border:1px solid var(--line);border-radius:6px;font-size:10.5px;line-height:1.5;padding:0 3px;margin-left:3px;cursor:pointer;color:#1F6F8B;background:#E3F0F6;border-color:#9CC4D6;font-weight:700;white-space:nowrap}.madd:hover{background:#1F6F8B;color:#fff;border-color:#1F6F8B}
+.mst{border:1px solid var(--acc);background:var(--card);color:var(--acc);border-radius:6px;font-size:11px;font-weight:700;padding:1px 2px;cursor:pointer;width:100%;max-width:92px;white-space:nowrap}
+table.ln td.mstc{padding-left:3px;padding-right:3px;text-align:center}
 .mst.on{background:var(--ok-bg);border-color:transparent;color:var(--ok)}
 .sumrow .mbk{margin-left:10px;color:var(--sub)}
 .bpen{border:0;background:none;color:var(--sub);cursor:pointer;padding:0 0 0 4px;font-size:12px;opacity:.45}.bpen:hover{opacity:1;color:var(--acc)}
@@ -2477,12 +2478,12 @@ function orderPanel(c){
     const nm=`<td class="nmcol" style="white-space:nowrap"><span class="kl">└</span><input type="text" class="li mi" data-mf="name" list="dlName" autocomplete="off" value="${esc(m.name||'')}" placeholder="品名（材料・経費）" style="width:calc(100% - 22px)"></td>
       <td><input type="text" class="li mi" data-mf="shop" list="dlShop" autocomplete="off" value="${esc(m.shop||'')}" placeholder="買う先"></td>`;
     const qu=`<td class="gc"><input type="number" class="li mi" data-mf="qty" value="${+m.qty||0}" step="0.1"></td><td class="gc"><select class="li mi" data-mf="unit">${opts(UNITS,m.unit||'個')}</select></td>`;
-    const memo=`<td style="white-space:nowrap">${st}<input type="text" class="li mi" data-mf="memo" value="${esc(m.memo||'')}" style="width:calc(100% - 92px);margin-left:4px"></td><td><button class="x" data-mdel="${m.id}" title="この子明細を消す">×</button></td>`;
+    const memo=`<td><input type="text" class="li mi" data-mf="memo" value="${esc(m.memo||'')}"></td><td><button class="x" data-mdel="${m.id}" title="この子明細を消す">×</button></td>`;
     const mid=M==='見積'
-      ?`<td class="gs" colspan="4"></td>${qu}<td class="gc"><input type="number" class="li mi" data-mf="budget" value="${+m.budget||0}" title="注文する予定の単価（税抜）"></td><td class="r gc">${bd?yen(bd):'—'}</td><td class="gp" colspan="2"></td>`
+      ?`<td class="gs" colspan="4"></td>${qu}<td class="gc"><input type="number" class="li mi" data-mf="budget" value="${+m.budget||0}" title="注文する予定の単価（税抜）"></td><td class="r gc">${bd?yen(bd):'—'}</td><td class="gp mstc" colspan="2">${st}</td>`
       :`<td class="r gs ro">${+m.qty||0}</td><td class="gs ro">${esc(m.unit||'個')}</td><td class="r gs ro">${+m.budget?yen(m.budget):'—'}</td><td class="r gs">${!bd&&ac?'<span class="flag" title="見積のときに予定していなかった出費。実行予算は0円として、差額に出る">予算外</span>':`<b>${bd?yen(bd):'—'}</b>`}</td>
         ${qu}<td class="gc"><input type="number" class="li mi${b&&(+m.price||0)!==(+m.budget||0)?' dq':''}" data-mf="price" value="${b||+m.price?(+m.price||0):''}" placeholder="${+m.budget||''}" title="実際に注文した単価（税抜）。入れると「注文済み」になる"></td><td class="r gc">${b?yen(ac):'<span class="note" style="margin:0">未注文</span>'}</td>
-        <td class="r gp" style="color:${b&&bd-ac<0?'var(--warn)':'var(--sub)'}">${b?yen(bd-ac):'—'}</td><td class="gp"></td>`;
+        <td class="r gp" style="color:${b&&bd-ac<0?'var(--warn)':'var(--sub)'}">${b?yen(bd-ac):'—'}</td><td class="gp mstc">${st}</td>`;
     return `<tr class="ko${b?' bought':''}" data-m="${m.id}">${head}${nm}${mid}${memo}</tr>`; };
   const table=ls.length||orph.length?`<div class="lnw"><table class="ln m-${M}" style="min-width:${W}px"><thead>${H}</thead><tbody>
     ${lineGroups(ls).map(g=>groupHead(c,g,ncol)+g.rows.map(l=>row(l)+kidsOf(l.id).map(mrow).join('')).join('')).join('')}
