@@ -51,6 +51,32 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('通知が未設定の業者：窓で分かる', (await T('.ask')).includes('携帯の通知が未設定'));
   await p.click('.ask [data-askgo="ask"]'); await p.waitForTimeout(4500);
   ok('押したあと「文面をコピー」で知らせるよう案内する', (await T('#toast')).includes('未設定')&&(await T('#toast button')).includes('文面をコピー'), await T('#toast').catch(()=>''));
+  // 区分のタブと違う区分の人を、名前で探して押したとき（清掃のタブのまま、リペアの人）
+  const dl=[]; p.on('dialog',x=>dl.push(x.message()));
+  await p.evaluate(()=>{ document.querySelectorAll('.ask').forEach(x=>x.remove());
+    const v0=DB.vendors.find(v=>v.name==='長沼俊介');
+    DB.vendors.push(Object.assign({},v0,{id:'VTR1',name:'リペア太郎',full:'',defKind:'リペア補修',kinds:'',token:''}),Object.assign({},v0,{id:'VTC1',name:'清掃花子',full:'',defKind:'清掃',kinds:'',token:''}));
+    DB.procs.filter(x=>x.case==='C1302'&&x.id!=='P1').forEach(x=>{ x.kind='AW検査'; });
+    const p1=DB.procs.find(x=>x.id==='P1'); p1.kind='清掃'; p1.who='長沼俊介'; p1.ask='打診中'; p1.order=''; p1.prog='';
+    DB.procs.push({id:'PRP1',case:'C1302',kind:'リペア補修',who:'',date:p1.date,amt:0,month:'',prog:''});
+    avOne='清掃'; avQ='リペア'; render(); }); await p.waitForTimeout(600);
+  const rd=await p.$$eval('.avwrap td.av.free[data-ask^="リペア太郎|"]',a=>a.map(x=>x.dataset.ask)); const RD=rd[rd.length-3];
+  await p.click(sel(RD)); await w(); await p.click(sel(RD)); await w();
+  const at=await T('.askbox');
+  await p.click('.ask [data-askgo="ok"]'); await p.waitForTimeout(600);
+  const st=await p.evaluate(()=>({p1:DB.procs.find(x=>x.id==='P1').who, ask:DB.procs.find(x=>x.id==='P1').ask, rp:DB.procs.find(x=>x.id==='PRP1').who}));
+  ok('清掃のタブのまま、名前で探したリペアの人を押す：リペア補修の工程に入る。清掃の工程（打診中の人）は入れ替わらない', at.includes('リペア補修')&&st.p1==='長沼俊介'&&st.ask==='打診中'&&st.rp==='リペア太郎'&&dl.length===0, {st,at:at.slice(0,60)});
+  // 打診中の人がいる工程に、同じ区分の別の人を入れるときは、必ず確かめる
+  await p.evaluate(()=>{ avQ='清掃花子'; render(); }); await p.waitForTimeout(600);
+  const cd=await p.$$eval('.avwrap td.av.free[data-ask^="清掃花子|"]',a=>a.map(x=>x.dataset.ask)); const CD=cd[cd.length-3];
+  await p.click(sel(CD)); await w(); await p.click(sel(CD)); await w();
+  ok('打診中の人がいる工程に、別の人を入れようとすると「打診中です。入れ替えますか」と確かめる（黙って入れ替えない）', dl.length===1&&dl[0].includes('長沼俊介')&&dl[0].includes('打診中です')&&dl[0].includes('入れ替えますか'), dl);
+  await p.evaluate(()=>{ document.querySelectorAll('.ask').forEach(x=>x.remove()); avQ='';
+    // 業者が業者ページで承諾した（共有の保存から届いた）とき
+    const p1=DB.procs.find(x=>x.id==='P1'); p1.ask='受諾'; p1.askAt=new Date().toISOString(); render(); }); await p.waitForTimeout(500);
+  ok('業者が承諾すると、開いている台帳に「承諾した」と出る', (await T('#toast')).includes('長沼俊介 さんが承諾した'), await T('#toast'));
+  await p.evaluate(()=>{ tab='check'; render(); }); await w();
+  ok('要確認にも「承諾された・発注書まだ」として残る', (await T('#main')).includes('承諾された・発注書まだ'));
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();

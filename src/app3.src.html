@@ -1422,6 +1422,8 @@ function issues(){
 
     ps.forEach(p=>{
       if(p.who&&!isVendor(p.who)) out.push({k:'発注先マスタ外',c:c.id,t:`${c.prop}`,d:`「${p.who}」は発注先マスタに無い。支払一覧・支払通知書に出ない`});
+      if(c.live&&p.ask==='受諾'&&p.askAt&&p.who&&!p.order&&p.prog!=='完了'&&!isStaffJob(p.kind)) out.push({k:'承諾された・発注書まだ',c:c.id,t:`${c.prop}`,d:`${p.who} さんが ${p.date?md(p.date)+' の':''}${p.kind}を受けてくれた。発注書を作って送る`});
+      if(c.live&&String(p.ask||'').startsWith('辞退')&&!p.who) out.push({k:'打診を断られた',c:c.id,t:`${c.prop}`,d:`${p.ask.slice(3)} さんは ${p.date?md(p.date)+' の':''}${p.kind}の都合が悪い。別の人に打診する`});
       if(p.who&&!p.date) out.push({k:'予定日なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}に予定日が入っていない`});
       if(p.who&&!p.amt&&!isStaffJob(p.kind)) out.push({k:'金額なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}に発注金額が入っていない`});
     });
@@ -3121,6 +3123,15 @@ function askMessage(c,p,v){
 }
 /* 予定表のマスは2回押す：1回目＝開始日、2回目＝完了日（同じマスをもう一度で1日だけ）。そのあと確かめの窓。
    窓のボタンを押すまで、工程にも打診にも何も入れない */
+/* 業者が業者ページで返事をした（打診中 → 受諾／辞退）ら、開いている台帳に知らせる */
+let askPrev=null;
+function askWatch(){
+  const now={}; DB.procs.forEach(p=>{ now[p.id]=p.ask||''; });
+  if(askPrev){ const B=byId(); DB.procs.forEach(p=>{ if(askPrev[p.id]!=='打診中')return; const pr=(B[p.case]||{}).prop||'';
+    if(p.ask==='受諾'&&p.askAt)toast(`${p.who} さんが承諾した：${pr} ${p.date?md(p.date):''} ${p.kind}。発注書を作って送る`);
+    else if(String(p.ask||'').startsWith('辞退'))toast(`${p.ask.slice(3)} さんは都合が悪い：${pr} ${p.date?md(p.date):''} ${p.kind}。別の人に打診する`); }); }
+  askPrev=now;
+}
 let avSel=null;   /* {cid,who,ds}：1回目に押したマス */
 function avMark(){
   document.querySelectorAll('td.av.sel1').forEach(x=>x.classList.remove('sel1'));
@@ -3136,13 +3147,16 @@ function avPick(cid,who,ds){
 }
 function askSheet(cid,who,ds,de){
   const c=byId()[cid], v=vendorOf(who); if(!c||!v)return; if(!de||de<ds)de=ds;
-  const want=avCur==='全部'?(isInsp(v.defKind)?KK.insp:v.defKind):avCur;
+  /* 入れる区分：いま開いている区分のタブ。ただし、その人がその区分の人でないとき（名前で探して出した・「全部」のタブ）は、その人の区分にする。
+     清掃のタブのまま、名前で探したリペアの人を押して、清掃の工程の人が入れ替わる事故があった */
+  const vk=avKinds().filter(k=>avMatch(v,k)), has=k=>DB.procs.some(p=>p.case===cid&&(isInsp(k)?isInsp(p.kind):p.kind===k)&&!p.order&&p.prog!=='完了');
+  const want=(avCur!=='全部'&&vk.indexOf(avCur)>=0)?avCur:(vk.find(has)||(isInsp(v.defKind)?KK.insp:v.defKind)||vk[0]||avCur);
   const same=p=>p.case===cid&&(isInsp(want)?isInsp(p.kind):p.kind===want);
   /* 入れる先：同じ区分でまだ発注していない工程（業者が空のものを先に）。押し直すたびに工程が増えないように、ある工程を入れ替える */
   const free=DB.procs.filter(p=>same(p)&&!p.order&&p.prog!=='完了');
   let tgt=free.find(p=>!p.who)||free.find(p=>p.ask)||free[0]||null;
-  if(tgt&&tgt.who&&tgt.who!==who&&!tgt.ask&&
-     !confirm(`この案件の「${tgt.kind}」は ${tgt.who} さん（${tgt.date?md(tgt.date):'日未定'}）に入っています。\n${who} さん・${md(ds)} に入れ替えますか？\n\n「キャンセル」にすると、入れ替えずに「${want}」の工程をもう1本足します。`))tgt=null;
+  if(tgt&&tgt.who&&tgt.who!==who&&
+     !confirm(`この案件の「${tgt.kind}」は ${tgt.who} さん（${tgt.date?md(tgt.date):'日未定'}）${tgt.ask==='打診中'?'に打診中です':tgt.ask==='受諾'?'が承諾済みです':'に入っています'}。\n${who} さん・${md(ds)} に入れ替えますか？${tgt.ask?`（${tgt.who} さんの${tgt.ask==='打診中'?'打診':'承諾'}は無くなります）`:''}\n\n「キャンセル」にすると、入れ替えずに「${want}」の工程をもう1本足します。`))tgt=null;
   const draft={case:cid,kind:tgt?tgt.kind:want,date:ds,end:de!==ds?de:''};
   /* この期間の、その人の別の現場と休み（止めはしない。知らせるだけ） */
   const B=byId(), clash=[]; for(let d=new Date(ds+'T00:00:00'), e=new Date(de+'T00:00:00'); d<=e; d.setDate(d.getDate()+1)){ const x=fmtD(d);
@@ -5632,7 +5646,7 @@ function fitProc(){
 }
 window.addEventListener('resize',()=>{ if(inOrder())fitLnw(); if(inProc())fitProc(); });
 function render(){
-  flApply(); tApply(); vtApply(); afApply();
+  flApply(); tApply(); vtApply(); afApply(); try{ askWatch(); }catch(e){}
   tipHide(); keepView();
   const mem=memView();
   withHidden(()=>{ renderTabs(); paint(); });
