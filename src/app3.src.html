@@ -187,6 +187,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .st{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11.5px;font-weight:700;
   background:var(--line2);white-space:nowrap}
 .st.done{background:var(--ok-bg);color:var(--ok)}
+button.wontag{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700;white-space:nowrap}button.wontag small{font-weight:400;margin-left:6px}button.wontag:hover{filter:brightness(.96)}
 .st.wip{background:#FFF1D6}
 .st.new{background:var(--warn-bg);color:var(--warn)}
 .plan .pls{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.plq{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 0;border-top:1px solid var(--line);margin-top:6px;font-size:13px}.plq .hit{color:var(--warn);font-weight:700}
@@ -2242,7 +2243,7 @@ function estPanel(c,sellSum){
   const file=c.estFile?`<button class="btn small" data-estview="${c.id}" title="付けてある見積書のファイルを見る">ファイル</button><button class="x" data-estrm="${c.id}" title="ファイルを外す">×</button>`
     :`<label class="btn small estup" title="依頼元に出した見積書の PDF・画像を残しておく">ファイルを付ける<input type="file" id="estFile" accept="application/pdf,image/*" hidden></label>`;
   if(won&&!estOpen)return `<div class="card estcard won mini"><div class="bar" style="margin:0;gap:10px;flex-wrap:nowrap">
-      <h3 style="font-size:13px;margin:0">① 見積</h3><span class="st done">受注済み</span>
+      <h3 style="font-size:13px;margin:0">① 見積</h3>${wonTag(c)}
       <span class="estf">見積金額（税抜）<b>${amt?yen(amt):'—'}</b></span>${c.estDate?`<span class="estf">提出 ${md(c.estDate)}</span>`:''}
       ${sellSum?`<button class="btn small" data-estimate="${c.id}">見積書を出す</button>`:''}
       <span class="grow"></span><button class="btn small" data-estopen="1" title="提出日・見積金額・見積書のファイルを直す">ひらく</button></div></div>`;
@@ -2258,9 +2259,9 @@ function estPanel(c,sellSum){
       ${!own&&sellSum?`<button class="btn small" data-estimate="${c.id}">見積書を出す</button>`:''}
       ${file}${!own&&sent&&!won&&!c.estFile?'<span class="flag" title="依頼元に出した見積書を、ここに残しておく">見積書が未添付</span>':''}
       <span class="grow"></span>
-      ${won?`<span class="st done">受注済み</span><button class="btn small" data-estopen="0">たたむ</button>`
+      ${won?`${wonTag(c)}<button class="btn small" data-estopen="0">たたむ</button>`
            :`${sent?'<span class="st wip">見積提出済み</span>':`<button class="btn small" data-estgo="submit|${c.id}">見積を提出した</button>`}
-             <button class="btn small primary" data-estgo="won|${c.id}" title="受注が決まったら押す。ステータスが「受注」になり、下で発注を作る">受注にする</button>`}
+             <button class="btn small primary" data-estgo="won|${c.id}" title="受注が決まったら押す。受注金額を確かめる窓が出る。決めるとステータスが「受注」になり、下で発注を作る">受注を確定する</button>`}
     </div>
     ${own&&!sellSum&&!won?'<p class="note" style="margin:6px 0 0">下の明細に項目と販売単価を入れると、見積金額が出て見積書を出せる。</p>':''}</div>`;
 }
@@ -2270,8 +2271,39 @@ function estEditor(cid){
   if(!linesOf(cid).length){ snap('est:add'); DB.lseq++; DB.lines.push({id:'L'+DB.lseq+DEV,case:cid,name:'',spec:'',qty:1,unit:'式',sell:0,price:0,kind:'',who:'',memo:'',order:''}); save(); }
   render(); const i=document.querySelector('tr[data-l] .li[data-lf="name"]'); if(i){ i.scrollIntoView({block:'center'}); i.focus(); }
 }
-function estGo(cid,what){
+/* 受注確定の印：請求・月次・案件台帳の売上に使う「受注金額」を、いつも見える所に出す。押すと直せる */
+function wonTag(c){
+  const v=+c.sales||0, a=+c.add||0;
+  return v?`<button type="button" class="st done wontag" data-won="${c.id}" title="受注金額（税抜）。請求・月次・案件台帳の売上はこの金額${a?'＋追加受注':''}。押すと直せる">受注確定 ${yen(v)}${a?`<small>＋追加 ${yen(a)}</small>`:''}</button>`
+    :`<button type="button" class="st wip wontag" data-won="${c.id}" title="受注金額がまだ入っていない。押すと入れられる">受注確定（金額が未入力）</button>`;
+}
+/* 受注を確定する窓：受注金額を目で見て、違えば直してから決める（黙って入れない）。受注のあとは、同じ窓で金額を直す */
+function askWon(cid){
   const c=DB.cases.find(x=>x.id===cid); if(!c)return;
+  const won=stIdx(c.st)>=stIdx(SK.won), own=estMode(c)==='own', sellSum=Math.round(linesOf(cid).reduce((a,l)=>a+lineSell(l),0));
+  if(!won&&!repGuard(cid,'受注を確定してください'))return;
+  const cur=+c.sales||0, v0=cur||(own&&sellSum?sellSum:(+c.estAmt||sellSum||0));
+  const src=cur?'いまの受注金額':own&&sellSum||(!c.estAmt&&sellSum)?'明細の販売の合計':c.estAmt?'見積金額':'';
+  const el=document.createElement('div'); el.className='ask';
+  el.innerHTML=`<div class="dlg" style="max-width:440px"><h4>${won?'受注金額を直す':'受注を確定する'}　${esc(c.prop||'（物件未入力）')}</h4>
+    <label class="fl" style="display:block;margin:4px 0 4px">受注金額（税抜）</label>
+    <input type="number" id="wonAmt" value="${v0||''}" step="100" placeholder="0" style="width:100%;font-size:18px;font-weight:700;text-align:right;padding:8px 10px">
+    <p class="note" id="wonNote" style="margin:6px 0 0"></p>
+    <p class="note" style="margin:8px 0 12px">${src?`${src}（${yen(v0)}）を入れてある。値引きなどで違うときは、ここで直す。`:''}請求・月次・案件台帳の売上は、この金額を使う。${won?'':'決めると、ステータスが「受注」になる。'}</p>
+    <div class="askbtn"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="wonYes">${won?'この金額にする':'受注を確定する'}</button></div></div>`;
+  document.body.appendChild(el);
+  const inp=el.querySelector('#wonAmt'), note=el.querySelector('#wonNote');
+  const draw=()=>{ const v=Math.round(+inp.value||0), a=+c.add||0;
+    note.innerHTML=v>0?`税込 ${yen(inc(v))}${sellSum&&v+a!==sellSum?`　<span style="color:var(--warn)">明細の販売の合計 ${yen(sellSum)} と ${yen(Math.abs(sellSum-v-a))} ちがう</span>`:''}`
+      :'<span style="color:var(--warn)">金額が空。このままだと請求は ¥0（依頼元の発注書があとで届く案件は、空のまま確定してよい）</span>'; };
+  inp.addEventListener('input',draw); draw(); setTimeout(()=>{ try{ inp.focus(); inp.select(); }catch(e){} },30);
+  const go=()=>{ const v=Math.max(0,Math.round(+inp.value||0)); el.remove(); if(won){ snap('est:'+cid); c.sales=v; save(); render(); toast(`受注金額を ${yen(v)} にした`,undo); } else estGo(cid,'won',v); };
+  el.querySelector('#askNo').onclick=()=>el.remove(); el.querySelector('#wonYes').onclick=go;
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } });
+}
+function estGo(cid,what,amt){
+  const c=DB.cases.find(x=>x.id===cid); if(!c)return;
+  if(what==='won'&&amt===undefined){ askWon(cid); return; }
   const own=estMode(c)==='own', sellSum=linesOf(cid).reduce((a,l)=>a+lineSell(l),0);
   if(what==='submit'&&!own&&!(+c.estAmt>0)){ toast('見積金額を入れてから押す'); return; }
   if(!repGuard(cid,what==='submit'?'見積を提出にしてください':'受注にしてください'))return;
@@ -2280,9 +2312,9 @@ function estGo(cid,what){
   linesOf(cid).forEach(l=>{ if(!hasBud(l)&&(+l.price||0)>0)l.budget=+l.price; });   /* 見積を出した（受注した）ときの原価を、実行予算として残す。まだ原価を入れていない行は、あとで最初に入れた金額が予算になる */
   if(!c.estDate&&(what==='submit'||c.estAmt))c.estDate=fmtD(new Date());
   if(what==='submit'){ if(stIdx(c.st)<stIdx(SK.quote))c.st=SK.quote; }
-  else { if(stIdx(c.st)<stIdx(SK.won))c.st=SK.won; if(!(+c.sales>0)&&+c.estAmt>0)c.sales=+c.estAmt; }
+  else { if(stIdx(c.st)<stIdx(SK.won))c.st=SK.won; c.sales=+amt||0; }
   if(what==='won'){ oMode='発注'; try{ localStorage.setItem('aw-omode','発注'); }catch(e){} }
-  save(); render(); toast(what==='submit'?(!own&&!c.estFile?'見積提出にした。出した見積書のファイルを付けておいてください':'見積提出にした'):'受注にした。下で発注を作る',undo);
+  save(); render(); toast(what==='submit'?(!own&&!c.estFile?'見積提出にした。出した見積書のファイルを付けておいてください':'見積提出にした'):`受注を確定した${+c.sales?`（受注金額 ${yen(c.sales)}）`:''}。下で発注を作る`,undo);
 }
 async function estUpload(cid,file){
   const c=DB.cases.find(x=>x.id===cid); if(!c||!file||!sb)return;
@@ -2320,7 +2352,7 @@ function orderPanel(c){
   const cost=ls.reduce((a,l)=>a+lineAmt(l),0);
   const sellSum=ls.reduce((a,l)=>a+lineSell(l),0);
   const sales=salesEx(c), ods=ordersOf(c.id), po=poRowsOf(c.id);
-  const diff=sellSum&&c.sales&&sellSum!==(+c.sales);
+  const diff=sellSum&&c.sales&&Math.round(sellSum)!==salesEx(c)?Math.round(sellSum)-salesEx(c):0;
   /* 見出しの金額は案件台帳と同じ税抜（税込は吹き出し）。原価＝工程の発注金額の合計（costOf） */
   const ms=matsOf(c.id), kidsOf=id=>ms.filter(m=>m.line===id), orph=ms.filter(m=>!ls.some(l=>l.id===m.line));
   const mBud=ms.reduce((a,m)=>a+matBud(m),0), mAct=ms.reduce((a,m)=>a+matAmt(m),0), mSee=ms.reduce((a,m)=>a+matSee(m),0);
@@ -2427,7 +2459,7 @@ function orderPanel(c){
       /* 販売・原価・粗利は、入力している行のすぐ下（合計の行の左）に出す。表を横に送っても左に残る */
       const kc=M==='見積'?ls.reduce((a,l)=>a+lineBud(l),0)+mBud:Math.round(cost)+mSee, kp=sellSum-kc;
       const kpi=`<span class="sumk" id="sumK"><small>販売</small><b title="税込 ${yen(inc(sellSum))}">${sellSum?yen(sellSum):'—'}</b><small>原価</small><b>${kc?yen(kc):'—'}</b><small>粗利</small><b style="color:${kp<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(kp)):'—'}</b>${sellSum?`<small style="margin-left:4px">${Math.round(kp/sellSum*1000)/10}%</small>`:''}</span>`;
-      const lab=`<td colspan="5" class="lab">合計（税抜）　${ls.length}行${kpi}${ms.length?`<small class="mbk" title="材料・経費の子明細 ${ms.length}行。予定の合計 ${yen(mBud)}／注文済みの合計 ${yen(mAct)}。注文済みの分が、案件の原価（案件台帳・月次）に入る">うち材料・経費 予定 ${yen(mBud)}・注文済 ${yen(mAct)}</small>`:''}${nosales?`<small class="w" title="請求・月次・案件台帳の売上は「受注額」を使う。明細の販売の合計は自動では入らない">受注額が未入力（このままだと請求は ¥0）</small><button class="btn small" data-setsales="${c.id}" style="margin-left:8px">明細の合計 ${yen(sellSum)} を受注額に入れる</button>`:''}${diff?`<small class="w" title="受注受付の売上（税抜）${yen(c.sales)} と、明細の販売の合計が違う">受注額 ${yen(c.sales)} と ${yen(Math.abs(sellSum-(+c.sales)))} 違う</small>`:''}${
+      const lab=`<td colspan="5" class="lab">合計（税抜）　${ls.length}行${kpi}${ms.length?`<small class="mbk" title="材料・経費の子明細 ${ms.length}行。予定の合計 ${yen(mBud)}／注文済みの合計 ${yen(mAct)}。注文済みの分が、案件の原価（案件台帳・月次）に入る">うち材料・経費 予定 ${yen(mBud)}・注文済 ${yen(mAct)}</small>`:''}${nosales?`<small class="w" title="請求・月次・案件台帳の売上は「受注金額」を使う。明細の販売の合計は自動では入らない">受注金額が未入力（このままだと請求は ¥0）</small><button class="btn small" data-won="${c.id}" style="margin-left:8px">受注を確定する</button>`:''}${diff?`<small class="w" title="受注金額 ${yen(c.sales)}${+c.add?`＋追加受注 ${yen(c.add)}`:''} と、明細の販売の合計 ${yen(sellSum)} がちがう。請求・月次は受注金額のほうを使う。選ぶまで受注金額は変わらない">明細の合計と受注金額が ${yen(Math.abs(diff))} ちがう</small><button class="btn small" data-wonfix="${c.id}" style="margin-left:8px" title="金額の入れ間違い・値引きの直し。受注金額を ${yen(Math.round(sellSum)-(+c.add||0))} にする">受注金額を直す</button>${diff>0?`<button class="btn small" data-wonadd="${c.id}" style="margin-left:6px" title="あとから工事が増えた。受注金額 ${yen(c.sales)} はそのまま、追加受注に ${yen(diff)} を足す">追加受注にする</button>`:''}`:''}${
         sb_&&caseP!==rowP?`<small class="cprof" title="${sales?'売上':'明細の販売計'} ${yen(sb_)} −（発注済みの原価 ${yen(pcost)} ＋ 未発注の明細の原価 ${yen(freeCost)}）">案件の粗利（見込み） <b style="color:${caseP<0?'var(--warn)':'var(--ok)'}">${yen(caseP)}</b> ${Math.round(caseP/sb_*1000)/10}%</small>`:''}</td>`;
       if(M==='発注'){ const bs=ls.reduce((a,l)=>a+lineBud(l),0)+mBud, as=Math.round(cost)+mAct;
         return `<tr class="sumrow">${lab}<td class="gs" colspan="3"></td><td class="r gs" title="実行予算の合計">${bs?yen(bs):'—'}</td><td class="gc" colspan="3"></td><td class="r gc" title="実際原価の合計">${as?yen(as):'—'}</td><td class="r gp" style="color:${bs-as<0?'var(--warn)':'var(--ok)'}" title="実行予算 − 実際原価">${bs||as?yen(bs-as):'—'}</td><td class="r gp" style="color:${rowP<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(rowP)):'—'}</td><td colspan="2"></td></tr>`; }
@@ -4936,7 +4968,7 @@ function caseTodos(c){
   if(miss.length&&!c.done)add('案件情報','todo',`${miss.join('・')}が未入力。業者に現場の場所や入り方が伝わらない`);
   if(!c.done){
     if(stIdx(c.st)<stIdx(SK.quote)&&stIdx(c.st)>=0)add('見積・発注','todo','見積を作って、提出したら「見積を提出した」を押す');
-    else if(c.st===SK.quote)add('見積・発注','wait','見積の返事待ち。受注が決まったら「受注にする」');
+    else if(c.st===SK.quote)add('見積・発注','wait','見積の返事待ち。受注が決まったら「受注を確定する」');
     if(!(+c.sales)&&stIdx(c.st)>=stIdx(SK.won)&&ls.some(l=>lineSell(l)>0))add('見積・発注','warn','受注額が未入力。このままだと請求・月次が ¥0 になる（明細の表の下のボタンで入れられる）');
     const nok=ls.filter(l=>!l.kind&&+l.qty>0&&!l.cut).length; if(nok)add('見積・発注','todo',`区分の付いていない明細が ${nok}行。区分を付けると、工程と打診に内容が出る`);
     if(stIdx(c.st)>=stIdx(SK.won)){
@@ -6257,8 +6289,12 @@ document.addEventListener('drop',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.
 /* ================= events ================= */
 document.addEventListener('click',e=>{
   if(e.target.dataset&&e.target.dataset.estopen!=null){ estOpen=e.target.dataset.estopen==='1'; render(); return; }
-  if(e.target.dataset&&e.target.dataset.setsales){ const c=DB.cases.find(x=>x.id===e.target.dataset.setsales); if(!c)return;
-    const v=Math.round(linesOf(c.id).reduce((a,l)=>a+lineSell(l),0)); if(!v)return; snap(); c.sales=v; save(); render(); toast(`受注額を ${yen(v)} にした`,undo); return; }
+  { const wb=e.target.closest&&e.target.closest('[data-won]'); if(wb){ askWon(wb.dataset.won); return; }
+    const wf=e.target.closest&&e.target.closest('[data-wonfix],[data-wonadd]'); if(wf){ const add=wf.dataset.wonadd, c=DB.cases.find(x=>x.id===(add||wf.dataset.wonfix)); if(!c)return;
+      const sum=Math.round(linesOf(c.id).reduce((a,l)=>a+lineSell(l),0)), d=sum-salesEx(c); if(!d)return; snap('est:'+c.id);
+      if(add){ if(d<=0)return; c.add=(+c.add||0)+d; save(); render(); toast(`追加受注に ${yen(d)} を足した（受注金額 ${yen(c.sales)} はそのまま）`,undo); }
+      else { c.sales=Math.max(0,sum-(+c.add||0)); save(); render(); toast(`受注金額を ${yen(c.sales)} に直した`,undo); }
+      return; } }
   { const pm=tab==='pl'&&e.target.closest&&e.target.closest('[data-plm]'); if(pm){ plMonth=plMonth===pm.dataset.plm?'':pm.dataset.plm; render();
       if(plMonth){ const d=document.querySelector('.pldrill'); if(d&&d.scrollIntoView)d.scrollIntoView({block:'nearest',behavior:'smooth'}); } return; } }
   if(e.target.id==='plEdit'){ plEdit(); return; }

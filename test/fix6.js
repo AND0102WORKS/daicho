@@ -19,9 +19,24 @@ const VT='aa11bb22cc33dd44ee55ff66', VT2='5c1d9e0a7b3f2e6d4a8c1b90';
   // ---- C2：受注額が未入力 ----
   ok('C2 要確認に「売上なし」が出る', await p.evaluate(()=>issues().some(i=>i.k==='売上なし'&&i.c==='C1302')));
   await p.evaluate(()=>{ tab='order'; oCase='C1302'; oView='make'; render(); }); await p.waitForTimeout(400);
-  ok('C2 表の下に「受注額が未入力」とボタン', (await p.textContent('.ln tfoot')).includes('受注額が未入力')&&!!(await p.$('[data-setsales]')));
-  await p.click('[data-setsales]'); await saved();
-  ok('C2 押すと受注額に明細の合計が入る（30,000）', (await q("select sales from cases where id='C1302'"))[0].sales===30000);
+  ok('C2 表の下に「受注金額が未入力」と「受注を確定する」', (await p.textContent('.ln tfoot')).includes('受注金額が未入力')&&!!(await p.$('.ln tfoot [data-won]')));
+  await p.click('.ln tfoot [data-won]'); await p.waitForTimeout(300);
+  ok('C2 押すと窓が出て、明細の合計（30,000）が入っている', (await p.inputValue('#wonAmt'))==='30000');
+  await p.click('#wonYes'); await saved();
+  ok('C2 決めると受注金額に入る（30,000）', (await q("select sales from cases where id='C1302'"))[0].sales===30000);
+  // 受注のあとに明細が増えてズレたとき：直す／追加受注
+  const sales=async()=>(await q("select sales, add from cases where id='C1302'"))[0];
+  await p.evaluate(()=>{ const l=linesOf('C1302')[0]; l.sell=(+l.sell||0)+5000/(+l.qty||1); save(); render(); }); await saved();
+  let ft=await p.textContent('.ln tfoot');
+  ok('C2 明細が増えると「明細の合計と受注金額が ¥5,000 ちがう」と、2つのボタン。受注金額は勝手に変わらない', ft.includes('¥5,000 ちがう')&&!!(await p.$('[data-wonfix]'))&&!!(await p.$('[data-wonadd]'))&&(await sales()).sales===30000, ft.slice(0,160));
+  await p.click('[data-wonadd]'); await saved();
+  let sv=await sales();
+  ok('C2 「追加受注にする」：受注金額はそのまま、追加受注に 5,000', sv.sales===30000&&sv.add===5000&&!(await p.$('[data-wonfix]')), sv);
+  await p.evaluate(()=>undo()); await saved();
+  await p.click('[data-wonfix]'); await saved();
+  sv=await sales();
+  ok('C2 「受注金額を直す」：受注金額が明細の合計（35,000）になる', sv.sales===35000&&!(+sv.add)&&!(await p.$('[data-wonfix]')), sv);
+  await p.evaluate(()=>{ const l=linesOf('C1302')[0]; l.sell=(+l.sell||0)-5000/(+l.qty||1); const c=DB.cases.find(x=>x.id==='C1302'); c.sales=30000; save(); render(); }); await saved();
 
   // ---- B1：発注済みの工程の業者・日付 ----
   await p.evaluate(async()=>{ await createOrder('C1302',['LX'],{who:'長沼俊介',kind:'清掃',start:'2026-11-15',end:'',due:'',naiyo:'',memo:'',proc:'P1'},true); save(); }); await saved();

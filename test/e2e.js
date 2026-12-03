@@ -32,7 +32,7 @@ const VT='toke2e00000000000000001';
   await L.fill(`${row} [data-lf="price"]`,'20000'); await L.keyboard.press('Tab'); await L.waitForTimeout(500);
   await L.fill('[data-est="estAmt"]','30000'); await L.keyboard.press('Tab'); await L.waitForTimeout(500);
   await L.click('[data-estgo^="submit"]'); await L.waitForTimeout(400);
-  await L.click('[data-estgo^="won"]'); await L.waitForTimeout(600);
+  await L.click('[data-estgo^="won"]'); await L.waitForTimeout(400); await L.click('#wonYes'); await L.waitForTimeout(600);
   let cs=(await L.evaluate(id=>{ const x=DB.cases.find(c=>c.id===id); return [x.st,x.sales,x.estAmt]; },cid));
   ok('2 見積 30,000 → 見積提出 → 受注（売上に入る）', cs.join()==='受注,30000,30000', cs);
 

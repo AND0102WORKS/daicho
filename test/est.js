@@ -21,7 +21,15 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   let s=await cs(); ok('見積提出：ステータス・提出日・金額', s.st==='見積提出'&&!!s.estDate&&s.estAmt===91500, s);
   await p.screenshot({path:__dirname+'/est-client.png',clip:{x:0,y:60,width:1300,height:330}});
   await p.click('[data-estgo^="won"]'); await p.waitForTimeout(400);
-  s=await cs(); ok('受注にする：受注になり、売上が空なら見積金額が入る', s.st==='受注'&&s.sales===91500, s);
+  ok('受注を確定する：窓が出て、見積金額が受注金額に入っている。まだ受注にはなっていない', (await p.inputValue('#wonAmt'))==='91500'&&(await cs()).st==='見積提出');
+  await p.click('#askNo'); await p.waitForTimeout(200);
+  ok('やめると何も変わらない', (await cs()).st==='見積提出'&&!(await cs()).sales);
+  await p.click('[data-estgo^="won"]'); await p.waitForTimeout(400);
+  await p.fill('#wonAmt','90000'); await p.waitForTimeout(200);
+  ok('窓で金額を直せる（税込が出る）', (await p.textContent('#wonNote')).includes('99,000'));
+  await p.fill('#wonAmt','91500'); await p.click('#wonYes'); await p.waitForTimeout(500);
+  s=await cs(); ok('決めると：受注になり、受注金額が入る', s.st==='受注'&&s.sales===91500, s);
+  ok('上に「受注確定 ¥91,500」と出る', (await p.textContent('.estcard .wontag')).includes('受注確定 ¥91,500'));
   await p.waitForTimeout(1500);
   const db=(await q("select st, est_amt, est_date::text d, est_file<>'' f from cases where id='C1302'")).rows[0];
   ok('データベースに保存される', db.st==='受注'&&db.est_amt===91500&&!!db.d&&db.f, db);
