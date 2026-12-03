@@ -2401,7 +2401,7 @@ function askWon(cid){
     note.innerHTML=v>0?`税込 ${yen(inc(v))}${sellSum&&v+a!==sellSum?`　<span style="color:var(--warn)">明細の販売の合計 ${yen(sellSum)} と ${yen(Math.abs(sellSum-v-a))} ちがう</span>`:''}`
       :'<span style="color:var(--warn)">金額が空。このままだと請求は ¥0（依頼元の発注書があとで届く案件は、空のまま確定してよい）</span>'; };
   inp.addEventListener('input',draw); draw(); setTimeout(()=>{ try{ inp.focus(); inp.select(); }catch(e){} },30);
-  const go=()=>{ const v=Math.max(0,Math.round(+inp.value||0)); el.remove(); if(won){ snap('est:'+cid); c.sales=v; save(); render(); toast(`受注金額を ${yen(v)} にした`,undo); } else estGo(cid,'won',v); };
+  const go=()=>{ const v=Math.max(0,Math.round(+inp.value||0)); el.remove(); if(won){ snap(); c.sales=v; save(); render(); toast(`受注金額を ${yen(v)} にした`,undo); } else estGo(cid,'won',v); };
   el.querySelector('#askNo').onclick=()=>el.remove(); el.querySelector('#wonYes').onclick=go;
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } });
 }
@@ -6422,7 +6422,7 @@ document.addEventListener('click',e=>{
   if(e.target.dataset&&e.target.dataset.estopen!=null){ estOpen=e.target.dataset.estopen==='1'; render(); return; }
   { const wb=e.target.closest&&e.target.closest('[data-won]'); if(wb){ askWon(wb.dataset.won); return; }
     const wf=e.target.closest&&e.target.closest('[data-wonfix],[data-wonadd]'); if(wf){ const add=wf.dataset.wonadd, c=DB.cases.find(x=>x.id===(add||wf.dataset.wonfix)); if(!c)return;
-      const sum=Math.round(linesOf(c.id).reduce((a,l)=>a+lineSell(l),0)), d=sum-salesEx(c); if(!d)return; snap('est:'+c.id);
+      const sum=Math.round(linesOf(c.id).reduce((a,l)=>a+lineSell(l),0)), d=sum-salesEx(c); if(!d)return; snap();
       if(add){ if(d<=0)return; c.add=(+c.add||0)+d; save(); render(); toast(`追加受注に ${yen(d)} を足した（受注金額 ${yen(c.sales)} はそのまま）`,undo); }
       else { c.sales=Math.max(0,sum-(+c.add||0)); save(); render(); toast(`受注金額を ${yen(c.sales)} に直した`,undo); }
       return; } }

@@ -25,7 +25,7 @@ const VT='aa11bb22cc33dd44ee55ff66', VT2='5c1d9e0a7b3f2e6d4a8c1b90';
   await p.click('#wonYes'); await saved();
   ok('C2 決めると受注金額に入る（30,000）', (await q("select sales from cases where id='C1302'"))[0].sales===30000);
   // 受注のあとに明細が増えてズレたとき：直す／追加受注
-  const sales=async()=>(await q("select sales, add from cases where id='C1302'"))[0];
+  const sales=async()=>(await q("select sales, add_amt as add from cases where id='C1302'"))[0];
   await p.evaluate(()=>{ const l=linesOf('C1302')[0]; l.sell=(+l.sell||0)+5000/(+l.qty||1); save(); render(); }); await saved();
   let ft=await p.textContent('.ln tfoot');
   ok('C2 明細が増えると「明細の合計と受注金額が ¥5,000 ちがう」と、2つのボタン。受注金額は勝手に変わらない', ft.includes('¥5,000 ちがう')&&!!(await p.$('[data-wonfix]'))&&!!(await p.$('[data-wonadd]'))&&(await sales()).sales===30000, ft.slice(0,160));
