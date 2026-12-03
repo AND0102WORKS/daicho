@@ -77,6 +77,14 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 項目に付けない材料・経費
   await p.click('#addMat'); await w();
   ok('下の「＋ 材料・経費」：項目に付けない行（駐車場代など）を足せる', !!(await p.$('tr.khead'))&&(await T('tr.khead')).includes('付けていないもの'));
+  // チェックを入れてから下のボタン：その項目の下に足す
+  await p.click('tr[data-l="LA"] .lchk'); await w(); await p.click('tr[data-l="LB"] .lchk'); await w();
+  ok('チェックを入れると、下のボタンが「＋ 材料・経費（チェックした 2行に）」になる', (await T('#addMat')).includes('チェックした 2行に'));
+  await p.click('#addMat'); await saved();
+  const ck=await p.evaluate(()=>({a:DB.mats.filter(m=>m.line==='LA').length,b:DB.mats.filter(m=>m.line==='LB').length,sel:Object.keys(oSel).filter(k=>oSel[k]).length,bar:!!document.querySelector('#mkOrder'),next:document.querySelector('tr[data-l="LB"]').nextElementSibling.classList.contains('ko')}));
+  ok('押すと、チェックした項目それぞれの下に1行ずつできる。チェックは外れ、「発注を作る」の帯も消える', ck.a===3&&ck.b===1&&ck.sel===0&&!ck.bar&&ck.next, ck);
+  await p.evaluate(()=>undo()); await saved();
+  ok('元に戻すで、足した行が消える', (await one("select count(*)::int n from mats where case_id='C1302'")).n===3);
   // 読み直しても残る
   await p.reload(); await p.waitForTimeout(1800); await open('発注');
   ok('読み直しても、子明細と原価はそのまま', (await p.$$('tr.ko')).length===3&&(await p.evaluate(()=>costOf('C1302')))===cost0+9980+660);

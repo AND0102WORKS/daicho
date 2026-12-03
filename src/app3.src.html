@@ -2436,7 +2436,7 @@ function orderPanel(c){
   const foot=lineHints()+`<div class="obot"><div class="obrow">
       <button class="btn small" id="addLine">＋ 1行足す</button>
       <button class="btn small" id="matImp" title="Amazon ビジネス・モノタロウの注文履歴（CSV）を取り込んで、案件No で案件に振り分ける。全部の案件の分をまとめて入れられる">材料の注文履歴を取り込む</button>
-      <button class="btn small" id="addMat" title="項目に付けない材料・経費を足す（駐車場代・共通の消耗品など）。項目に付けるときは、名称の右の「＋材」">＋ 材料・経費</button>
+      <button class="btn small" id="addMat" title="行にチェックを入れてから押すと、その項目の下に材料・経費の子明細を足す（何行でも）。チェック無しで押すと、項目に付けない行を足す（駐車場代・共通の消耗品など）">＋ 材料・経費${selIds.length?`（チェックした ${selIds.length}行に）`:''}</button>
       ${(()=>{ const np=ls.filter(l=>!l.order&&+l.qty>0&&!l.price).length, na=ls.filter(l=>!l.order&&+l.qty>0&&(!l.price||(!l.src&&!(+l.sell)))).length;
         /* 発注のタブ：実際原価が空の行に、単価表の原価をまとめて入れる。見積のタブ：販売価格と原価 */
         return oMode==='発注'?(np?`<button class="btn small primary" id="applyPrice" title="実際原価の単価が空の行に、単価表の原価をまとめて入れる（名称が単価表と同じ行）">単価表から実際原価をまとめて入れる（${np}行）</button>`:'')
@@ -6283,9 +6283,15 @@ document.addEventListener('click',e=>{
   { const cc=e.target.closest('[data-ccopy]'); if(cc){ copyText(cc.dataset.ccopy,`案件No ${cc.dataset.ccopy} をコピーした。通販の注文画面の「発注番号」「参照番号」に貼る`); return; } }
   { const ma=e.target.closest('[data-madd]'), am=e.target.id==='addMat';
     if((ma||am)&&oCase){ snap(); DB.mats=DB.mats||[];
-      const nid='MT'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)+DEV;
-      DB.mats.push({id:nid,case:oCase,line:ma?ma.dataset.madd:'',name:'',shop:'',qty:1,unit:'個',budget:0,price:0,bought:'',memo:'',ext:'',by:(ME&&ME.name)||''});
-      save(); render(); const i=document.querySelector('tr[data-m="'+nid+'"] .mi[data-mf="name"]'); if(i){ i.scrollIntoView({block:'nearest'}); i.focus(); } return; } }
+      /* 下のボタン：チェックの入った項目があれば、その項目の下に1行ずつ足す（足したらチェックは外す）。無ければ、項目に付けない行 */
+      const sel=am?lineGroups(linesOf(oCase)).flatMap(g=>g.rows).filter(l=>oSel[l.id]).map(l=>l.id):[];
+      const tg=ma?[ma.dataset.madd]:(sel.length?sel:['']), ids=[];
+      tg.forEach((lid,k)=>{ const nid='MT'+Date.now().toString(36)+k.toString(36)+Math.random().toString(36).slice(2,5)+DEV; ids.push(nid);
+        DB.mats.push({id:nid,case:oCase,line:lid,name:'',shop:'',qty:1,unit:'個',budget:0,price:0,bought:'',memo:'',ext:'',by:(ME&&ME.name)||''}); });
+      if(sel.length)oSel={};
+      save(); render(); const i=document.querySelector('tr[data-m="'+ids[0]+'"] .mi[data-mf="name"]'); if(i){ i.scrollIntoView({block:'nearest'}); i.focus(); }
+      if(am)toast(sel.length?`チェックした ${sel.length}つの項目の下に、材料・経費の行を足した`:'項目に付けない材料・経費の行を足した（項目に付けるなら、行にチェックを入れてから押すか、名称の右の「＋材」）',undo);
+      return; } }
   { const mb=e.target.closest('[data-mbuy]'); if(mb){ const m=(DB.mats||[]).find(x=>x.id===mb.dataset.mbuy); if(!m)return; snap();
       if(m.bought){ m.bought=''; save(); render(); toast('「まだ注文していない」に戻した（原価から外れる）',undo); return; }
       if(!(+m.price))m.price=+m.budget||0; m.bought=fmtD(new Date()); save(); render();
