@@ -5738,8 +5738,8 @@ function fitLnw(){
   const pad=document.getElementById('oList')?6:36;   /* ページの下の余白のぶん。下に「この案件の発注」が続くときは、どのみち画面を送って見る */
   let h=window.innerHeight-top-(bot?bot.offsetHeight+10:12)-(zone?0:pad);
   if(h<200)h=window.innerHeight-(wide?16:nav+24)-(bot?bot.offsetHeight+10:0);   /* 上がとても長いとき（狭い画面など）は、画面を送って表を見る。それでも表は画面より大きくしない */
-  /* 上（お知らせの帯・案件の欄・見積の段）が長いと、残りは3行ほどしか無い。そのときは表を10行くらいの高さにして、画面を送って見る（画面よりは大きくしない） */
-  if(!zone)h=Math.max(h,Math.min(520,window.innerHeight-(wide?16:nav+24)-(bot?bot.offsetHeight+10:0)));
+  /* 上（お知らせの帯・案件の欄・見積の段）が長いと、残りは3行ほどしか無い。そのときだけ表を10行くらいの高さにして、画面を送って見る（画面よりは大きくしない）。残りが足りているときは画面に収める：はみ出すと、合計の行が下のボタンの帯に隠れる */
+  if(!zone&&h<330)h=Math.max(h,Math.min(520,window.innerHeight-(wide?16:nav+24)-(bot?bot.offsetHeight+10:0)));
   t.style.maxHeight=Math.max(200,Math.round(h))+'px';
   /* 見出しが2段のとき、下の段は上の段のすぐ下に留める。区分の見出しは、そのさらに下に留める */
   const tb=t.querySelector('table.ln'); if(tb){ const rs=tb.querySelectorAll('thead tr'), h1=rs.length>1?rs[0].offsetHeight:0, h2=rs.length?rs[rs.length-1].offsetHeight:0;
