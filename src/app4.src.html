@@ -506,6 +506,7 @@ label.estup{cursor:pointer}
 @media(max-width:900px){.cpgrid4,.cpform{grid-template-columns:repeat(2,1fr)}}
 .siteinfo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;font-size:12.5px;color:var(--sub)}
 .siteinfo label{display:inline-flex;align-items:center;gap:6px;flex:1 1 300px}.siteinfo input{flex:1;height:30px;min-width:0}
+.ohead .bar{flex-wrap:wrap}.ohead .bar .siteinfo{flex:1 1 520px;margin-top:0;flex-wrap:nowrap;gap:8px}.ohead .bar .siteinfo label{flex:1 1 160px;white-space:nowrap}.ohead .bar .siteinfo input{height:26px}.ohead .bar .siteinfo .note{display:none}
 .siteinfo input.ng{border-color:var(--warn);background:var(--warn-bg)}
 .pdftot{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border:1px solid var(--line,#ddd);border-radius:10px;background:#f6faf8}
 .pdftot>div{display:flex;flex-direction:column;line-height:1.25}.pdftot small{font-size:11px;color:#667}.pdftot b{font-size:22px}.pdftot span{font-size:15px}
@@ -1772,7 +1773,7 @@ function inboxSheet(){
   document.body.appendChild(el); sum();
 }
 function inboxBanner(){
-  if(tab!=='ledger'&&tab!=='order')return '';
+  if(tab!=='ledger')return '';   /* 見積・発注の画面には出さない（明細を広く見せる）。届いた件数は、メニューの「案件台帳」の印で分かる */
   const p=pendingInbox();
   let msg, sty='margin:12px 0 0', btn='', sub='';
   if(inboxMsg){ msg=inboxMsg; sty+=';background:var(--warn-bg);border-color:var(--warn)'; }
@@ -2366,8 +2367,8 @@ function orderPanel(c){
       <span class="st ${stCls(c.st)}">${esc(c.st)}</span>
       <button class="btn small" data-open="${c.id}">台帳で開く</button>
       <button class="btn small" data-pcopen="${c.id}">工程を組む</button>
-      <span class="grow"></span>
-    </div>${siteInfo(c)}${c.memo?`<p class="note omemo${oMemoOpen?' open':''}" title="${oMemoOpen?'押すとたたむ':'押すと全部見える'}">${esc(c.memo)}</p>`:''}</div>`;
+      ${siteInfo(c)}
+    </div>${c.memo?`<p class="note omemo${oMemoOpen?' open':''}" title="${oMemoOpen?'押すとたたむ':'押すと全部見える'}">${esc(c.memo)}</p>`:''}</div>`;
   const tools=`<div class="bar" style="margin:0 0 8px">
     <h3 style="font-size:14px;margin:0">${lnMax?esc(c.prop||''):'② 明細'}</h3>
     <span class="mseg" title="表の形を切り替える">${[['見積','見積を作る（販売と原価の見込み）'],['発注','発注する（原価・区分・発注先）'],['まとめ','まとめ（見るだけ）']].map(([k,t])=>
@@ -2877,7 +2878,7 @@ function renderTabs(){
   issues().forEach(i=>{const c=B[i.c]; if(c&&c.live)seen.add(i.k+'|'+i.c);});
   const n=seen.size;
   document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>
-    `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}${k==='after'&&afOpen().length?`<i class="bdg">${afOpen().length}</i>`:''}</button>`).join('');
+    `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}${k==='ledger'&&INBOX&&pendingInbox().length?`<i class="bdg" title="依頼元の発注書が届いている（まだ取り込んでいない件数）">${pendingInbox().length}</i>`:''}${k==='after'&&afOpen().length?`<i class="bdg">${afOpen().length}</i>`:''}</button>`).join('');
   const slim=document.body.classList.contains('slim'), mf=document.getElementById('menuFold'); if(mf){ mf.textContent=slim?'≫':'≪ メニューをたたむ'; mf.title=slim?'メニューを開く':'メニューをたたんで、画面を広く使う'; }
   document.getElementById('src').innerHTML=(HIDE?'':`<button class="btn small" id="hideOn" title="押した時点にある案件をすべて画面から隠す。データは消えない。このブラウザだけ">今までの案件を隠す</button><br>`)+
     `運用中 ${DB.cases.filter(c=>c.live).length} 件／過去 ${DB.cases.filter(c=>!c.live).length} 件／工程 ${DB.procs.length} 件`+
@@ -5793,7 +5794,7 @@ function withHidden(fn){
   try{ return fn(); } finally { Object.assign(DB,keep); }
 }
 function paint(){
-  document.getElementById('main').innerHTML=(tab==='case'?'':hideBar()+inboxBanner())+(
+  document.getElementById('main').innerHTML=(tab==='case'||tab==='order'?'':hideBar()+inboxBanner())+(
     tab==='case'?vCase():tab==='vendor'?vVendors():tab==='client'?vClients():tab==='ledger'?vLedger():tab==='order'?vOrder():tab==='proc'?vProc():tab==='board'?vBoard():tab==='kanko'?vKanko():tab==='insp'?vInsp():tab==='after'?vAfter():
     tab==='bill'?vBill():tab==='pay'?vPay():tab==='pl'?vPl():tab==='master'?vMaster():vCheck());
 }
