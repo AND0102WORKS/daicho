@@ -793,6 +793,8 @@ alter table cases    add column if not exists client_id text;
 alter table prices   add column if not exists client_id text;
 alter table receipts add column if not exists client_id text;
 alter table inbox    add column if not exists client_id text;
+-- 2026-12-04：依頼元から発注メールだけ届いた行（発注書はまだ）。人が先方の画面で発注書を保存して台帳に落とす
+alter table inbox    add column if not exists mail_only boolean not null default false;
 create index if not exists procs_vendor_id_idx   on procs(vendor_id);
 create index if not exists orders_vendor_id_idx  on orders(vendor_id);
 create index if not exists reports_vendor_id_idx on reports(vendor_id);

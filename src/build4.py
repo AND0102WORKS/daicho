@@ -38,7 +38,7 @@ async function reloadInbox(){
     const rows=await fetchAll('inbox');
     INBOX=rows.map(r=>({_id:r.key,key:r.key,caseNo:r.case_no,client:r.client,orderNo:r.order_no,prop:r.prop,room:r.room,propCode:r.prop_code,
       recvDate:r.recv_date||'',net:r.net,tax:r.tax,gross:r.gross,estimate:r.estimate,plan:r.plan||'',moveIn:r.move_in||'',cancel:r.cancel||'',
-      memo:r.memo,items:r.items,url:r.url,poLines:r.po_lines||undefined}));
+      memo:r.memo,items:r.items,url:r.url,poLines:r.po_lines||undefined,mailOnly:!!r.mail_only}));
     inboxMsg='';
     try{ autoMergeInbox(); }catch(e){}
   }catch(e){ INBOX=[]; inboxMsg='受注受付を読めなかった：'+String((e&&e.message)||e); }
