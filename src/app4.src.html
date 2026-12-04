@@ -545,6 +545,12 @@ label.estup{cursor:pointer}
 .pdftot .grow{flex:1}.pdftot .ok,.pdftot .ng{font-weight:700;font-size:13.5px;padding:6px 12px;border-radius:8px}.pdftot .ok{background:#e3f4ea;color:#17683a}.pdftot .ng{background:#fde8e6;color:#b3261e}
 .pdfwhy{margin:-4px 0 10px;padding:9px 14px;border:1px solid #f1c4bf;border-radius:10px;background:#fff7f6;font-size:12.5px;line-height:1.6}.pdfwhy ul{margin:3px 0 0;padding-left:18px}.pdfwhy ul ul{color:#55616b}.pdfwhy .hit{margin-left:8px;background:#b3261e;color:#fff;border-radius:5px;padding:0 6px;font-size:11px}
 tr.badln td{background:#fff1ef}td .dng{display:block;color:#b3261e;font-size:10.5px;font-weight:700}
+.ncdlg{max-width:560px}.dlg.ncdoc{max-width:1240px;width:96vw}.ncwrap{display:flex;gap:14px;align-items:flex-start}.ncform{flex:1;min-width:0}.ncdoc .ncview{flex:0 0 46%;border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:72vh;background:#fff;position:sticky;top:0}
+.ncread{border:1.5px dashed var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px;background:var(--card2);font-size:12.5px}.ncread.on{border-color:var(--ok,#2E7D5B);background:#EEF6F1}.ncrd1{display:flex;flex-direction:column;gap:2px}.ncrd2{display:flex;gap:8px;margin-top:8px}.ncread textarea{width:100%;margin-top:8px;font-size:12.5px}
+.nccand{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:12.5px}.nch{display:flex;gap:10px;align-items:baseline}.ncocr{color:var(--warn);font-size:11.5px}.ncr{display:flex;align-items:center;gap:6px;margin-top:5px}.ncr .ncl{width:118px;flex:0 0 118px;color:var(--sub)}.ncr .li{flex:1;height:28px}.ncr small{color:var(--sub);white-space:nowrap;width:120px;overflow:hidden;text-overflow:ellipsis}.ncbar{display:flex;align-items:center;gap:8px;margin-top:8px}
+.fg .fromdoc input,.fg .fromdoc select{border-left:3px solid #8FB8A4}.fg .fromdoc .fl::after{content:'書類から';margin-left:6px;font-size:10.5px;color:var(--sub);font-weight:400}
+.ncdone{background:var(--card2)}.ncdone .btn{margin-left:8px}.ncw{border:1px solid #E6D9A8;background:#FBF7E8;border-radius:8px;padding:7px 10px;margin-top:8px;font-size:12.5px}.ncw .btn{margin-left:6px}.nclines{display:block;margin-top:10px;font-size:12.5px}.nclines small{display:block;color:var(--sub);margin-left:20px}
+.nctext{white-space:pre-wrap;font-size:12px;padding:10px;margin:0}.ncsheet{border-collapse:collapse;font-size:11.5px}.ncsheet td{border:1px solid #E3E6E8;padding:2px 5px;white-space:nowrap}
 .pdfmeta{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--card2);font-size:12.5px}
 .pdfmeta label{display:flex;align-items:center;gap:6px;margin-top:5px}.pdfmeta label .li{flex:1;height:28px}.pdfmeta small{color:var(--sub);white-space:nowrap}
 .askits{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;font-size:12.5px;line-height:1.6;max-height:180px;overflow:auto}.askits b{display:block;margin-bottom:2px}
@@ -3204,36 +3210,152 @@ async function bulkShow(file,view,page){
 }
 
 /* ================= 右ドロワー（入力） ================= */
-/* 新しい案件：入力欄に入れて「案件を作る」を押したときだけ案件ができる（空の案件が増えないように） */
+/* ================= 新しい案件を書類から読み取る =================
+   依頼書・発注書・写真・Excel・メールの文から、物件名・号室・住所・鍵・日付・物件コード・顧客を読む。
+   読むのはブラウザの中だけ（外に送らない）。読んだ値は「候補」として出すだけで、人がチェックして欄に入れる。案件タイプ・営業担当は読まない（人が選ぶ） */
+const NC_LAB=[['code',/^(依頼元)?物件(コード|CD|番号|No\.?|NO\.?|№)$|^(管理|物件管理)番号$/i],['addr',/^(物件)?(所在地|住所)$/],['prop',/^(物件|建物)(名|名称)?$/],['room',/^(号室|部屋番号|部屋No\.?|部屋)$/i],
+  ['key',/^鍵(の)?(所在|場所|保管|保管場所|情報|番号)?$/],['madori',/^間取り?$/],['cancel',/^解約(日|予定日)$/],['out',/^退去(日|予定日|日時)$/],['meet',/^立会い?(日|日時|予定日|予定日時|予定)?$/],
+  ['want',/^(完成|完了|受渡|引渡)(予定|希望|期)?(日|期限)$/],['kisan',/^(次回)?(入居(予定)?日|起算日)$/]];
+/* 日付：2026年12月5日・2026/12/5・26/12/05・令和8年12月5日・12月5日（年が無いときは今日に近い方の年） */
+function ncDay(t){
+  let s=String(t||''); try{ s=s.normalize('NFKC'); }catch(e){}
+  s=s.replace(/令和\s*(\d{1,2})\s*年/,(a,y)=>(2018+ +y)+'年').replace(/R\s*(\d{1,2})[.\/]/,(a,y)=>(2018+ +y)+'/');
+  let x=/(20\d\d)\s*[年\/\-.]\s*(\d{1,2})\s*[月\/\-.]\s*(\d{1,2})/.exec(s);
+  if(!x){ const y=/(?:^|\D)(\d\d)[\/.](\d{1,2})[\/.](\d{1,2})(?!\d)/.exec(s); if(y)x=[y[0],'20'+y[1],y[2],y[3]]; }
+  if(x){ const d=new Date(+x[1],+x[2]-1,+x[3]); return d.getMonth()===+x[2]-1?fmtD(d):''; }
+  const m=/(\d{1,2})\s*[月\/]\s*(\d{1,2})/.exec(s); return m?(bulkDate(m[1]+'/'+m[2])||''):'';
+}
+const ncTime=t=>{ let s=String(t||''); try{ s=s.normalize('NFKC'); }catch(e){} s=s.replace(/20\d\d\s*[年\/\-.]\s*\d{1,2}\s*[月\/\-.]\s*\d{1,2}日?|\d{1,2}\s*月\s*\d{1,2}\s*日/,' ');
+  const m=/(\d{1,2})\s*(?::|時)\s*(\d{2})?/.exec(s); return m&&+m[1]<=23?String(+m[1]).padStart(2,'0')+':'+String(+(m[2]||0)).padStart(2,'0'):''; };
+/* 1つの欄に「ラベル：値」が入っているときは、2つの欄に分けて読む */
+function ncSplit(rows){
+  return rows.map(r=>{ const o=[]; r.forEach(c=>{ const m=/^([^:：]{1,9})[:：]\s*(.+)$/.exec(c.t); if(m&&!/\d$/.test(m[1])){ const k=c.w*(m[1].length+1)/Math.max(1,c.t.length); o.push({x:c.x,w:k,h:c.h,t:m[1]+'：'}); o.push({x:c.x+k,w:c.w-k,h:c.h,t:m[2]}); } else o.push(c); }); o.y=r.y; return o; });
+}
+function ncMeta(rows0){
+  const rows=ncSplit(rows0), m={};
+  rows.forEach(r=>{ for(let i=0;i<r.length;i++){ let lab='', j=i, hit=null, hj=0;
+      while(j<r.length&&lab.length<8){ lab+=r[j].t.replace(/[:：\s　]/g,''); j++; const h2=NC_LAB.find(([k,re])=>re.test(lab)); if(h2){ hit=h2; hj=j; } }
+      if(!hit||m[hit[0]])continue; j=hj;
+      const vs=[]; let end=r[j-1].x+r[j-1].w;
+      for(let k=j;k<r.length;k++){ const c=r[k], t=c.t.replace(/^[:：]\s*/,''); if(vs.length&&c.x-end>Math.max(60,c.h*5))break; if(/^[:：]$/.test(c.t)){ end=c.x+c.w; continue; } if(!t)continue;
+        if(NC_LAB.some(([kk,re])=>re.test(t.replace(/[:：\s　]/g,''))))break; vs.push(t); end=c.x+c.w; }
+      const v=vs.join(' ').replace(/\s+/g,' ').trim(); if(v&&(!/^(cancel|out|meet|want|kisan)$/.test(hit[0])||ncDay(v))){ m[hit[0]]=v; i=j-1; } } });   /* 日付の欄は、日付が読めたときだけ（表題の「立会・工事依頼書」などを拾わない） */
+  const out={};
+  if(m.prop){ let p=m.prop; if(m.room){ const rm=m.room.replace(/号室$/,'').trim(); if(rm&&p.indexOf(rm)<0)p+=' '+rm; } out.prop=p; }
+  else if(m.room)out.room=m.room;
+  ['addr','key','code'].forEach(k=>{ if(m[k])out[k]=m[k]; });
+  if(m.madori){ let s=m.madori; try{ s=s.normalize('NFKC'); }catch(e){} const x=/([1-9])\s*(SLDK|LDK|DK|K|R)/i.exec(s); if(x){ const v=+x[1]>=3?'3K以上':x[1]+x[2].toUpperCase().replace('SLDK','LDK'); if(MADORI.indexOf(v)>=0)out.madori=v; } }
+  ['cancel','out','want','kisan'].forEach(k=>{ const d=m[k]&&ncDay(m[k]); if(d)out[k]=d; });
+  if(m.meet){ const d=ncDay(m.meet); if(d)out.meet=d; const t=ncTime(m.meet); if(t)out.meetT=t; }
+  /* 顧客：台帳に登録してある顧客の名前が、書類のどこかに書いてあれば候補（宛名の「御中」の行は見ない）。いくつもあれば全部出して人が選ぶ */
+  const all=nkey(rows.map(r=>{ const k=r.findIndex(c=>/御\s*中/.test(c.t)); return r.slice(k+1).map(c=>c.t).join(''); }).join('|'));
+  const ck=n=>nkey(String(n||'').replace(/株式会社|有限会社|\(株\)|（株）/g,''));
+  const hits=(DB.clients||[]).filter(c=>[c.name,c.full||c.full_name].some(n=>{ const k=ck(n); return k.length>=2&&all.indexOf(k)>=0; })).map(c=>c.name).filter(n=>CLIENTS().indexOf(n)>=0);
+  if(hits.length)out.client=hits;
+  return out;
+}
+/* メールの文 → 行の配列（1行＝1行。空白のかたまりで欄を分ける） */
+const ncTextRows=txt=>String(txt||'').replace(/\r/g,'').split('\n').map((ln,i)=>{ const o=[]; let x=0; ln.split(/(\s{2,}|\t|　+)/).forEach(p=>{ if(p.trim()){ o.push({x:x*10,w:p.length*10,h:10,t:p.trim()}); } x+=p.length; }); o.y=-i*20; return o; }).filter(r=>r.length);
+/* ファイル → 行の配列（発注書の読み取りと同じ部品） */
+async function ncRows(file,msg){
+  const nm=(file.name||'').toLowerCase(), isPdf=/\.pdf$/.test(nm)||file.type==='application/pdf', isSheet=/\.(xlsx|xlsm|xls|csv)$/.test(nm), isImg=/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic|bmp|gif)$/.test(nm);
+  if(isSheet)return {rows:await sheetRows(file),ocr:false,kind:'sheet'};
+  if(isImg)return {rows:await ocrRows(file),ocr:true,kind:'img'};
+  if(isPdf){ const r=await pdfRows(file,msg); return {rows:r.rows,ocr:r.ocr,kind:'pdf'}; }
+  return null;
+}
+const NC_FIELDS=[['prop','物件名・号室','ncProp'],['client','顧客','ncClient'],['addr','住所','ncAddr'],['key','鍵情報','ncKey'],['madori','間取り','ncMadori'],['code','依頼元の物件コード','ncCode'],
+  ['cancel','解約日','ncCancel'],['out','退去日','ncOut'],['meet','立会日','ncMeet'],['meetT','立会の時刻','ncMeetT'],['kisan','起算日（次回入居日）','ncKisan'],['want','完了希望日','ncWant']];
+/* 新しい案件：入力欄に入れて「案件を作る」を押したときだけ案件ができる（空の案件が増えないように）。
+   上の「書類から読み取る」に依頼書・発注書・写真・Excel を落とすか、メールの文を貼ると、読んだ値を候補として出す（欄には人が入れる） */
 function newCaseForm(){
-  const el=document.createElement('div'); el.className='ask';
-  el.innerHTML=`<div class="dlg" style="max-width:560px"><h4>新しい案件</h4>
+  const el=document.createElement('div'); el.className='ask'; let doc=null;   /* doc＝読み取った書類 {name,meta,lines,warn,kind,file,text} */
+  el.innerHTML=`<div class="dlg ncdlg"><h4>新しい案件</h4>
+    <div class="ncread" id="ncDrop"><div class="ncrd1"><b>書類から読み取る</b><span class="note" style="margin:0">依頼書・発注書・FAX の写真・Excel をここに落とす。読んだ値は候補として出すので、確かめてから欄に入れる。<b>書類はどこにも送らない・保存しない。</b></span></div>
+      <div class="ncrd2"><label class="btn small" style="cursor:pointer">ファイルを選ぶ<input type="file" id="ncFile" accept="application/pdf,.pdf,image/*,.xlsx,.xls,.xlsm,.csv" hidden></label><button class="btn small" id="ncPasteOpen">メールの文を貼り付ける</button></div>
+      <div id="ncPasteBox" hidden><textarea id="ncPasteTx" rows="5" placeholder="依頼のメールの本文などを貼り付ける（物件名：○○　住所：○○ のような行を読む）"></textarea><div style="text-align:right;margin-top:4px"><button class="btn small" id="ncPasteGo">この文を読む</button></div></div></div>
+    <div class="ncwrap"><div class="ncview" id="ncView" hidden><div class="bkzoom"><span class="note" id="ncVName" style="margin:0 6px 0 2px"></span><button class="btn small" data-ncz="-1">−</button><button class="btn small" data-ncz="1">＋</button><button class="btn small" id="ncRedo">別の書類</button></div><div class="bkpage" id="ncPage"></div></div>
+    <div class="ncform"><div id="ncCand"></div>
     <p class="note" style="margin:0 0 10px">＊は必ず入れる。ほかは後からでも入れられる。</p>
     <div class="fg">
-      <div class="full"><label class="fl">物件名・号室 ＊</label><input type="text" id="ncProp" placeholder="例：コンシェリア恵比寿 102"></div>
-      <div class="full"><label class="fl">住所</label><input type="text" id="ncAddr" placeholder="例：東京都渋谷区恵比寿1-1-1（職人の地図に使う）"></div>
-      <div class="full"><label class="fl">鍵情報</label><input type="text" id="ncKey" placeholder="例：キーボックス 玄関ドアノブ 番号1234（発注書と、作業日が近い業者のページに出る）"></div>
-      <div><label class="fl">顧客 ＊</label><select id="ncClient">${opts(CLIENTS(),fClient!=='すべて'?fClient:'','（選ぶ）')}</select></div>
+      <div class="full" data-ncf="prop"><label class="fl">物件名・号室 ＊</label><input type="text" id="ncProp" placeholder="例：コンシェリア恵比寿 102"></div>
+      <div class="full" data-ncf="addr"><label class="fl">住所</label><input type="text" id="ncAddr" placeholder="例：東京都渋谷区恵比寿1-1-1（職人の地図に使う）"></div>
+      <div class="full" data-ncf="key"><label class="fl">鍵情報</label><input type="text" id="ncKey" placeholder="例：キーボックス 玄関ドアノブ 番号1234（発注書と、作業日が近い業者のページに出る）"></div>
+      <div data-ncf="client"><label class="fl">顧客 ＊</label><select id="ncClient">${opts(CLIENTS(),fClient!=='すべて'?fClient:'','（選ぶ）')}</select></div>
       <div><label class="fl">案件タイプ ＊</label><select id="ncKind">${opts(KINDS,'')}</select></div>
-      <div><label class="fl">間取り</label><select id="ncMadori"><option value="">（未設定）</option>${MADORI.map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <div data-ncf="madori"><label class="fl">間取り</label><select id="ncMadori"><option value="">（未設定）</option>${MADORI.map(x=>`<option>${x}</option>`).join('')}</select></div>
       <div><label class="fl">売上（税抜）</label><input type="number" id="ncSales" step="100" value=""></div>
       ${REPS().length?`<div><label class="fl">営業担当<small style="font-weight:400">（室内確認・立会を行った人）</small></label>${repSel('','id="ncRep"')}</div>`:''}
-      <div><label class="fl">解約日</label><input type="date" id="ncCancel"></div>
-      <div><label class="fl">退去日</label><input type="date" id="ncOut"></div>
-      <div><label class="fl">立会日</label><span style="display:flex;gap:6px"><input type="date" id="ncMeet"><input type="time" id="ncMeetT" style="width:110px" title="立会の時刻"></span></div>
+      <div data-ncf="cancel"><label class="fl">解約日</label><input type="date" id="ncCancel"></div>
+      <div data-ncf="out"><label class="fl">退去日</label><input type="date" id="ncOut"></div>
+      <div data-ncf="meet"><label class="fl">立会日</label><span style="display:flex;gap:6px"><input type="date" id="ncMeet"><input type="time" id="ncMeetT" style="width:110px" title="立会の時刻"></span></div>
       <div><label class="fl">立会の種類</label><select id="ncMeetK"><option value="">（未設定）</option>${MEETK.map(x=>`<option>${x}</option>`).join('')}</select></div>
-      <div><label class="fl">依頼元の物件コード</label><input type="text" id="ncCode" placeholder="例：001612-0204（発注書とくっつける目印）"></div>
-      <div><label class="fl">起算日（次回入居日）</label><input type="date" id="ncKisan"></div>
-      <div><label class="fl">完了希望日（依頼元）</label><input type="date" id="ncWant"></div>
+      <div data-ncf="code"><label class="fl">依頼元の物件コード</label><input type="text" id="ncCode" placeholder="例：001612-0204（発注書とくっつける目印）"></div>
+      <div data-ncf="kisan"><label class="fl">起算日（次回入居日）</label><input type="date" id="ncKisan"></div>
+      <div data-ncf="want"><label class="fl">完了希望日（依頼元）</label><input type="date" id="ncWant"></div>
       <div class="full"><label class="fl">メモ</label><input type="text" id="ncMemo"></div>
     </div>
-    <p class="note" id="ncErr" style="color:var(--warn);margin:8px 0 0"></p>
+    <div id="ncWarn"></div><div id="ncLinesBox"></div>
+    <p class="note" id="ncErr" style="color:var(--warn);margin:8px 0 0"></p></div></div>
     <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes">案件を作る</button></div></div>`;
   document.body.appendChild(el);
   const g=id=>el.querySelector('#'+id);
   g('ncKind').insertAdjacentHTML('afterbegin','<option value="" selected>（選ぶ）</option>'); g('ncKind').value='';
   g('ncProp').focus();
   g('askNo').onclick=()=>el.remove();
+  /* 同じ物件が、台帳の進行中の案件や、届いた依頼に、もうあるか（物件コード → 物件名の順に見る） */
+  const warn=()=>{ const prop=g('ncProp').value.trim(), code=g('ncCode').value.trim(), cl=g('ncClient').value, out=[];
+    if(prop||code){ const d=bulkDup({code,prop},cl); if(d)out.push(`<div class="ncw"><b>台帳に同じ物件の進行中の案件がある</b>（${d.why}）：${esc(d.c.prop)}（${esc(d.c.client||'')}・${esc(d.c.st||'')}）<button class="btn small" data-ncopen="${esc(d.c.id)}">その案件を開く</button></div>`);
+      const k=nkey(prop), ib=pendingInbox().find(r=>(code&&String(r.propCode||'').trim()===code)||(k&&nkey(inboxProp(r))===k));
+      if(ib)out.push(`<div class="ncw"><b>届いた依頼に同じ物件がある</b>：${esc(inboxProp(ib))}（${esc(ib.client||'')}）。${inboxWait(ib)?'発注メールが届いているもの。':'依頼元の発注書が届いている。'}そちらから入れると、発注書の金額が受注金額になる。<button class="btn small" id="ncInbox">届いた依頼を開く</button></div>`); }
+    g('ncWarn').innerHTML=out.join(''); };
+  /* 読み取った候補：欄が空のものだけ、最初からチェック */
+  const cur=f=>{ const x=g(f[2]); return x?x.value:''; };
+  const drawCand=()=>{ if(!doc){ g('ncCand').innerHTML=''; return; }
+    if(doc.filled){ g('ncCand').innerHTML=`<div class="nccand ncdone"><b>書類から ${doc.filled}項目を欄に入れた</b>（欄の左の緑の線）。左の書類と見比べて確かめてください。<button class="btn small" id="ncAgain">候補をもう一度見る</button></div>`; return; }
+    const m=doc.meta, fs=NC_FIELDS.filter(([k])=>m[k]&&(k!=='client'||m[k].length));
+    doc.rows=fs.map(f=>({f,v:f[0]==='client'?m.client[0]:m[f[0]],on:!cur(f)}));
+    g('ncCand').innerHTML=`<div class="nccand"><div class="nch"><b>書類から読み取った候補</b>${doc.ocr?'<span class="ncocr">写真・スキャンから読んだので、読み違いに気をつける</span>':''}</div>
+      ${doc.rows.length?doc.rows.map((x,i)=>`<label class="ncr"><input type="checkbox" data-nci="${i}" ${x.on?'checked':''}><span class="ncl">${x.f[1]}</span>${x.f[0]==='client'?`<select class="li" data-ncv="${i}">${m.client.map(n=>`<option${n===x.v?' selected':''}>${esc(n)}</option>`).join('')}</select>`
+        :`<input type="${/^(cancel|out|meet|kisan|want)$/.test(x.f[0])?'date':x.f[0]==='meetT'?'time':'text'}" class="li" data-ncv="${i}" value="${esc(x.v)}">`}<small>${cur(x.f)?'今の欄：'+esc(cur(x.f)):'今は空'}</small></label>`).join('')
+        :'<p class="note" style="margin:4px 0 0;color:var(--warn)">案件の情報（物件名・住所・日付など）を見つけられなかった。左の書類を見ながら、下の欄に入れてください。</p>'}
+      ${doc.rows.length?`<div class="ncbar"><span class="note" style="margin:0">案件タイプ・営業担当は読まない（選んでください）</span><span class="grow"></span><button class="btn small" id="ncFill">チェックしたものを欄に入れる</button></div>`:''}</div>`; };
+  const drawLines=()=>{ const ls=doc&&doc.lines||[]; g('ncLinesBox').innerHTML=ls.length?`<label class="nclines"><input type="checkbox" id="ncLines"> 案件を作ったあと、この書類の明細（${ls.length}行・${yen(ls.reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.price||0)),0))} 税抜）も取り込む<small>読み取りの確認の画面に進む。受注金額は「受注を確定する」で決める</small></label>`:''; };
+  const show=async()=>{ el.querySelector('.dlg').classList.add('ncdoc'); g('ncView').hidden=false; g('ncVName').textContent=doc.name; const pg=g('ncPage'); pg.dataset.z=1;
+    if(doc.text!=null){ pg.innerHTML=`<pre class="nctext">${esc(doc.text)}</pre>`; return; }
+    if(doc.kind==='sheet'){ pg.innerHTML=`<table class="ncsheet">${doc.raw.slice(0,80).map(r=>`<tr>${r.map(c=>`<td>${esc(c.t)}</td>`).join('')}</tr>`).join('')}</table>`; return; }
+    await bulkShow(doc.file,g('ncView'),pg); };
+  const take=async(src)=>{
+    let r=null;
+    if(typeof src==='string'){ r={rows:ncTextRows(src),ocr:false,kind:'text'}; }
+    else { const box=document.createElement('div'); box.className='ask'; box.innerHTML=`<div class="askbox" style="max-width:380px;text-align:center"><h4>読み取っている…</h4><p class="note" id="rdMsg" style="margin:6px 0 0">${/^image\//.test(src.type)?'写真の文字を読んでいる（初回は準備に少し時間がかかる）':''}</p></div>`; document.body.appendChild(box);
+      try{ r=await ncRows(src,t=>{ const x=box.querySelector('#rdMsg'); if(x)x.textContent=t; }); }catch(e){ box.remove(); toast('読み取れなかった：'+(e&&e.message||e)); return; } box.remove();
+      if(!r){ toast('読めるのは PDF・写真・Excel（xlsx・xls・csv）'); return; } }
+    let lines=[], warnK='';
+    try{ const pl=pdfToLines(r.rows); lines=pl.lines.filter(l=>+l.price||+l.amt); warnK=r.ocr?'ocr':pl.header?'':'nohead'; }catch(e){ lines=[]; }
+    doc={name:typeof src==='string'?'貼り付けた文':src.name,meta:ncMeta(r.rows),lines,warn:warnK,kind:r.kind,ocr:r.ocr,file:typeof src==='string'?null:src,text:typeof src==='string'?src:null,raw:r.rows};
+    g('ncDrop').hidden=true; await show(); drawCand(); drawLines(); };
+  el.addEventListener('change',e=>{ const t=e.target;
+    if(t.id==='ncFile'){ const f=t.files&&t.files[0]; t.value=''; if(f)take(f); return; }
+    if(t.dataset&&t.dataset.nci!=null){ doc.rows[+t.dataset.nci].on=t.checked; return; }
+    if(t.dataset&&t.dataset.ncv!=null){ doc.rows[+t.dataset.ncv].v=t.value; return; }
+    if(t.id==='ncClient')warn(); });
+  el.addEventListener('input',e=>{ const t=e.target; if(t.id==='ncProp'||t.id==='ncCode')warn();
+    const w=t.closest&&t.closest('[data-ncf]'); if(w&&w.classList.contains('fromdoc')&&!t.dataset.ncv)w.classList.remove('fromdoc'); });
+  el.addEventListener('dragover',e=>{ if(!e.dataTransfer||[...(e.dataTransfer.types||[])].indexOf('Files')<0)return; e.preventDefault(); g('ncDrop').classList.add('on'); });
+  el.addEventListener('dragleave',e=>{ if(e.target===g('ncDrop'))g('ncDrop').classList.remove('on'); });
+  el.addEventListener('drop',e=>{ const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(!f)return; e.preventDefault(); e.stopPropagation(); g('ncDrop').classList.remove('on'); take(f); });
+  el.addEventListener('click',e=>{ const t=e.target;
+    if(t.id==='ncPasteOpen'){ g('ncPasteBox').hidden=!g('ncPasteBox').hidden; if(!g('ncPasteBox').hidden)g('ncPasteTx').focus(); return; }
+    if(t.id==='ncPasteGo'){ const tx=g('ncPasteTx').value; if(tx.trim())take(tx); return; }
+    if(t.id==='ncRedo'){ doc=null; g('ncView').hidden=true; el.querySelector('.dlg').classList.remove('ncdoc','withview'); g('ncDrop').hidden=false; drawCand(); drawLines(); return; }
+    if(t.dataset&&t.dataset.ncz){ const pg=g('ncPage'), z=Math.min(3,Math.max(0.5,(+pg.dataset.z||1)+(+t.dataset.ncz)*0.25)); pg.dataset.z=z; pg.querySelectorAll('canvas,img').forEach(x=>{ x.style.width=(z*100)+'%'; }); return; }
+    if(t.id==='ncFill'){ let n=0; doc.rows.forEach(x=>{ if(!x.on||!x.v)return; const f=g(x.f[2]); if(!f)return;
+        if(f.tagName==='SELECT'&&![...f.options].some(o=>o.value===x.v))return; f.value=x.v; n++; const w=f.closest('[data-ncf]'); if(w)w.classList.add('fromdoc'); });
+      if(n)doc.filled=n; drawCand(); warn(); toast(n?`${n}項目を欄に入れた。書類と見比べて確かめてください`:'入れるものが無い（チェックを入れてください）'); return; }
+    if(t.id==='ncAgain'){ doc.filled=0; drawCand(); return; }
+    if(t.dataset&&t.dataset.ncopen){ const id=t.dataset.ncopen; el.remove(); selCase=id; render(); return; }
+    if(t.id==='ncInbox'){ el.remove(); importInbox(); return; } });
   g('askYes').onclick=()=>{
     const prop=g('ncProp').value.trim(), client=g('ncClient').value, kind=g('ncKind').value;
     const miss=[!prop&&'物件名・号室',!client&&'顧客',!kind&&'案件タイプ'].filter(Boolean);
@@ -3244,7 +3366,9 @@ function newCaseForm(){
       cancelDate:g('ncCancel').value,outDate:g('ncOut').value,meetDate:g('ncMeet').value,meetTime:g('ncMeetT').value,meetKind:g('ncMeetK').value,propCode:g('ncCode').value.trim(),rep:g('ncRep')?g('ncRep').value:'',mgr:'',
       st:STATUS[0]||'受付',live:true,ord:'未',sales:+g('ncSales').value||0,add:0,
       bill:fMonth!=='すべて'&&fMonth!=='未設定'?fMonth+'-01':'',done:'',plan:'',report:'',photo:'未'});
-    el.remove(); selCase=id; save(); render(); toast(`案件「${prop}」を作った`,undo); };
+    const withLines=doc&&g('ncLines')&&g('ncLines').checked, d=doc;
+    el.remove(); selCase=id; save(); render(); toast(`案件「${prop}」を作った`,undo);
+    if(withLines)pdfConfirm(id,d.name,d.lines,d.warn,null); };
 }
 function drawer(){
   const c=DB.cases.find(x=>x.id===selCase);
