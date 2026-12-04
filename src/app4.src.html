@@ -110,6 +110,8 @@ table.plt tr.cnt td{color:var(--sub);font-size:11.5px;border-bottom:none}
 .vst.late{background:#FBE3E0;color:#A32A1E}.vst.late i{background:#C0392B}
 .vst.wait{background:#E4ECF7;color:#2B4C7E}.vst.wait i{background:#3D6DB5}
 .sub2{display:block;color:var(--sub);font-size:11px;margin-top:2px}
+.ibx.ibwait{background:var(--card);border-style:dashed}.ibget{display:flex;gap:10px;align-items:stretch;margin:6px 0 8px}.ibget>.btn{display:flex;align-items:center;white-space:nowrap}
+.ibdrop{flex:1;border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px;display:flex;align-items:center;gap:8px;color:var(--sub);font-size:13px;cursor:pointer}.ibdrop.on{border-color:var(--acc);background:var(--ok-bg)}
 .ibx{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;background:var(--card2)}.ibx .ibh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}.ibx .ibh b{font-size:14.5px}.ibx .ibsel{width:100%;height:34px;font-size:13px}
 .tpl{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:12px 14px;margin-bottom:10px}
 .tpl h5{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px}.tpl pre{margin:0;font-family:inherit;font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--sub)}
@@ -968,6 +970,8 @@ async function saveBank(vid,val){
 /* 発注番号：サーバーの連番 */
 /* 請求書番号：月ごとの連番（R-2611-001）。サーバーが数えるので、2人が同時に作っても重ならない */
 async function allocBillNo(m){ const {data,error}=await sb.rpc('next_no',{p_org:ORG,p_name:'bill-'+m}); if(error)throw error; return 'R-'+m.slice(2,4)+m.slice(5,7)+'-'+String(+data).padStart(3,'0'); }
+/* 届いた依頼（メールだけ）に、人が読み取った発注書の金額と明細を書く。merged_case などほかの列には触らない */
+async function inboxFill(r){ const {error}=await sb.from('inbox').upsert({key:r.key,org:ORG,net:+r.net||0,tax:+r.tax||0,gross:+r.gross||0,po_lines:r.poLines||null},{onConflict:'key'}); if(error)throw error; }
 async function allocOrderNo(){ const {data,error}=await sb.rpc('next_no',{p_org:ORG,p_name:'order'}); if(error)throw error; return +data; }
 function purgeShared(){ /* v4 では不要（行単位の delete で消える） */ }
 function known(){ }
@@ -1644,7 +1648,7 @@ async function reloadInbox(){
     const rows=await fetchAll('inbox');
     INBOX=rows.map(r=>({_id:r.key,key:r.key,caseNo:r.case_no,client:r.client,orderNo:r.order_no,prop:r.prop,room:r.room,propCode:r.prop_code,
       recvDate:r.recv_date||'',net:r.net,tax:r.tax,gross:r.gross,estimate:r.estimate,plan:r.plan||'',moveIn:r.move_in||'',cancel:r.cancel||'',
-      memo:r.memo,items:r.items,url:r.url,poLines:r.po_lines||undefined}));
+      memo:r.memo,items:r.items,url:r.url,poLines:r.po_lines||undefined,mailOnly:!!r.mail_only}));
     inboxMsg='';
     try{ autoMergeInbox(); }catch(e){}
   }catch(e){ INBOX=[]; inboxMsg='受注受付を読めなかった：'+String((e&&e.message)||e); }
@@ -1667,6 +1671,12 @@ function pendingInbox(){
   if(!INBOX)return [];
   return INBOX.filter(r=>r.key&&!(DB.skip&&DB.skip[r.key])&&!caseOfRecv(r.key));
 }
+/* 依頼元から発注メールだけ届いている（発注書はまだ）：定期タスクがメールから行を作る（mail_only）。人が先方の画面で発注書を保存して、確かめの窓に落とす */
+const INBOX_LATE=3;   /* 届いてからこの日数で黄色にする */
+const inboxWait=r=>!!(r&&r.mailOnly)&&!(+r.net)&&!((r.poLines||[]).length);
+const inboxDays=r=>{ if(!r||!r.recvDate)return null; const d=new Date(String(r.recvDate).slice(0,10)+'T00:00:00'); if(isNaN(d))return null; const t=new Date(); t.setHours(0,0,0,0); return Math.max(0,Math.round((t-d)/864e5)); };
+/* 先方の画面のボタンの名前：URL の場所で決める（会社の名前は決め打ちしない） */
+const inboxSite=u=>{ const h=String(u||''); return /andpad\./.test(h)?'ANDPAD':/cybozu\.com|kintone/.test(h)?'kintone':/my\.site\.com|salesforce/.test(h)?'ポータル':'先方の画面'; };
 /* 見送り＝取り込んだ案件を削除した受注受付。未取り込みに数えない。「戻す」で未取り込みに戻る */
 function skippedInbox(){
   if(!INBOX||!DB.skip)return [];
@@ -1784,40 +1794,70 @@ function importInbox(){ inboxSheet(); }
 /* 確かめの窓：届いた発注書ごとに、くっつける案件を選ぶ（ぴったり同じ案件があればそれを最初に選んでおく）。
    無ければ「新しい案件として作る」。分からないものは「あとで」で残せる */
 function inboxSheet(){
-  const rows=pendingInbox(); if(!rows.length){ toast('新しい発注書は無い'); return; }
+  const rows=pendingInbox().map(r=>Object.assign({},r)); if(!rows.length){ toast('新しい発注書は無い'); return; }
+  rows.sort((a,b)=>(inboxWait(a)?1:0)-(inboxWait(b)?1:0));   /* 発注書が届いているものを上、メールだけのものを下 */
   const el=document.createElement('div'); el.className='ask';
   const live=DB.cases.filter(x=>x.live&&!x.done&&!x.recv);
   const lab=x=>`${x.prop||'（物件未入力）'}（${[x.client,x.st,x.want?'希望 '+md(x.want):''].filter(Boolean).join('・')}）`;
-  const card=(r,i)=>{ const cs=inboxCands(r), top=cs[0], ids=cs.map(x=>x.c.id), as=inboxAddCands(r);
+  /* メールだけ届いている依頼：先方の画面へのボタンと、発注書を落とす場所。発注書を入れるまで、くっつける先は選べない */
+  const wcard=(r,i)=>{ const d=inboxDays(r), late=d!=null&&d>=INBOX_LATE;
+    return `<div class="ibx ibwait" data-i="${i}"><div class="ibh"><b>${esc(inboxProp(r)||'（物件未入力）')}</b><span class="note" style="margin:0">${esc(r.client||'顧客なし')}${r.plan?'　希望 '+md(r.plan):''}</span><span class="grow"></span><span class="vst ${late?'inv':'non'}"><i></i>依頼元から発注メールが届いている${r.recvDate?'　'+md(String(r.recvDate).slice(0,10))+(d!=null?'（'+d+'日）':''):''}</span></div>
+      ${r.items||r.memo?`<div class="note" style="margin:2px 0 6px">${esc([r.items,r.memo].filter(Boolean).join(' / ')).slice(0,160)}</div>`:''}
+      <div class="ibget">${r.url?`<a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener">${inboxSite(r.url)}で開く ↗</a>`:''}
+        <label class="ibdrop" data-i="${i}">保存した発注書をここに落とす（PDF・Excel・写真）<span class="btn small">選ぶ</span><span class="grow"></span><small>読み取りはこのパソコンの中だけ</small><input type="file" class="ibfile" data-i="${i}" accept="application/pdf,image/*,.xlsx,.xlsm,.xls,.csv" hidden></label></div>
+      <select class="ibsel" disabled><option value="wait" selected>発注書を入れると選べる</option></select></div>`; };
+  const card=(r,i)=>{ if(inboxWait(r))return wcard(r,i);
+    const cs=inboxCands(r), top=cs[0], ids=cs.map(x=>x.c.id), as=inboxAddCands(r);
     const others=live.filter(x=>ids.indexOf(x.id)<0&&(!r.client||!x.client||x.client===r.client)).sort((a,b)=>String(a.prop).localeCompare(String(b.prop),'ja')).slice(0,60);
     const tag=top?(top.sc>=3&&top.sameCl?`<span class="vst use"><i></i>${top.code?'物件コードが同じ案件がある':'同じ物件の案件がある'}</span>`:top.sc===3?'<span class="vst inv"><i></i>物件名は同じだが、顧客が違う。確かめてください</span>':'<span class="vst inv"><i></i>名前が近い案件がある。確かめてください</span>')
       :as.length?'<span class="vst inv"><i></i>同じ物件に、もう発注書が付いている。追加の発注書か確かめてください</span>'
       :'<span class="vst late"><i></i>台帳に同じ物件が見つからない</span>';
     return `<div class="ibx" data-i="${i}"><div class="ibh"><b>${esc(inboxProp(r)||'（物件未入力）')}</b><span class="note" style="margin:0">${esc(r.client||'顧客なし')}${+r.net?'　受注額 '+yen(r.net)+'（税抜）':''}${r.plan?'　希望 '+md(r.plan):''}${(r.poLines||[]).length?'　明細 '+r.poLines.length+'行':''}</span><span class="grow"></span>${tag}</div>
       ${r.items||r.memo?`<div class="note" style="margin:2px 0 6px">${esc([r.items,r.memo].filter(Boolean).join(' / ')).slice(0,160)}</div>`:''}
+      ${r._file?`<div class="note ibread" style="margin:2px 0 6px">発注書「${esc(r._file)}」を読み取った：明細 ${(r.poLines||[]).length}行・${yen(r.net)}（税抜）　<a href="#" class="ibredo" data-i="${i}">入れ直す</a></div>`:''}
       <select class="ibsel">${(top&&!(top.sc>=3&&top.sameCl))||(!top&&as.length)?'<option value="" selected>― 確かめて、選んでください ―</option>':''}${cs.map(x=>`<option value="m:${esc(x.c.id)}" data-sales="${+x.c.sales||0}">この案件の発注書：${esc(lab(x.c))}${x.sc>=3?(x.code?'　※物件コードが同じ':''):'　※名前が近い'}</option>`).join('')}
         ${as.map(x=>`<option value="a:${esc(x.c.id)}" data-sales="${+x.c.sales||0}" data-add="${+x.c.add||0}">この案件の追加の発注書：${esc(lab(x.c))}${x.sc>=3?(x.code?'　※物件コードが同じ':''):'　※名前が近い'}</option>`).join('')}
         <option value="new"${top||as.length?'':' selected'}>新しい案件として作る${top||as.length?'':'（立会依頼や一覧表から、まだ案件を立てていない物件）'}</option>
         <option value="later">あとで（今回は取り込まない）</option>
         ${others.length?`<optgroup label="ほかの案件から選ぶ（${esc(r.client||'すべての顧客')}の進行中）">${others.map(x=>`<option value="m:${esc(x.id)}" data-sales="${+x.sales||0}">${esc(lab(x))}</option>`).join('')}</optgroup>`:''}</select><div class="ibw note" data-net="${+r.net||0}" style="margin:4px 0 0;color:var(--warn)"></div></div>`; };
-  el.innerHTML=`<div class="dlg" style="max-width:860px;width:95vw;max-height:90vh;overflow:auto"><h4>届いた発注書を、案件にくっつける（${rows.length}件）</h4>
-    <p class="note" style="margin:0 0 10px">依頼元の発注書は、<b>いまある案件に金額と明細を確定させるもの</b>です。発注書ごとに、どの案件のものかを確かめてください。同じ物件の案件が台帳にあれば、最初からそれを選んであります。くっつけると、その案件に受注額・希望日・明細が入り、状態が「受注」に進みます。</p>
+  const nw=rows.filter(inboxWait).length;
+  el.innerHTML=`<div class="dlg" style="max-width:860px;width:95vw;max-height:90vh;overflow:auto"><h4>${nw?'届いた依頼を':'届いた発注書を'}、案件にくっつける（${rows.length}件）</h4>
+    <p class="note" style="margin:0 0 10px">依頼元の発注書は、<b>いまある案件に金額と明細を確定させるもの</b>です。発注書ごとに、どの案件のものかを確かめてください。同じ物件の案件が台帳にあれば、最初からそれを選んであります。くっつけると、その案件に受注額・希望日・明細が入り、状態が「受注」に進みます。${nw?'<br><b>依頼元から発注メールが届いている</b>ものは、まだ発注書が台帳に入っていません。先方の画面で発注書を保存して、ここに落としてください。読み取った金額と明細を確かめてから、案件にくっつけます。':''}</p>
     ${rows.map(card).join('')}
     <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><span class="grow"></span><span class="note" id="ibsum" style="margin:0 8px 0 0"></span><button class="btn primary" id="askYes">この内容で取り込む</button></div></div>`;
   const sum=()=>{ const v=[...el.querySelectorAll('.ibsel')].map(x=>x.value), m=v.filter(x=>x.startsWith('m:')).length, ax=v.filter(x=>x.startsWith('a:')).length, n=v.filter(x=>x==='new').length, l=v.filter(x=>x==='later').length;
     const dup=v.filter(x=>x.startsWith('m:')).some((x,i,a)=>a.indexOf(x)!==i);
-    const un=v.filter(x=>x==='').length;
-    el.querySelectorAll('.ibx').forEach(bx=>{ const sl=bx.querySelector('.ibsel'), o=sl.options[sl.selectedIndex], wn=bx.querySelector('.ibw'), net=+wn.dataset.net, old=o&&o.dataset?+o.dataset.sales||0:0;
+    const un=v.filter(x=>x==='').length, wt=v.filter(x=>x==='wait').length;
+    el.querySelectorAll('.ibx:not(.ibwait)').forEach(bx=>{ const sl=bx.querySelector('.ibsel'), o=sl.options[sl.selectedIndex], wn=bx.querySelector('.ibw'), net=+wn.dataset.net, old=o&&o.dataset?+o.dataset.sales||0:0;
       const ad=o&&o.dataset?+o.dataset.add||0:0;
       wn.textContent=sl.value.startsWith('a:')?`追加の発注書として、この案件にくっつけます。受注額 ${yen(old)} はそのままで、追加受注が ${yen(ad)} → ${yen(ad+net)} になります（合計 ${yen(old+ad+net)}）。`
         :sl.value.startsWith('m:')&&net&&old&&old!==net?`この案件の受注額は ${yen(old)} で入っています。取り込むと、発注書の ${yen(net)} に変わります。`:''; });
-    el.querySelector('#ibsum').innerHTML=`くっつける ${m}件${ax?'・追加の発注書 '+ax+'件':''}・新しい案件 ${n}件${l?'・あとで '+l+'件':''}${un?'　<b style="color:var(--warn)">まだ選んでいないものが '+un+'件</b>':''}${dup?'　<b style="color:var(--warn)">同じ案件を2回選んでいます</b>':''}`; el.querySelector('#askYes').disabled=dup||!!un||!(m+n+ax); };
-  el.addEventListener('change',e=>{ if(e.target.classList.contains('ibsel'))sum(); });
-  el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
+    el.querySelector('#ibsum').innerHTML=`くっつける ${m}件${ax?'・追加の発注書 '+ax+'件':''}・新しい案件 ${n}件${l?'・あとで '+l+'件':''}${wt?'・発注メールだけ届いている '+wt+'件（発注書を入れるまで取り込まない）':''}${un?'　<b style="color:var(--warn)">まだ選んでいないものが '+un+'件</b>':''}${dup?'　<b style="color:var(--warn)">同じ案件を2回選んでいます</b>':''}`; el.querySelector('#askYes').disabled=dup||!!un||!(m+n+ax); };
+  /* 発注書を読み取ったら、その依頼をふつうの「発注書が届いている」行に描き直す（まだデータベースには書かない。取り込むときに書く） */
+  const redraw=i=>{ const bx=el.querySelector(`.ibx[data-i="${i}"]`); if(!bx)return; const t=document.createElement('div'); t.innerHTML=card(rows[i],i); bx.replaceWith(t.firstElementChild); sum(); };
+  const readInto=(i,f)=>{ if(!f)return; const r=rows[i];
+    readPdfFile(null,f,{title:`${inboxProp(r)}（${r.client||''}）の発注書`,onOk:ls=>{
+      const pl=ls.map(l=>({place:l.spec||'',name:l.name,qty:+l.qty||0,unit:l.unit||'式',price:Math.round(+l.sell||0),memo:l.memo||''}));
+      const net=pl.reduce((a,l)=>a+Math.round(l.qty*l.price),0);
+      if(!pl.length||!net){ toast('明細を読み取れなかったので入れていない'); return; }
+      Object.assign(r,{poLines:pl,net,tax:Math.round(net*0.1),gross:net+Math.round(net*0.1),_file:f.name,_wait:true}); redraw(i); } }); };
+  el.addEventListener('change',e=>{ if(e.target.classList.contains('ibsel'))sum();
+    if(e.target.classList.contains('ibfile')){ const f=e.target.files&&e.target.files[0]; e.target.value=''; readInto(+e.target.dataset.i,f); } });
+  el.addEventListener('dragover',e=>{ const d=e.target.closest&&e.target.closest('.ibdrop'); if(!d)return; e.preventDefault(); d.classList.add('on'); });
+  el.addEventListener('dragleave',e=>{ const d=e.target.closest&&e.target.closest('.ibdrop'); if(d)d.classList.remove('on'); });
+  el.addEventListener('drop',e=>{ const d=e.target.closest&&e.target.closest('.ibdrop'); if(!d)return; e.preventDefault(); d.classList.remove('on'); const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; readInto(+d.dataset.i,f); });
+  el.addEventListener('click',async e=>{ if(e.target.id==='askNo'){ el.remove(); return; }
+    if(e.target.classList.contains('ibredo')){ e.preventDefault(); const i=+e.target.dataset.i, r=rows[i]; Object.assign(r,{poLines:undefined,net:0,tax:0,gross:0,_file:''}); redraw(i); return; }
+    if(e.target.id!=='askYes')return;
     const picks=[...el.querySelectorAll('.ibsel')].map(x=>x.value); let add=0, mrg=0, adv=0, ext=0;
+    /* メールだけ届いていた依頼に、読み取った発注書の金額と明細を書く（くっつける前に。書けなかったものは取り込まない） */
+    const bad=new Set(); e.target.disabled=true;
+    for(let i=0;i<rows.length;i++){ const r=rows[i], v=picks[i]; if(!r._wait||v==='later'||v===''||v==='wait')continue;
+      try{ await inboxFill(r); const o=(INBOX||[]).find(x=>x.key===r.key); if(o)Object.assign(o,{net:r.net,tax:r.tax,gross:r.gross,poLines:r.poLines}); }
+      catch(err){ bad.add(i); toast('発注書を保存できなかった：'+inboxProp(r)+'（'+String((err&&err.message)||err)+'）'); } }
     snap();
     let gone=0;
-    rows.forEach((r,i)=>{ const v=picks[i]; if(v==='later'||v==='')return;
+    rows.forEach((r,i)=>{ const v=picks[i]; if(v==='later'||v===''||v==='wait'||bad.has(i))return;
       if(caseOfRecv(r.key)){ gone++; return; }   /* もう誰かが取り込んだ */
       if(v==='new'){ inboxNewCase(r); add++; return; }
       if(v.startsWith('a:')){ const c=DB.cases.find(x=>x.id===v.slice(2)); if(!c||!c.recv){ gone++; return; } mergeInboxAdd(r,c); ext++; return; }
@@ -1837,12 +1877,16 @@ function inboxBanner(){
   else if(!p.length){ if(tab==='order'&&!skippedInbox().length)return '';   /* 発注画面では、取り込むものが無ければ帯ごと出さない（明細を広く見せる） */
     msg=`受注受付 ${INBOX.length}件：未取り込みなし`; sty+=';background:var(--card2);border-color:var(--line)'; }
   else{
-    msg=`依頼元の発注書が ${p.length}件 届いている`;
-    sub=`<span class="grow note" style="margin:0">${esc(p.slice(0,3).map(r=>[r.client,r.prop,r.room].filter(Boolean).join(' ')).join('／'))}${p.length>3?' ほか':''}</span>`;
-    btn='<button class="btn small primary" id="impInbox" title="発注書ごとに、どの案件のものかを確かめてから取り込む">確かめて取り込む</button>';
+    const w=p.filter(inboxWait), g=p.filter(r=>!inboxWait(r));
+    const late=w.filter(r=>(inboxDays(r)||0)>=INBOX_LATE).length, byCl={}; w.forEach(r=>{ const k=r.client||'顧客なし'; byCl[k]=(byCl[k]||0)+1; });
+    const wtxt=w.length?`依頼元から発注メールが届いている <b style="color:var(--warn)">${w.length}件</b>（${esc(Object.keys(byCl).map(k=>k+' '+byCl[k]).join('・'))}${late?`。${late}件は${INBOX_LATE}日以上たっている`:''}）`:'';
+    msg=g.length?`依頼元の発注書が ${g.length}件 届いている`:`依頼元から発注メールが届いている ${w.length}件`;
+    sub=g.length?`<span class="grow note" style="margin:0">${esc(g.slice(0,3).map(r=>[r.client,r.prop,r.room].filter(Boolean).join(' ')).join('／'))}${g.length>3?' ほか':''}${w.length?'　'+wtxt:''}</span>`
+      :`<span class="grow note" style="margin:0">${esc(Object.keys(byCl).map(k=>k+' '+byCl[k]).join('・'))}${late?`。${late}件は${INBOX_LATE}日以上たっている`:''}。先方の画面で発注書を保存して、入れてください</span>`;
+    btn=`<button class="btn small primary" id="impInbox" title="発注書ごとに、どの案件のものかを確かめてから取り込む">${g.length?'確かめて取り込む':'発注書を入れる'}</button>`;
   }
   const sk=skippedInbox().length;
-  return `<div class="selbar" style="${sty}"><b>${esc(msg)}</b>${sub||'<span class="grow"></span>'}${btn}
+  return `<div class="selbar" style="${sty}"><b id="ibmsg">${esc(msg)}</b>${sub||'<span class="grow"></span>'}${btn}
     ${sk?`<span class="note" style="margin:0" title="取り込んだあと案件を削除した受注受付。未取り込みには数えない">見送り ${sk}件</span><button class="btn small" id="unskipInbox">戻す</button>`:''}
     <button class="btn small" id="reloadInbox">読み直す</button></div>`;
 }
@@ -2113,7 +2157,7 @@ function docMeta(rows){
   return m;
 }
 /* 発注書・見積書のファイルを読む：PDF（文字入り／スキャン）・写真・Excel・CSV */
-async function readPdfFile(cid,file){
+async function readPdfFile(cid,file,opt){
   if(!file)return;
   const nm=(file.name||'').toLowerCase(), isPdf=/\.pdf$/.test(nm)||file.type==='application/pdf', isSheet=/\.(xlsx|xlsm|xls|csv)$/.test(nm), isImg=/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic|bmp|gif)$/.test(nm);
   if(!isPdf&&!isSheet&&!isImg){ toast('読めるのは PDF・写真・Excel（xlsx・xls・csv）'); return; }
@@ -2126,12 +2170,14 @@ async function readPdfFile(cid,file){
     else { const r=await pdfRows(file,msg); rows=r.rows; ocr=r.ocr; }
   }catch(e){ box.remove(); toast('読み取れなかった：'+(e&&e.message||e)); return; }
   box.remove();
-  if(!rows.length){ pdfConfirm(cid,file.name,[],'scan'); return; }
-  const r=pdfToLines(rows); pdfConfirm(cid,file.name,r.lines,!r.lines.length?'none':ocr?'ocr':r.header?'':'nohead',r.meta);
+  if(!rows.length){ pdfConfirm(cid,file.name,[],'scan',null,opt); return; }
+  const r=pdfToLines(rows); pdfConfirm(cid,file.name,r.lines,!r.lines.length?'none':ocr?'ocr':r.header?'':'nohead',r.meta,opt);
 }
 /* 確認の画面：読み取った行を直して、取り込む行にチェック。販売（依頼元の発注書・見積書）として入れるか、原価（業者の見積）として入れるか */
-function pdfConfirm(cid,fname,lines,warn,meta){
-  const el=document.createElement('div'); el.className='ask'; let as='sell'; const both=lines.some(l=>l.cprice!=null);
+function pdfConfirm(cid,fname,lines,warn,meta,opt){
+  /* opt.onOk があるとき：案件の明細には入れず、読み取った行を渡す（届いた依頼に発注書を入れるとき。販売の単価だけ） */
+  const el=document.createElement('div'); el.className='ask'; let as='sell'; const cb=opt&&opt.onOk, both=!cb&&lines.some(l=>l.cprice!=null);
+  if(cb)meta=meta?{tot:meta.tot,skipped:meta.skipped}:meta;   /* 案件の情報（住所・鍵など）は、くっつけたあとで入れる */
   /* 書類から読んだ案件の情報。案件の欄が空のものだけ、最初からチェックを入れる */
   const cs=DB.cases.find(x=>x.id===cid)||{}, ML=[['addr','住所','addr'],['key','鍵情報','keyInfo'],['madori','間取り','madori'],['want','完了希望日','want'],['kisan','起算日','kisan']];
   const mrows=ML.filter(([k])=>meta&&meta[k]&&typeof meta[k]==='string').map(([k,l,f])=>({k,l,f,v:meta[k],on:!cs[f]&&meta[k]!==cs[f],cur:cs[f]||''}));
@@ -2155,7 +2201,7 @@ function pdfConfirm(cid,fname,lines,warn,meta){
       <div class="grow"></div>${same===true?`<div class="ok">書類の合計と合っている<small>書類：${yen(ref!=null?ref:dt.total)}${ref==null?'':'（税抜）'}</small></div>`
         :same===false?`<div class="ng">書類の合計と違う<small>書類：${yen(ref!=null?ref:dt.total)}${ref!=null?'（税抜）':''}　差 ${yen(v-(ref!=null?ref:dt.total))}</small></div>`
         :`<div class="na"><small>書類から合計を読めなかった。元の書類と見比べてください</small></div>`}</div>${same===false?whyBox(v-(ref!=null?ref:(Math.abs(dt.total-v)<=Math.abs(dt.total-v-tax)?dt.total:dt.total-tax))):lines.some(isBad)?whyBox(0).replace('（読み取り − 書類 ＝ ¥0）',''):''}`; };
-  const draw=()=>{ el.innerHTML=`<div class="dlg ested"><h4>読み取った明細　<span class="note" style="margin:0;font-weight:400">${esc(fname)}</span></h4>${totBox()}
+  const draw=()=>{ el.innerHTML=`<div class="dlg ested"><h4>${cb&&opt.title?esc(opt.title):'読み取った明細'}　<span class="note" style="margin:0;font-weight:400">${esc(fname)}</span></h4>${totBox()}
     ${warn==='scan'||warn==='none'?`<p class="note" style="color:var(--warn);margin:0 0 8px">${warn==='scan'?'文字を読み取れなかった。':'文字は読めたが、明細の行（名称と数量・金額が並ぶ行）を見つけられなかった。'}写真のときは、明るい所で、表をまっすぐ大きく写すと読みやすい。「貼り付けて取り込む」か、1行ずつ入れることもできる。</p>`
       :warn==='ocr'?`<p class="note" style="color:var(--warn);margin:0 0 8px">写真・スキャンから文字を読んだ（OCR）。読み違いが出やすいので、名称・数量・単価を元の書類と見比べて、直してから取り込んでください。</p>`
       :warn==='nohead'?`<p class="note" style="color:var(--warn);margin:0 0 8px">表の見出し（名称・数量・単価 など）が見つからなかったので、文字と数字の並びから読んだ。違う所を直してから取り込んでください。</p>`
@@ -2167,7 +2213,7 @@ function pdfConfirm(cid,fname,lines,warn,meta){
         <td><input type="number" class="li" data-pf="price" value="${l.price}"></td><td class="r">${yen(lamt(l))}${isBad(l)?`<small class="dng">書類 ${yen(l.damt)}</small>`:(l.qfix!=null&&+l.qty!==+l.qfix?`<small class="qfx" style="display:block;color:var(--sub);font-size:11px" title="書類の数量は丸めて書いてあるため、書類の金額に合う数量にした">数量 ${l.qfix} → ${l.qty}（書類の金額に合わせた）</small>`:'')}</td>${both?`<td><input type="number" class="li" data-pf="cprice" value="${l.cprice||0}"></td>`:''}
         <td><input type="text" class="li" data-pf="memo" value="${esc(l.memo||'')}"></td></tr>`).join('')}</tbody></table></div>
       <div class="bar" style="margin:10px 0 0;gap:10px"><span class="note" style="margin:0">取り込む ${lines.filter(l=>!l.off).length}行　合計 <b>${yen(sum())}</b>（税抜）</span><span class="grow"></span>
-        ${both?`<span class="note" style="margin:0">原価の合計 <b>${yen(lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.cprice||0)),0))}</b>　販売と原価の両方を入れる</span>`:`<label style="font-size:12.5px"><input type="radio" name="pdfas" value="sell" ${as==='sell'?'checked':''}> 販売の単価として（依頼元の発注書・見積書）</label>
+        ${cb?'<span class="note" style="margin:0">依頼元の発注書として入れる（販売の単価）</span>':both?`<span class="note" style="margin:0">原価の合計 <b>${yen(lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.cprice||0)),0))}</b>　販売と原価の両方を入れる</span>`:`<label style="font-size:12.5px"><input type="radio" name="pdfas" value="sell" ${as==='sell'?'checked':''}> 販売の単価として（依頼元の発注書・見積書）</label>
         <label style="font-size:12.5px"><input type="radio" name="pdfas" value="price" ${as==='price'?'checked':''}> 原価の単価として（業者の見積）</label>`}</div>`:''}
     ${mrows.length?`<div class="pdfmeta"><b>書類から読み取った案件の情報</b>${meta.prop?`<span class="note" style="margin:0 0 0 8px">書類の物件名：${esc(meta.prop)}</span>`:''}
       ${mrows.map((x,i)=>`<label><input type="checkbox" data-mi="${i}" ${x.on?'checked':''}> ${x.l}：<input type="text" class="li" data-mv="${i}" value="${esc(x.v)}">${x.cur?`<small>今の値：${esc(x.cur)}</small>`:'<small>今は未入力</small>'}</label>`).join('')}</div>`:''}
@@ -2179,6 +2225,7 @@ function pdfConfirm(cid,fname,lines,warn,meta){
   el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); return; }
     if(e.target.id==='askYes'){ const rows=lines.filter(l=>!l.off&&l.name).map(l=>Object.assign({name:l.name,spec:l.spec,qty:l.qty,unit:l.unit,memo:l.memo,src:'PDF'},both?{sell:l.price,price:+l.cprice||0}:{[as]:l.price}));
       const ms=mrows.filter(x=>x.on&&x.v);
+      if(cb){ el.remove(); cb(rows); return; }
       el.remove(); if(!rows.length&&!ms.length){ toast('取り込むものが無い'); return; }
       snap('pdfimp:'+cid); ms.forEach(x=>{ cs[x.f]=x.v; }); if(rows.length)addLines(cid,rows,true); else save(); render();
       toast(`${rows.length?rows.length+'行 取り込んだ。職種を付ける':''}${ms.length?`　${ms.map(x=>x.l).join('・')}を案件に入れた`:''}`,undo); } });
