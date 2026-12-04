@@ -19,8 +19,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans",
 header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px;z-index:2}
 header h1{font-size:16px;margin:0;flex:1}
 header .who{color:var(--sub);font-size:13px}
+header button.who{display:flex;align-items:center;gap:4px;border:0;background:none;padding:6px 2px;color:var(--sub);font-size:13px;font-family:inherit}
+header button.who:empty{display:none}
+header button.who svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+header button.who i{font-style:normal;font-size:15px;line-height:1;margin-left:1px}
+.prhead{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 8px}
+.prhead .av{flex:none;width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.prhead b{display:block;font-size:18px}.prhead small{display:block;color:var(--sub);font-size:13px}
+.prown{font-size:13px;color:var(--sub);line-height:1.7;margin:0 2px 12px}
+.prdl{margin:0;font-size:14px}.prdl div{display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEECE6}.prdl div:first-child{border-top:0}
+.prdl dt{flex:none;width:7.5em;color:var(--sub);font-size:13px}.prdl dd{margin:0;flex:1;word-break:break-all}.prdl .no{color:var(--sub)}
+.prpush{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}.prpush button{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;font-size:13px;font-family:inherit}
 .bnav .dot{position:absolute;top:2px;left:58%;width:8px;height:8px;border-radius:50%;background:var(--warn)}.dot[hidden]{display:none}
-.pushoff{font-size:12.5px;color:var(--sub)}.pushoff button{border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:8px;padding:3px 10px;font-size:12.5px;margin-left:6px;font-family:inherit}
 .pushbar[hidden]{display:none}
 .pushbar{background:#FFF7E0;border:1px solid #E0A21B;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:13.5px;line-height:1.7;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pushbar.on{background:var(--card);border-color:var(--line);color:var(--sub);font-size:12.5px;padding:6px 10px}
@@ -70,6 +80,7 @@ main{padding-bottom:96px}
 .bnav button{flex:1;max-width:128px;border:0;background:none;color:var(--sub);font-size:11.5px;font-weight:700;padding:5px 2px 3px;position:relative;font-family:inherit}
 .bnav svg{display:block;width:26px;height:26px;margin:0 auto 1px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .bnav button.on{color:var(--acc)}
+.bnav button.on svg{background:#E2EEEC;border-radius:13px;width:56px;padding:0 15px}   /* 開いているタブ：アイコンの後ろに薄い色の帯 */
 .bnav .cnt{position:absolute;top:0;left:54%;min-width:18px;padding:0 5px;border-radius:9px;background:var(--warn);color:#fff;font-size:11px;line-height:18px}.cnt[hidden]{display:none}
 /* ホーム：いま、やること */
 .hh{font-size:14px;color:var(--sub);font-weight:700;margin:16px 0 8px}.hh:first-child{margin-top:2px}
@@ -253,7 +264,7 @@ body.ctaon main{padding-bottom:170px}
 </style>
 </head>
 <body>
-<header><h1 id="ttl">ホーム</h1><span class="who" id="who"></span><button id="reload" type="button">更新</button></header>
+<header><h1 id="ttl">ホーム</h1><button type="button" class="who" id="who" data-m="prof" aria-label="プロフィール"></button><button id="reload" type="button">更新</button></header>
 <main>
   <div id="pushBar" class="pushbar" hidden></div>
   <div id="homeView" hidden><div class="empty">読み込み中…</div></div>
@@ -262,6 +273,7 @@ body.ctaon main{padding-bottom:170px}
   <div id="ordersView" hidden><p class="sum" style="margin:0 0 8px"><b>発注書の一覧</b>　<span class="cnt" id="waitCnt" hidden></span></p><div id="olist"><div class="empty">読み込み中…</div></div>
     <p class="hint">このページはあなた専用です。ほかの人に教えないでください。<br>ホーム画面に出す手順と使い方は、上の「使い方」にあります。</p></div>
   <div id="helpView" hidden></div>
+  <div id="profView" hidden></div>
   <div id="schedView">
   <div id="planBox"></div>
   <div class="tabs"><button data-r="prev">先週</button><button data-r="week" class="on">今週</button><button data-r="next">来週</button><button data-r="month">今月</button></div>
@@ -349,7 +361,7 @@ async function loadOrders(){
     (past.length?`<div class="sec">完了した発注（${past.length}件）</div>`+past.slice(0,20).map(card).join(''):'');
   return rows;
 }
-const TTL={home:'ホーム',cases:'案件',sched:'予定',bill:'請求',help:'使い方',orders:'発注書'};
+const TTL={home:'ホーム',cases:'案件',sched:'予定',bill:'請求',help:'使い方',prof:'プロフィール',orders:'発注書'};
 function setMode(m){ mode=m;
   document.querySelectorAll('.bnav [data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m||(m==='orders'&&b.dataset.m==='home')));   /* 発注書の一覧はホームの中 */
   document.getElementById('ttl').textContent=TTL[m]||'';
@@ -359,6 +371,7 @@ function setMode(m){ mode=m;
   document.getElementById('ordersView').hidden=m!=='orders'; document.getElementById('schedView').hidden=m!=='sched';
   document.getElementById('billView').hidden=m!=='bill'; if(m==='bill'&&ME)loadBill(); else billCta();
   const hv=document.getElementById('helpView'); hv.hidden=m!=='help'; if(m==='help'){ if(!hv.innerHTML)hv.innerHTML=helpHtml(); window.scrollTo(0,0); }
+  document.getElementById('profView').hidden=m!=='prof'; if(m==='prof')loadProf();
   pushShow(); }
 /* ================= ホームと案件（状態ごと） =================
    1つの工程（現場）が、いまどの段階かを決める：
@@ -517,7 +530,7 @@ async function load(){
   if(!ME){ const {data,error}=await sb.rpc('my_vendor',{p_token:token});
     if(error){ list.innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; return; }
     if(!data||!data.length){ list.innerHTML='<div class="err">リンクが無効です。会社に確認してください。</div>'; return; }
-    ME=data[0]; document.getElementById('who').textContent=ME.name+' さん'; }
+    ME=data[0]; document.getElementById('who').innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'+esc(ME.name)+' さん<i>›</i>'; }
   await loadKinds(); await loadPhotoCats();
   loadAll();   /* ホーム・案件も同じ中身に合わせる（この期間に工程が無いときも） */
   if(!PLAN)loadPlan();
@@ -948,7 +961,7 @@ function helpHtml(){
     <div class="hsec"><h2><i>?</i>困ったとき</h2><ul class="hlist"><li>新しい発注や変更が出てこないときは、右上の<b>「更新」</b>を押します。</li>
       <li>通知が来ないときは、携帯の「設定」で、このページ（業者ページ）の通知が<b>許可</b>になっているか確かめます。</li>
       <li>携帯を替えたときは、もう一度「ホーム画面に出す」と「通知を受け取る」をしてください。</li>
-      <li id="pushOffLi" hidden><span class="pushoff">この携帯は、発注が来たら通知する設定です。<button type="button" id="pushOff">通知を止める</button></span></li>
+      <li>通知を止めたいときや、この携帯の通知の設定を見るときは、右上の<b>自分の名前</b>を押した「プロフィール」にあります。</li>
       <li>分からないことは、担当者に連絡してください。</li></ul></div>`;
 }
 /* ---- 携帯の通知（発注が来たら知らせる）。このページで「通知を受け取る」を押した端末だけに出る ---- */
@@ -956,12 +969,36 @@ const VAPID_PUB='BELYd5rvChbodV6XXeTiVCvcMuix3MuJo-Aj81xQkDpiCd8vPmKvVigOupKvNTQ
 const b64u=s=>{ const p='='.repeat((4-s.length%4)%4), r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(r,c=>c.charCodeAt(0)); };
 let SWR=null;
 async function pushSave(sub){ const j=sub.toJSON(); return sb.rpc('push_subscribe',{p_token:token,p_endpoint:sub.endpoint,p_p256dh:(j.keys||{}).p256dh||'',p_auth:(j.keys||{}).auth||'',p_ua:navigator.userAgent.slice(0,200)}); }
+/* ---- プロフィール（右上の名前を押す）。このページが自分のものかを確かめる。登録の内容は見るだけ（変えるのは会社） ---- */
+let PROF=null;
+async function loadProf(){
+  if(!token)return; const v=document.getElementById('profView'); if(!PROF)v.innerHTML='<div class="empty">読み込み中…</div>';
+  const {data,error}=await sb.rpc('my_profile',{p_token:token});
+  if(error||!data){ if(!PROF)v.innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; return; }
+  PROF=data; drawProf();
+}
+function drawProf(){
+  const v=document.getElementById('profView'), P=PROF; if(!v||!P)return;
+  const row=(k,x)=>`<div><dt>${k}</dt><dd>${x?esc(String(x)):'<span class="no">未登録</span>'}</dd></div>`;
+  const cl=+P.close||0, closeT=!cl||cl>=28?'毎月末日':'毎月'+cl+'日';
+  const pm=(P.pay_m==null||P.pay_m==='')?((+P.site||30)>45?2:1):+P.pay_m, pd=+P.pay_d||31;
+  const payT=(pm===0?'当月':pm===1?'翌月':pm===2?'翌々月':pm+'か月後の月')+(pd>=31?'末日':pd+'日');
+  const pushT=PUSHST==='on'?'<span>この携帯は、発注が来たら<b>通知する</b>設定です</span><button type="button" id="pushOff">通知を止める</button>'
+    :PUSHST==='need'?'<span>この携帯では、まだ通知を受け取っていません</span><button type="button" data-m="help">設定する</button>'
+    :'<span>この携帯では、通知を使えません（ホーム画面に出すと使えることがあります。「使い方」を見てください）</span>';
+  v.innerHTML=`<div class="prhead"><div class="av">${esc((P.name||'?').slice(0,1))}</div><div><b>${esc(P.name||'')} さん</b><small>${esc([P.full&&P.full!==P.name?P.full:'',P.type||''].filter(Boolean).join('・'))}</small></div></div>
+    <p class="prown">このページは <b>${esc(P.name||'')} さん専用</b>です。名前が違うときは、ほかの人のページを開いています。そのまま使わず、担当者に連絡してください。</p>
+    <div class="hsec"><h2>登録の内容</h2><dl class="prdl">${row('会社名・屋号',P.full)}${row('担当者',P.contact)}${row('電話',P.phone)}${row('メール',P.email)}${row('住所',P.addr)}</dl></div>
+    <div class="hsec"><h2>請求の決まり</h2><dl class="prdl">${row('締め日',closeT)}${row('支払日',payT)}${row('インボイス',P.taxable===false?'免税事業者（消費税は付きません）':(P.inv||''))}${row('請求のしかた',P.whole?'1か月分をまとめて出す':'まとめても、1件ずつでも出せる')}</dl></div>
+    <div class="hsec"><h2>この携帯の通知</h2><div class="prpush">${pushT}</div></div>
+    <p class="hint">登録の内容が違うときは、担当者に連絡してください（このページからは変えられません）。</p>`;
+}
 /* 通知の案内は「使い方」の一番上に1か所だけ出す。この端末で設定が済んだら出さない（端末ごと。ほかの携帯で未設定ならそちらには出る）。
-   設定が要るあいだは、下のメニューの「使い方」に小さな点を付ける。止めるのは「使い方」の「困ったとき」から */
+   設定が要るあいだは、下のメニューの「使い方」に小さな点を付ける。止めるのは「プロフィール」（右上の名前）から */
 let PUSHST='';   /* ''＝出さない／need＝設定が要る（案内を出す）／on＝設定済み */
 function pushShow(){
-  const bar=document.getElementById('pushBar'), dot=document.getElementById('nbHelp'), li=document.getElementById('pushOffLi');
-  if(bar)bar.hidden=!(PUSHST==='need'&&mode==='help'); if(dot)dot.hidden=PUSHST!=='need'; if(li)li.hidden=PUSHST!=='on';
+  const bar=document.getElementById('pushBar'), dot=document.getElementById('nbHelp');
+  if(bar)bar.hidden=!(PUSHST==='need'&&mode==='help'); if(dot)dot.hidden=PUSHST!=='need'; if(mode==='prof')drawProf();
 }
 async function pushInit(){
   const bar=document.getElementById('pushBar'); if(!bar||!token||!ME)return;
@@ -985,7 +1022,7 @@ async function start(){
   if(!token){ setMode('sched'); load(); return; }
   const {data,error}=await sb.rpc('my_vendor',{p_token:token});
   if(error||!data||!data.length){ setMode('sched'); load(); return; }   /* 無効なリンクの表示は load() に任せる */
-  ME=data[0]; document.getElementById('who').textContent=ME.name+' さん';
+  ME=data[0]; document.getElementById('who').innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'+esc(ME.name)+' さん<i>›</i>';
   /* 業者がこのページを開いたことを記録する（台帳の「利用中」）。台帳から確かめに開いたとき（&s=1）は記録しない。失敗しても先へ進む */
   if(new URLSearchParams(location.search).get('s')!=='1'){ try{ sb.rpc('vendor_seen',{p_token:token}).then(()=>{},()=>{}); }catch(e){} pushInit().then(()=>{},()=>{}); }
   setMode('home'); loadOrders();
@@ -1006,7 +1043,7 @@ document.addEventListener('click',async e=>{
       else alert(ok==='1'?'受けると返事しました。工程に入りました。':'都合が悪いと返事しました。');
       loadOrders(); load(); });
     return; }
-  if(e.target.id==='reload'){ loadOrders(); load(); if(mode==='bill')loadBill(); return; }
+  if(e.target.id==='reload'){ loadOrders(); load(); if(mode==='bill')loadBill(); if(mode==='prof')loadProf(); return; }
   /* 完了報告 */
   const rb=e.target.closest('[data-rep]'); if(rb){ openReport(rb.closest('.job').dataset.id); return; }
   if(e.target.id==='rClose'){ document.getElementById('rm').hidden=true; return; }
