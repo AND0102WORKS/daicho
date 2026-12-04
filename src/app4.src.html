@@ -691,6 +691,7 @@ function recToRow(t,rec){
     else if(c==='cost_qty') v=(v===''||v==null)?null:(+v||0);
     else if(c==='troubles') v=Array.isArray(v)?v:[];   /* 事故・苦情の記録。空は [] */
     else if(c==='budget') v=(v===''||v==null)?null:Math.round(+v||0);   /* 実行予算の単価。空＝実際原価と同じ */
+    else if(c==='read_rule') v=(v&&typeof v==='object')?v:null;   /* 発注書の読み方（jsonb）。空は null */
     else if(c==='pay_m'||c==='pay_d') v=(v===''||v==null)?null:Math.round(+v||0);   /* 支払日（何か月後の何日）。空＝サイトから決める */   /* 空＝販売の数量と同じ */
     else if(v===null) v='';
     row[c]=v; });
