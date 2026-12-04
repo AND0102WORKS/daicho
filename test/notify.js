@@ -13,9 +13,14 @@ const VT='aa11bb22cc33dd44ee55ff66';
   // 業者ページ
   const vc=await b.newContext({viewport:{width:390,height:800},deviceScaleFactor:2,permissions:['notifications']}); const v=await vc.newPage();   /* 何もしないと「ブロック」の扱いになるので、許可できる状態にして開く */ v.on('pageerror',e=>errs.push('me:'+e.message));
   await v.goto('http://localhost:8787/me.html?t='+VT); await v.waitForTimeout(1800);
-  ok('業者ページに通知の案内が出る（確かめ用のブラウザは通知を許可できないので「ブロックされています」になる）', await v.$eval('#pushBar',x=>!x.hidden&&(x.textContent.includes('通知を受け取る')||x.textContent.includes('通知がブロック'))).catch(()=>false));
-  await v.screenshot({path:__dirname+'/notify1.png'});
+  ok('通知の案内は、ホームには出さず、下のメニューの「使い方」に点を付ける', await v.$eval('#pushBar',x=>x.offsetParent===null)&&await v.$eval('#nbHelp',x=>!x.hidden&&x.offsetParent!==null));
+  for(const m of ['cases','sched','bill']){ await v.click(`[data-m="${m}"]`); await v.waitForTimeout(300); ok('「'+m+'」のタブにも通知の案内は出ない', await v.$eval('#pushBar',x=>x.offsetParent===null)); }
   await v.click('[data-m="help"]'); await v.waitForTimeout(400);
+  ok('「使い方」の一番上にだけ通知の案内が出る（確かめ用のブラウザは通知を許可できないので「ブロックされています」になる）', await v.$eval('#pushBar',x=>x.offsetParent!==null&&(x.textContent.includes('通知を受け取る')||x.textContent.includes('通知がブロック'))).catch(()=>false));
+  await v.screenshot({path:__dirname+'/notify1.png'});
+  await v.evaluate(()=>{ PUSHST='on'; pushShow(); });
+  ok('この端末で設定が済んだら、案内も点も出さず、「困ったとき」に「通知を止める」だけ残る', await v.$eval('#pushBar',x=>x.offsetParent===null)&&await v.$eval('#nbHelp',x=>x.hidden)&&await v.$eval('#pushOffLi',x=>!x.hidden&&x.textContent.includes('通知を止める')));
+  await v.evaluate(()=>{ PUSHST='need'; pushShow(); });
   const hv=await v.$eval('#helpView',x=>({shown:!x.hidden,svg:x.querySelectorAll('svg').length,txt:x.textContent}));
   ok('業者ページのメニューに「使い方」：最初にホーム画面に出す手順（図つき・iPhone と Android）と、発注・工程・完了報告・請求の使い方', hv.shown&&hv.svg===12&&['Web アプリとして開く','Safari で開く','インストール'].every(k=>hv.txt.includes(k))&&['ホーム画面に出す','ホーム画面に追加','通知を受け取る','発注が届いたら','完了報告','請求する','困ったとき'].every(k=>hv.txt.includes(k)), hv.svg);
   await v.screenshot({path:__dirname+'/manual1.png',fullPage:true});
