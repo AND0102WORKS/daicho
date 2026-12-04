@@ -85,7 +85,7 @@ const VT='toke2e00000000000000001';
   ok('8 承認', (await q("select st from reports where case_id=$1",[cid]))[0].st==='承認');
 
   // 9) 業者：請求書を発行
-  await me('bill'); await v.click('[data-issue]'); await v.waitForTimeout(1500);
+  await me('bill'); await v.click('#bctaGo'); await v.waitForTimeout(400); await v.click('#preGo'); await v.waitForTimeout(1500);
   const inv=(await q("select subtotal,tax,total from invoices where who='長沼俊介'"))[0];
   ok('9 請求書（20,000＋消費税2,000＝22,000）', inv&&inv.subtotal===20000&&inv.tax===2000&&inv.total===22000, inv);
   await reopen('完了報告・請求');

@@ -4518,7 +4518,7 @@ function vVendorPage(v){
         ${F('消費税',`<select data-vf="taxable"${v.taxable===false?' style="border-color:var(--warn)"':''}><option value="1"${v.taxable!==false?' selected':''}>課税（発注書に10%を足す）</option><option value="0"${v.taxable===false?' selected':''}>免税（消費税なし）</option></select>`,1)}
         ${F('登録番号（インボイス）'+(v.inv||v.taxable===false?'':' <span style="color:var(--warn)">未入力</span>'),T('inv','T＋13桁'),1)}
         ${F('締日（月末は31）',`<input type="number" data-vf="close" value="${v.close||30}" min="1" max="31">`)}${F('支払日',`<span style="display:flex;gap:6px;align-items:center"><select data-vf="payM" style="flex:1">${[['0','当月'],['1','翌月'],['2','翌々月'],['3','3か月後']].map(([a,b])=>`<option value="${a}"${String(vPayTerm(v.name).m)===a?' selected':''}>${b}</option>`).join('')}</select><input type="number" data-vf="payD" value="${vPayTerm(v.name).d}" min="1" max="31" style="width:70px" title="何日に払うか（月末は31）"><small style="white-space:nowrap;color:var(--sub)">日（月末は31）</small></span>`)}
-        ${F('振込先'+(ME&&ME.fin?'':' <span class="note" style="margin:0;font-weight:400">経理の担当だけが見られる</span>'),
+        ${F('請求のしかた（業者ページ）',`<select data-vf="billWhole"><option value="0"${v.billWhole?'':' selected'}>選んで出せる（1件ずつ・期間を選んで）</option><option value="1"${v.billWhole?' selected':''}>月まとめだけ（締日までの承認済みを全部1枚に）</option></select>`)}${F('振込先'+(ME&&ME.fin?'':' <span class="note" style="margin:0;font-weight:400">経理の担当だけが見られる</span>'),
           ME&&ME.fin?`<input type="text" id="vBank" value="${esc((DB.bank||{})[v.id]||'')}" placeholder="銀行・支店・種別・口座番号・名義">`
             :'<div class="vlock">この欄は、経理の担当と管理者だけが見られる</div>',1)}
         <div class="full note" style="margin:0">${esc(payTerm(v))}。月末締めは 31。${v.taxable===false?'免税の業者には、発注書・請求書に消費税を足さない。':''}</div></div>
@@ -6790,6 +6790,7 @@ document.addEventListener('change',e=>{
     else if(f==='kindOn'){ let ks=vendorKinds(v); const k=el.value; if(el.checked){ if(ks.indexOf(k)<0)ks.push(k); } else ks=ks.filter(x=>x!==k);
       if(!ks.length){ toast('職種は、1つは選んでください'); renderSoon(); return; }
       if(ks.indexOf(v.defKind)<0)v.defKind=ks[0]; v.kinds=ks.filter(x=>x!==v.defKind).join(','); }
+    else if(f==='billWhole')v.billWhole=el.value==='1';
     else if(f==='sched'){ v.sched=!!el.checked; if(!v.sched&&vpTab==='休み')vpTab=VPTABS[0]; senRefresh(); }
     else v[f]=String(el.value).trim();
     save(); renderSoon(); return; }

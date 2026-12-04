@@ -191,6 +191,62 @@ button.sub{padding:9px 12px;border-radius:8px;border:1px solid var(--line);backg
 .doc .dnote{font-size:11.5px;color:#333;margin-top:10px}
 @media print{ body *{visibility:hidden} #docm, #docm *{visibility:visible} #docm{position:absolute;inset:0;background:#fff} #docm .msheet{max-height:none;border-radius:0;box-shadow:none} #docm .noprint{display:none} }
 .err{background:var(--warn-bg);color:var(--warn);padding:12px;border-radius:8px}
+/* 請求（2026-12-04）：「請求する／履歴」。期間はカレンダーで選ぶ（1回目＝開始日、2回目＝締日）。承認済みだけ選べる。下に固定の「n件で請求書を作る」 */
+.bseg{display:flex;margin:-12px -16px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.bseg button{flex:1;border:0;background:none;padding:10px 0 9px;font-size:15px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent;font-family:inherit}
+.bseg button.on{color:var(--acc);border-color:var(--acc)}
+.bseg em{font-style:normal;background:var(--warn);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:5px}
+.brng{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:1.5px solid var(--acc);border-radius:12px;padding:10px 12px;margin:0 0 10px;text-align:left;font-family:inherit;color:var(--ink)}
+.brng svg{width:24px;height:24px;flex:none;fill:none;stroke:var(--acc);stroke-width:1.8;stroke-linecap:round}
+.brng .t{flex:1}.brng .t b{display:block;font-size:16px}.brng .t small{color:var(--sub);font-size:12.5px}.brng .ch{color:var(--acc);font-weight:800;font-size:14px}
+.bnote{background:var(--amber-bg);border-radius:10px;padding:9px 12px;font-size:13px;color:#7A5200;margin:0 0 10px;display:flex;gap:8px;align-items:center}.bnote span{flex:1}
+.bnote button{border:0;background:#fff;color:#7A5200;border-radius:8px;padding:7px 10px;font-weight:800;font-size:13px;font-family:inherit;white-space:nowrap}
+.blh{display:flex;justify-content:space-between;align-items:baseline;margin:12px 2px 6px;font-size:13.5px;color:var(--sub);font-weight:700}
+.blh button{border:0;background:none;color:var(--acc);font-weight:700;font-size:13.5px;padding:4px 0;font-family:inherit}
+.bcard{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.bit{display:flex;gap:12px;align-items:center;width:100%;padding:11px 14px;border:0;border-top:1px solid #EFEDE8;background:none;min-height:60px;text-align:left;font-family:inherit;color:var(--ink)}
+.bcard .bit:first-child{border-top:0}
+.bit .ck{width:24px;height:24px;border:2px solid #9AA3A9;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:800}
+.bit.on .ck{background:var(--acc);border-color:var(--acc)}.bit.lock .ck{opacity:.6}
+.bit:not(.on) .p,.bit:not(.on) .a{color:#8C959B}
+.bit .p{flex:1;min-width:0}.bit .p b{display:block;font-size:15px;font-weight:700}.bit .p small{display:block;color:var(--sub);font-size:12.5px}.bit .p .x{color:#7A5200}
+.bit .a{font-weight:800;white-space:nowrap;font-size:15px}
+.bpend{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:11px 14px;margin-top:10px;font-size:13px;color:var(--sub);text-align:left;font-family:inherit}
+.bpend span{flex:1}.bpend b{color:var(--acc);white-space:nowrap}
+.bcta{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 16px rgba(0,0,0,.06);padding:10px 16px 12px;z-index:3}
+.bcta[hidden]{display:none}.bcta>div{max-width:640px;margin:0 auto}
+.bcta .l{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;color:var(--sub)}.bcta .l b{font-size:22px;color:var(--ink)}
+.bcta button{width:100%;margin-top:8px;padding:13px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:800;font-size:16px;font-family:inherit}.bcta button:disabled{background:#B9C9C9}
+body.ctaon main{padding-bottom:170px}
+.bsearch{display:block;width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:0 0 10px;font-family:inherit;background:#fff}
+.binv{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 10px;overflow:hidden}
+.binv .h{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:none;text-align:left;font-family:inherit;color:var(--ink)}
+.binv .h .p{flex:1;min-width:0}.binv .h .p b{display:block;font-size:15px}.binv .h .p small{display:block;color:var(--sub);font-size:12.5px}
+.binv .h .a{font-weight:800;font-size:15px;text-align:right;white-space:nowrap}.binv .h .a i{display:block;font-style:normal;font-weight:400;color:var(--sub);font-size:12px}
+.binv .sub{border-top:1px solid #EFEDE8;background:#FBFAF7;padding:6px 14px 10px}
+.binv .sub .r{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:5px 0}.binv .sub .r small{color:var(--sub)}
+.binv .sub button{width:100%;margin-top:6px;padding:10px;border-radius:9px;background:var(--card);color:var(--acc);border:1px solid var(--acc);font-weight:700;font-size:14px;font-family:inherit}
+.bqk{display:flex;gap:6px;margin:4px 0 10px}.bqk button{flex:1;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 2px;font-size:13px;color:var(--sub);font-weight:700;font-family:inherit}
+.bqk button.on{border-color:var(--acc);color:var(--acc);background:#E6F0EF}.bqk button:disabled{opacity:.45}
+.bstep{display:flex;gap:8px;margin:0 0 10px}.bstep div{flex:1;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;color:var(--sub)}
+.bstep div b{display:block;font-size:15px;color:var(--ink)}.bstep div.on{border-color:var(--acc);background:#E6F0EF}.bstep div.on b{color:var(--acc)}.bstep div b.no{color:#9AA3A9}
+.bcal .mh{display:flex;justify-content:space-between;align-items:center;font-weight:800;margin:0 0 6px}
+.bcal .mh button{border:0;background:none;color:var(--acc);font-size:22px;padding:2px 14px;font-family:inherit}
+.bcal .g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px;text-align:center}
+.bcal .w{font-size:11.5px;color:var(--sub)}.bcal .w.su{color:#B4412C}.bcal .w.sa{color:#2B4C7E}
+.bcal .d{position:relative;height:40px;display:flex;align-items:center;justify-content:center;font-size:15px;border:0;background:none;padding:0;font-family:inherit;color:var(--ink)}
+.bcal .d span{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.bcal .d i{position:absolute;bottom:2px;left:50%;margin-left:-3px;width:6px;height:6px;border-radius:50%}
+.bcal .d i.g{background:var(--ok)}.bcal .d i.a{background:#D39A1A}
+.bcal .d.in{background:#E6F0EF}.bcal .d.s{background:linear-gradient(90deg,transparent 50%,#E6F0EF 50%)}.bcal .d.e{background:linear-gradient(90deg,#E6F0EF 50%,transparent 50%)}.bcal .d.s.e{background:none}
+.bcal .d.s span,.bcal .d.e span{background:var(--acc);color:#fff;font-weight:800}.bcal .d.s i,.bcal .d.e i{background:#fff}
+.bcal .d.today span{box-shadow:inset 0 0 0 1.5px var(--line)}
+.bcal .pad{height:40px}
+.bleg{display:flex;gap:14px;font-size:12px;color:var(--sub);margin:8px 2px 0}.bleg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.bres{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;font-size:13px;color:var(--sub)}.bres b{font-size:18px;color:var(--ink)}
+.bfacts{margin:10px 0 0;font-size:13px}.bfacts div{display:flex;justify-content:space-between;padding:3px 0}.bfacts span{color:var(--sub)}
+.paper{border:1px solid #DDD;border-radius:6px;padding:12px;background:#FFFEFC;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.blink{display:block;width:100%;border:0;background:none;color:var(--acc);font-weight:700;font-size:14px;padding:10px;margin-top:4px;font-family:inherit}
 </style>
 </head>
 <body>
@@ -199,8 +255,7 @@ button.sub{padding:9px 12px;border-radius:8px;border:1px solid var(--line);backg
   <div id="pushBar" class="pushbar" hidden></div>
   <div id="homeView" hidden><div class="empty">読み込み中…</div></div>
   <div id="casesView" hidden><div class="chips" id="cchips"></div><div id="clist"><div class="empty">読み込み中…</div></div></div>
-  <div id="billView" hidden><div id="blist"><div class="empty">読み込み中…</div></div>
-    <p class="hint">完了報告を会社が承認すると、ここに締めの月ごとに並びます。「この内容で請求書を作る」を押すだけで請求書ができます。<br>会社から支払明細書が届いたときも、ここに出ます。</p></div>
+  <div id="billView" hidden><div class="bseg" id="bseg"></div><div id="blist"><div class="empty">読み込み中…</div></div></div>
   <div id="ordersView" hidden><p class="sum" style="margin:0 0 8px"><b>発注書の一覧</b>　<span class="cnt" id="waitCnt" hidden></span></p><div id="olist"><div class="empty">読み込み中…</div></div>
     <p class="hint">このページはあなた専用です。ほかの人に教えないでください。<br>ホーム画面に出す手順と使い方は、上の「使い方」にあります。</p></div>
   <div id="helpView" hidden></div>
@@ -236,6 +291,11 @@ button.sub{padding:9px 12px;border-radius:8px;border:1px solid var(--line);backg
   <div id="pMine"></div>
   <div class="btns"><button type="button" id="pClose">閉じる</button></div>
 </div></div>
+<div class="bcta" id="bcta" hidden><div><div class="l"><span id="bctaL"></span><b id="bctaT"></b></div><button type="button" id="bctaGo">請求書を作る</button></div></div>
+<div class="modal" id="calm" hidden><div class="msheet"><h3>請求する期間を選ぶ</h3><div id="calBody"></div>
+  <div class="btns" style="flex-direction:column;gap:2px"><button type="button" class="primary" id="calOk">この期間にする</button><button type="button" id="calClose" style="border:0;color:var(--sub);font-size:14px;padding:8px">閉じる</button></div></div></div>
+<div class="modal" id="prem" hidden><div class="msheet"><h3>この内容で会社に出します</h3><div class="paper"><div id="preBody" class="doc"></div></div><div class="bfacts" id="preFacts"></div>
+  <div class="btns" style="flex-direction:column;gap:2px"><button type="button" class="primary" id="preGo">請求書を出す</button><button type="button" id="preBack" style="border:0;color:var(--acc);font-size:14px;padding:8px">もどって選び直す</button></div></div></div>
 <div class="modal" id="docm" hidden><div class="msheet"><div id="docBody" class="doc"></div>
   <div class="btns noprint"><button type="button" id="docClose">閉じる</button><button type="button" id="docOk" class="primary" hidden>内容を確認しました</button><button type="button" id="docPrint">印刷・PDF</button></div></div></div>
 <script>
@@ -294,7 +354,7 @@ function setMode(m){ mode=m;
   if(m!=='home')document.getElementById('homeView').innerHTML=''; if(m!=='cases')document.getElementById('clist').innerHTML='';
   if(m==='home'||m==='cases')drawAll();
   document.getElementById('ordersView').hidden=m!=='orders'; document.getElementById('schedView').hidden=m!=='sched';
-  document.getElementById('billView').hidden=m!=='bill'; if(m==='bill'&&ME)loadBill();
+  document.getElementById('billView').hidden=m!=='bill'; if(m==='bill'&&ME)loadBill(); else billCta();
   const hv=document.getElementById('helpView'); hv.hidden=m!=='help'; if(m==='help'){ if(!hv.innerHTML)hv.innerHTML=helpHtml(); window.scrollTo(0,0); } }
 /* ================= ホームと案件（状態ごと） =================
    1つの工程（現場）が、いまどの段階かを決める：
@@ -710,45 +770,115 @@ function closePeriod(mon,c){ const y=+mon.slice(0,4), m=+mon.slice(5,7);
   if(!c||c>=28) return [fmt(new Date(y,m-1,1)),fmt(new Date(y,m,0))];
   return [fmt(new Date(y,m-2,c+1)),fmt(new Date(y,m-1,c))]; }
 const mlab=mon=>`${+mon.slice(0,4)}年${+mon.slice(5,7)}月`;
-let BILL=null;
+/* ---- 請求（業者が発行）：「請求する」＝期間をカレンダーで選び（1回目＝開始日、2回目＝締日）、承認済みの物件にチェックを入れて出す（1件ずつも）。
+   「履歴」＝出した請求書・届いた支払明細書。物件名で探せる。会社が「月まとめだけ」にした業者は、締日までの承認済みを全部載せる ---- */
+let BILL=null, BT='go', BF='', BTo='', SEL=null, BSEEN=new Set(), BQ='', BOPEN={}, CAL=null;
+const yd=(s,n)=>{ const d=new Date(String(s).slice(0,10)+'T00:00:00'); d.setDate(d.getDate()+n); return fmt(d); };
+const jDay=t=>{ if(!t)return ''; if(String(t).length<=10)return String(t); const d=new Date(t); return isNaN(d)?String(t).slice(0,10):fmt(d); };
+const bAmt=x=>(+x.base||0)+(+x.extra||0);
+const bTax=sub=>BILL&&BILL.vendor.taxable?Math.round(sub*0.1):0;
+/* 支払予定日：締めの月から pay_m か月後の pay_d 日（31＝月末）。会社が決めていなければ翌月末 */
+function payDue(mon){ const V=(BILL||{}).vendor||{}; if(!mon)return ''; const pm=(V.pay_m==null||V.pay_m==='')?((+V.site||30)>45?2:1):+V.pay_m, pd=+V.pay_d||31;
+  let y=+mon.slice(0,4), m=+mon.slice(5,7)+pm; while(m>12){ m-=12; y++; } const last=new Date(y,m,0).getDate(); return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(pd,last)).padStart(2,'0')}`; }
+function billLastEnded(){ const V=BILL.vendor, today=fmt(new Date()); const cur=closeMonth(today,V.close);
+  const y=+cur.slice(0,4), m=+cur.slice(5,7), pm=m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`; return closePeriod(pm,V.close); }
+/* 最初の期間：終わった締めの期間（前回の締め）。その日までに請求できる物件が無く、今の期間にだけあるときは今の期間 */
+function billDefault(){ const V=BILL.vendor, le=billLastEnded();
+  if(bOk().length&&!bOk().some(x=>x.done_date<=le[1]))return closePeriod(closeMonth(fmt(new Date()),V.close),V.close);
+  return le; }
+const bOk=()=>(BILL.items||[]).filter(x=>x.st==='承認');
+const bIn=x=>x.done_date>=BF&&x.done_date<=BTo;
+function billSelReset(){ SEL=new Set(bOk().filter(bIn).map(x=>x.id)); }
 async function loadBill(){
   const el=document.getElementById('blist');
   const {data,error}=await sb.rpc('my_billing',{p_token:token});
-  if(error||!data){ el.innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; return; }
-  BILL=data; const V=data.vendor, items=data.items||[], invs=data.invoices||[];
-  const g={}; items.forEach(it=>{ const k=closeMonth(it.done_date,V.close); (g[k]=g[k]||[]).push(it); });
-  const months=Object.keys(g).sort().reverse();
-  const today=fmt(new Date());
-  /* 支払予定日：締めの月から pay_m か月後の pay_d 日（31＝月末）。会社が決めていなければ翌月末 */
-  const payDue=mon=>{ if(!mon)return ''; const pm=(V.pay_m==null||V.pay_m==='')?((+V.site||30)>45?2:1):+V.pay_m, pd=+V.pay_d||31;
-    let y=+mon.slice(0,4), m=+mon.slice(5,7)+pm; while(m>12){ m-=12; y++; } const last=new Date(y,m,0).getDate(); return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(pd,last)).padStart(2,'0')}`; };
-  const row=x=>`<div class="it"><div class="p">${esc(x.prop)}<small>${esc(x.kind||'')}　完了 ${md(x.done_date)}${x.extra?`　うち追加 ${yen(x.extra)}（${esc(x.extra_note||'')}）`:''}</small></div><div class="a">${yen((+x.base||0)+(+x.extra||0))}</div></div>`;
-  let html='';
-  months.forEach(mon=>{ const [a,b]=closePeriod(mon,V.close), its=g[mon], ok=its.filter(x=>x.st==='承認'), chk=its.filter(x=>x.st==='報告済'), back=its.filter(x=>x.st==='差し戻し');
-    const sub=ok.reduce((s,x)=>s+(+x.base||0)+(+x.extra||0),0), tax=V.taxable?Math.round(sub*0.1):0;
-    const wait=[chk.length?`会社の確認待ち ${chk.length}件（${yen(chk.reduce((s,x)=>s+(+x.base||0)+(+x.extra||0),0))}）`:'',back.length?`差し戻し ${back.length}件`:''].filter(Boolean).join('・');
-    if(ok.length)html+=`<div class="bbig"><small>${mlab(mon)}締め（${md(a)}〜${md(b)}）　請求できる金額（${ok.length}件）</small><div class="yen">${yen(sub+tax)}</div>
-        <small>${V.taxable?`小計 ${yen(sub)}　消費税 ${yen(tax)}　（税込）`:'消費税なし'}</small>
-        <button type="button" data-issue="${mon}">この内容で請求書を作る</button></div>
-      <div class="bm" style="margin-top:6px">${ok.map(row).join('')}
-        ${wait?`<p class="hint" style="margin:8px 0 0">まだ入っていない：${wait}。承認されると、ここに足されます。</p>`:''}
-        <p class="hint" style="margin:6px 0 0">金額は自動で入っています。ボタンを押すと請求書ができて、会社に届きます。支払予定日は ${md(payDue(mon))} です。</p></div>`;
-    else html+=`<div class="bm"><h4>${mlab(mon)}締め <small style="font-weight:400;color:var(--sub)">（${md(a)}〜${md(b)}）</small></h4>
-        ${its.map(x=>`<div class="it"><div class="p">${esc(x.prop)}<small>${esc(x.kind||'')}　完了 ${md(x.done_date)}　${x.st==='報告済'?'会社の確認待ち':x.st==='差し戻し'?'差し戻し（直して、もう一度報告してください）':esc(x.st)}</small></div><div class="a">${yen((+x.base||0)+(+x.extra||0))}</div></div>`).join('')}
-        <p class="hint" style="margin:8px 0 0">会社が承認すると、請求できるようになります。</p></div>`; });
-  if(!months.length)html+='<div class="empty">請求できる完了報告はまだありません</div>';
-  if(invs.length){ html+=`<div class="sec">出した請求書・届いた支払明細書</div>`+invs.map((v,i)=>{ const stmt=v.kind==='支払明細書', due=payDue(v.month||'');
-      const [lab,cls]=v.st==='支払済'?['支払済み'+(v.paid_date?' '+md(v.paid_date):''),'ok']:stmt&&v.st==='発行'?['確認してください','ng']:[due?(due<today?'支払予定日 '+md(due)+'（過ぎています）':'支払予定 '+md(due)):'支払待ち','wait'];
-      return `<div class="bm"><div class="it" style="border:0"><div class="p"><b>${mlab(v.month||'')}分</b>　${esc(v.kind)}<small>${md(v.period_from)}〜${md(v.period_to)}　${(v.items||[]).length}件</small><span class="bst ${cls}">${esc(lab)}</span></div>
-        <div class="a">${yen(v.total)}</div></div><div class="act"><button type="button" data-doc="${i}" style="background:var(--card);color:var(--acc);border:1px solid var(--acc)">${stmt&&v.st==='発行'?'支払明細書を見て確認する':'見る・印刷する'}</button></div></div>`; }).join(''); }
-  el.innerHTML=html;
+  if(error||!data){ el.innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; billCta(); return; }
+  const first=!BILL; BILL=data;
+  if(!BF){ [BF,BTo]=billDefault(); }
+  /* 請求できる物件が無く、会社からの支払明細書が確認待ちなら、最初は「履歴」を開く */
+  if(first){ const st=(data.invoices||[]).filter(v=>v.kind==='支払明細書'&&v.st==='発行'); if(st.length&&!bOk().length){ BT='hist'; st.forEach(v=>BOPEN[v.id]=true); } }
+  /* 月まとめだけの業者：開始日は、まだ出していない承認済みの一番古い日まで広げる */
+  if(BILL.vendor.whole){ const old=bOk().filter(x=>x.done_date<BF).map(x=>x.done_date).sort()[0]; if(old)BF=old; }
+  /* 読み直し（更新・画面に戻ったとき）では、外したチェックはそのまま。新しく承認された物件はチェック付きで足す */
+  const keep=SEL, seen=BSEEN; billSelReset(); if(keep)SEL=new Set([...SEL].filter(id=>keep.has(id)||!seen.has(id)));
+  BSEEN=new Set(bOk().map(x=>x.id)); drawBill();
+}
+function drawBill(){
+  if(!BILL)return;
+  const el=document.getElementById('blist'), V=BILL.vendor, invs=BILL.invoices||[], items=BILL.items||[], ok=bOk();
+  const need=invs.filter(v=>v.kind==='支払明細書'&&v.st==='発行').length;
+  document.getElementById('bseg').innerHTML=`<button type="button" data-bt="go" class="${BT==='go'?'on':''}">請求する${ok.length?`<em>${ok.length}</em>`:''}</button><button type="button" data-bt="hist" class="${BT==='hist'?'on':''}">履歴${need?`<em>${need}</em>`:''}</button>`;
+  if(BT==='hist'){ el.innerHTML=billHist(); billCta(); return; }
+  const mon=closeMonth(BTo,V.close), inR=ok.filter(bIn).sort((a,b)=>b.done_date.localeCompare(a.done_date)||String(a.prop).localeCompare(String(b.prop),'ja'));
+  const before=ok.filter(x=>x.done_date<BF), after=ok.filter(x=>x.done_date>BTo);
+  const pend=items.filter(x=>x.st!=='承認'), pSum=pend.reduce((a,x)=>a+bAmt(x),0);
+  let h=`<button type="button" class="brng" id="bRange"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      <span class="t"><b>${md(BF)} 〜 ${md(BTo)}</b><small>締日 ${md(BTo)} → ${mlab(mon)}分・支払予定 ${md(payDue(mon))}</small></span><span class="ch">変える</span></button>`;
+  if(V.whole)h+=`<div class="bnote"><span>会社の決まりで、締日までの承認済みは全部まとめて1枚にします（1件だけは出せません）。</span></div>`;
+  else if(before.length)h+=`<div class="bnote"><span>この期間より前に、まだ出していない物件が ${before.length}件あります（${md(before.map(x=>x.done_date).sort()[0])}〜）</span><button type="button" id="bBefore">含める</button></div>`;
+  if(inR.length){
+    const all=inR.every(x=>SEL.has(x.id));
+    h+=`<div class="blh"><span>この期間の承認済み ${inR.length}件${SEL.size&&SEL.size<inR.length?`（${SEL.size}件を選択）`:''}</span>${V.whole?'':`<button type="button" id="bAll">${all?'すべて外す':'すべて選ぶ'}</button>`}</div>
+      <div class="bcard">${inR.map(x=>{ const on=SEL.has(x.id); return `<button type="button" class="bit${on?' on':''}${V.whole?' lock':''}" data-bsel="${esc(x.id)}" aria-pressed="${on}">
+        <span class="ck">${on?'✓':''}</span><span class="p"><b>${esc(x.prop)}</b><small>${on?`${esc(x.kind||'')}・${md(x.done_date)} 完了${x.extra?` <span class="x">＋追加 ${yen(x.extra)}</span>`:''}`:'次の請求書にまわります'}</small></span><span class="a">${yen(bAmt(x))}</span></button>`; }).join('')}</div>`;
+  }else h+=`<div class="empty" style="padding:24px 0">${ok.length?'この期間に請求できる物件はありません。<br>期間の欄を押して、期間を変えてください。':'請求できる物件はまだありません。<br>完了報告を会社が承認すると、ここに出ます。'}</div>`;
+  if(after.length)h+=`<p class="hint" style="margin:10px 2px 0">締日より後に承認済みが ${after.length}件あります。次の請求書で出せます（今出すときは、期間の欄で締日を変えてください）。</p>`;
+  if(pend.length)h+=`<button type="button" class="bpend" id="bPend"><span>承認待ち・差し戻し ${pend.length}件（${yen(pSum)}）は、会社が承認するとここに入ります</span><b>見る ›</b></button>`;
+  el.innerHTML=h; billCta();
+}
+/* 下の帯：選んだ件数と金額、「○件で請求書を作る」 */
+function billCta(){
+  const c=document.getElementById('bcta'); const on=mode==='bill'&&BT==='go'&&BILL&&bOk().some(bIn);
+  c.hidden=!on; document.body.classList.toggle('ctaon',!!on); if(!on)return;
+  const its=bOk().filter(x=>bIn(x)&&SEL.has(x.id)), sub=its.reduce((a,x)=>a+bAmt(x),0), tax=bTax(sub), V=BILL.vendor;
+  document.getElementById('bctaL').textContent=its.length?(V.taxable?`${its.length}件・税込（小計 ${yen(sub)}＋税 ${yen(tax)}）`:`${its.length}件・消費税なし`):'請求する物件にチェックを入れてください';
+  document.getElementById('bctaT').textContent=its.length?yen(sub+tax):'';
+  const g=document.getElementById('bctaGo'); g.disabled=!its.length; g.textContent=its.length?`${its.length}件で請求書を作る`:'請求書を作る';
+}
+/* 履歴：出した請求書・届いた支払明細書（請求書ごと。押すと中の物件が開く）。物件名で探せる */
+function billHist(){
+  const invs=BILL.invoices||[], today=fmt(new Date()), q=BQ.trim();
+  const l=invs.map((v,i)=>({v,i})).filter(({v})=>!q||(v.items||[]).some(x=>String(x.prop||'').includes(q)));
+  let h=`<input type="search" class="bsearch" id="bq" placeholder="物件名で探す" value="${esc(BQ)}">`;
+  if(!invs.length)return h+'<div class="empty">出した請求書はまだありません</div>';
+  if(!l.length)return h+'<div class="empty">この物件名の請求書はありません</div>';
+  return h+l.map(({v,i})=>{ const stmt=v.kind==='支払明細書', due=payDue(v.month||''), its=v.items||[], open=!!q||BOPEN[v.id];
+    const [lab,cls]=v.st==='支払済'?['支払済み'+(v.paid_date?' '+md(v.paid_date):''),'ok']:stmt&&v.st==='発行'?['確認してください','ng']:[due?(due<today?'支払予定日 '+md(due)+'（過ぎています）':'支払予定 '+md(due)):'支払待ち','wait'];
+    return `<div class="binv"><button type="button" class="h" data-bopen="${esc(v.id)}"><span class="p"><b>${mlab(v.month||'')}分・${md(jDay(v.issued_at))} ${stmt?'支払明細書':'発行'}</b>
+        <small>${its.length}件　${esc((its[0]||{}).prop||'')}${its.length>1?' ほか':''}</small><span class="bst ${cls}">${esc(lab)}</span></span>
+        <span class="a">${yen(v.total)}<i>${open?'閉じる ⌃':'開く ⌄'}</i></span></button>
+      ${open?`<div class="sub">${its.map(x=>`<div class="r"><span>${esc(x.prop)} <small>${esc(x.kind||'')}・${md(x.done_date)}</small></span><span>${yen(bAmt(x))}</span></div>`).join('')}
+        <button type="button" data-doc="${i}">${stmt&&v.st==='発行'?'支払明細書を見て確認する':'請求書を見る・印刷する'}</button></div>`:''}</div>`; }).join('');
+}
+/* カレンダー：1回目のタップ＝開始日、2回目＝締日（間が塗られる）。3回目はまた開始日から */
+function calOpen(){ CAL={a:BF,b:BTo,ym:BTo.slice(0,7)}; calDraw(); document.getElementById('calm').hidden=false; }
+function calDraw(){
+  const V=BILL.vendor, ok=bOk(), wait=(BILL.items||[]).filter(x=>x.st==='報告済'), y=+CAL.ym.slice(0,4), m=+CAL.ym.slice(5,7), today=fmt(new Date());
+  const [p1a,p1b]=billLastEnded(), cm=closeMonth(today,V.close), [p2a,p2b]=closePeriod(cm,V.close);
+  const last=(BILL.invoices||[]).map(v=>v.period_to).filter(Boolean).sort().pop(), cont=last?yd(last,1):'';
+  const qk=[[p1a,p1b,mlab(closeMonth(p1b,V.close)).replace(/^\d+年/,'')+'締め'],[p2a,p2b,mlab(cm).replace(/^\d+年/,'')+'締め']];
+  const lastDay=new Date(y,m,0).getDate(), first=new Date(y,m-1,1).getDay();
+  const dOk={}, dW={}; ok.forEach(x=>dOk[x.done_date]=1); wait.forEach(x=>dW[x.done_date]=1);
+  let g=WD.map((w,i)=>`<div class="w${i===0?' su':i===6?' sa':''}">${w}</div>`).join('')+'<div class="pad"></div>'.repeat(first);
+  for(let d=1;d<=lastDay;d++){ const s=`${CAL.ym}-${String(d).padStart(2,'0')}`, A=CAL.a, B=CAL.b;
+    const c=['d']; if(s===A)c.push('s'); if(B&&s===B)c.push('e'); if(A&&B&&s>A&&s<B)c.push('in'); if(s===today)c.push('today');
+    if(A&&!B&&s===A)c.push('e');
+    g+=`<button type="button" class="${c.join(' ')}" data-cday="${s}"><span>${d}</span>${dOk[s]?'<i class="g"></i>':dW[s]?'<i class="a"></i>':''}</button>`; }
+  const its=CAL.b?ok.filter(x=>x.done_date>=CAL.a&&x.done_date<=CAL.b):[], sub=its.reduce((a,x)=>a+bAmt(x),0), mon=CAL.b?closeMonth(CAL.b,V.close):'';
+  document.getElementById('calBody').innerHTML=`<div class="bqk">${qk.map(([a,b,l])=>`<button type="button" data-cq="${a}|${b}" class="${CAL.a===a&&CAL.b===b?'on':''}">${l}</button>`).join('')}
+      <button type="button" data-cq="${cont}|${p1b>cont?p1b:fmt(new Date())}"${cont?'':' disabled'} class="${cont&&CAL.a===cont?'on':''}">前回の続きから</button></div>
+    <div class="bstep"><div class="${CAL.b?'':'on'}"><small>開始日</small><b>${md(CAL.a)}</b></div><div class="${CAL.b?'on':''}"><small>締日</small>${CAL.b?`<b>${md(CAL.b)}</b>`:'<b class="no">次にタップ</b>'}</div></div>
+    <div class="bcal"><div class="mh"><button type="button" data-cm="-1" aria-label="前の月">‹</button><span>${y}年${m}月</span><button type="button" data-cm="1" aria-label="次の月">›</button></div><div class="g">${g}</div></div>
+    <div class="bleg"><span><i style="background:var(--ok)"></i>請求できる物件</span><span><i style="background:#D39A1A"></i>承認待ち</span></div>
+    ${CAL.b?`<div class="bres"><span>請求できる ${its.length}件・支払予定 ${md(payDue(mon))}</span><b>${yen(sub+bTax(sub))}</b></div>`:'<div class="bres"><span>締日をタップしてください</span></div>'}`;
+  const okb=document.getElementById('calOk'); okb.disabled=!CAL.b; okb.textContent=CAL.b?'この期間にする':'締日を選んでください';
 }
 /* 請求書（業者が発行）／支払明細書（会社が発行）の書面 */
 function invoiceDoc(v,V){
   const stmt=v.kind==='支払明細書', items=v.items||[], AW='アンドワークス株式会社', vname=V.full||V.name||v.who;
   return `<h2>${stmt?'支払明細書':'請求書'}</h2>
     <div class="two"><div><b style="font-size:16px">${esc(stmt?vname+' 様':AW+' 御中')}</b><br>${mlab(v.month||'')}分（${md(v.period_from)}〜${md(v.period_to)}）</div>
-      <div style="text-align:right">発行日 ${md(String(v.issued_at||'').slice(0,10))}<br><b>${esc(stmt?AW:vname)}</b>${!stmt&&v.taxable&&v.inv?`<br>登録番号 ${esc(v.inv)}`:''}${stmt&&v.taxable&&v.inv?`<br>（貴社登録番号 ${esc(v.inv)}）`:''}</div></div>
+      <div style="text-align:right">発行日 ${md(jDay(v.issued_at))}<br><b>${esc(stmt?AW:vname)}</b>${!stmt&&v.taxable&&v.inv?`<br>登録番号 ${esc(v.inv)}`:''}${stmt&&v.taxable&&v.inv?`<br>（貴社登録番号 ${esc(v.inv)}）`:''}</div></div>
     <table><thead><tr><th>完了日</th><th>現場・内容</th><th class="r">金額（税抜）</th></tr></thead><tbody>
       ${items.map(x=>`<tr><td>${md(x.done_date)}</td><td>${esc(x.prop)}　${esc(x.kind||'')}${x.extra?`<br><small>うち追加 ${yen(x.extra)}：${esc(x.extra_note||'')}</small>`:''}</td><td class="r">${yen((+x.base||0)+(+x.extra||0))}</td></tr>`).join('')}
     </tbody></table>
@@ -808,8 +938,8 @@ function helpHtml(){
       <li><b>「完了報告」</b>を押し、完了日とコメントを入れて<b>「報告を送る」</b>を押します。</li>
       <li>追加の作業があったときは、<b>追加金額と理由</b>を入れてください。会社が確かめて、認めた分が金額に足されます。</li>
       <li>「差し戻し」と出たときは、理由を読んで、直してからもう一度送ります。</li></ol></div>
-    <div class="hsec"><h2><i>4</i>請求する</h2><ol class="hlist"><li>下の<b>「請求」</b>を押すと、会社が承認した完了報告が、締めの月ごとに並びます。</li>
-      <li>金額を確かめて<b>「この内容で請求書を作る」</b>を押すと、請求書ができて会社に届きます（金額は自動で入ります）。出した請求書には、支払予定日と「支払済み」が出ます。</li>
+    <div class="hsec"><h2><i>4</i>請求する</h2><ol class="hlist"><li>下の<b>「請求」</b>を押すと、会社が承認した完了報告が並びます。上の期間の欄を押すとカレンダーが開き、<b>1回目のタップで開始日、2回目のタップで締日</b>を選べます。</li>
+      <li>請求する物件にチェックを入れて（最初は全部に入っています。1件だけでも出せます）、下の<b>「○件で請求書を作る」</b>を押します。見本を確かめて<b>「請求書を出す」</b>を押すと、会社に届きます（金額は自動で入ります）。出した請求書は「履歴」に、支払予定日と「支払済み」が出ます。</li>
       <li>会社から<b>支払明細書</b>が届いたときは、中身を見て「確認した」を押します。</li></ol></div>
     <div class="hsec"><h2><i>?</i>困ったとき</h2><ul class="hlist"><li>新しい発注や変更が出てこないときは、右上の<b>「更新」</b>を押します。</li>
       <li>通知が来ないときは、携帯の「設定」で、このページ（業者ページ）の通知が<b>許可</b>になっているか確かめます。</li>
@@ -889,11 +1019,34 @@ document.addEventListener('click',async e=>{
     busy=true; const {data,error}=await sb.rpc('cancel_report',{p_token:token,p_proc:job.dataset.id}); busy=false;
     if(error||data!==true)alert('取り消せませんでした。会社に確認してください。'); load(); return; }
   /* 請求 */
-  const ib=e.target.closest('[data-issue]'); if(ib&&!busy){ const mon=ib.dataset.issue;
-    if(!confirm(mlab(mon)+'締めの請求書を発行しますか？\n承認済みの完了報告がまとまります。発行後は取り消せません（誤りは会社にご連絡ください）。'))return;
-    busy=true; ib.disabled=true; const {error}=await sb.rpc('issue_invoice',{p_token:token,p_month:mon}); busy=false;
-    if(error)alert('発行できませんでした：'+(/empty/.test(error.message)?'この月に請求できる完了報告がありません':error.message));
-    await loadBill(); loadAll(); if(!error)openDoc(0); return; }
+  /* 請求：請求する／履歴・期間（カレンダー）・選ぶ・見本・発行 */
+  const bt=e.target.closest('[data-bt]'); if(bt){ BT=bt.dataset.bt; drawBill(); window.scrollTo(0,0); return; }
+  if(e.target.closest('#bRange')){ calOpen(); return; }
+  if(e.target.closest('#bBefore')){ BF=bOk().filter(x=>x.done_date<BF).map(x=>x.done_date).sort()[0]||BF; billSelReset(); drawBill(); return; }
+  if(e.target.closest('#bAll')){ const inR=bOk().filter(bIn); if(inR.every(x=>SEL.has(x.id)))SEL.clear(); else inR.forEach(x=>SEL.add(x.id)); drawBill(); return; }
+  const bs=e.target.closest('[data-bsel]'); if(bs){ if(BILL.vendor.whole)return; const id=bs.dataset.bsel; SEL.has(id)?SEL.delete(id):SEL.add(id); drawBill(); return; }
+  if(e.target.closest('#bPend')){ CTAB='rep'; setMode('cases'); window.scrollTo(0,0); return; }
+  const bo=e.target.closest('[data-bopen]'); if(bo){ BOPEN[bo.dataset.bopen]=!BOPEN[bo.dataset.bopen]; drawBill(); return; }
+  const cd=e.target.closest('[data-cday]'); if(cd&&CAL){ const s=cd.dataset.cday; if(CAL.b||s<CAL.a){ CAL.a=s; CAL.b=''; } else CAL.b=s; calDraw(); return; }
+  const cm=e.target.closest('[data-cm]'); if(cm&&CAL){ const y=+CAL.ym.slice(0,4), m=+CAL.ym.slice(5,7)+(+cm.dataset.cm), d=new Date(y,m-1,1); CAL.ym=fmt(d).slice(0,7); calDraw(); return; }
+  const cq=e.target.closest('[data-cq]'); if(cq&&CAL&&!cq.disabled){ const [a,b]=cq.dataset.cq.split('|'); CAL.a=a; CAL.b=b; CAL.ym=b.slice(0,7); calDraw(); return; }
+  if(e.target.id==='calClose'){ document.getElementById('calm').hidden=true; CAL=null; return; }
+  if(e.target.id==='calOk'&&CAL&&CAL.b){ BF=CAL.a; BTo=CAL.b; CAL=null; document.getElementById('calm').hidden=true;
+    if(BILL.vendor.whole){ const old=bOk().filter(x=>x.done_date<BF).map(x=>x.done_date).sort()[0]; if(old)BF=old; }
+    billSelReset(); drawBill(); return; }
+  if(e.target.id==='bctaGo'){ const V=BILL.vendor, its=bOk().filter(x=>bIn(x)&&SEL.has(x.id)).sort((a,b)=>a.done_date.localeCompare(b.done_date)); if(!its.length)return;
+    const sub=its.reduce((a,x)=>a+bAmt(x),0), tax=bTax(sub), mon=closeMonth(BTo,V.close);
+    document.getElementById('preBody').innerHTML=invoiceDoc({kind:'請求書',month:mon,period_from:BF,period_to:BTo,items:its,subtotal:sub,tax,total:sub+tax,taxable:V.taxable,inv:V.inv||'',issued_at:fmt(new Date())},V);
+    document.getElementById('preFacts').innerHTML=`<div><span>載せる物件</span><b>${its.length}件</b></div><div><span>支払予定日</span><b>${md(payDue(mon))}</b></div><div><span>出したあと</span><b>取り消しは会社に連絡</b></div>`;
+    document.getElementById('prem').hidden=false; return; }
+  if(e.target.id==='preBack'){ document.getElementById('prem').hidden=true; return; }
+  if(e.target.id==='preGo'&&!busy){ const ids=bOk().filter(x=>bIn(x)&&SEL.has(x.id)).map(x=>x.id); const btn=e.target;
+    busy=true; btn.disabled=true; btn.textContent='送っています…';
+    const {error}=await sb.rpc('issue_invoice_pick',{p_token:token,p_from:BF,p_to:BTo,p_reports:ids}); busy=false; btn.disabled=false; btn.textContent='請求書を出す';
+    if(error){ const m=error.message||''; alert('出せませんでした：'+(/empty|changed/.test(m)?'選んだ物件の中に、もう請求できないものがあります。画面を新しくしてから選び直してください':/whole/.test(m)?'締日までの承認済みを全部載せてください（会社の決まりで、月まとめで請求します）':/range/.test(m)?'期間の選び方が正しくありません':m)); await loadBill(); document.getElementById('prem').hidden=true; return; }
+    document.getElementById('prem').hidden=true; BT='hist'; BQ=''; SEL=null;   /* 出したあとは、残りの物件に全部チェックを入れ直す */
+    await loadBill(); loadAll();
+    const v0=(BILL.invoices||[])[0]; if(v0)BOPEN[v0.id]=true; drawBill(); openDoc(0); return; }
   const db2=e.target.closest('[data-doc]'); if(db2){ openDoc(+db2.dataset.doc); return; }
   if(e.target.id==='docClose'){ document.getElementById('docm').hidden=true; document.getElementById('docPrint').hidden=false; return; }
   const infb=e.target.closest('[data-info]'); if(infb){ openInfo(infb.dataset.info); return; }
@@ -902,7 +1055,8 @@ document.addEventListener('click',async e=>{
     if(error||data!==true)alert('記録できませんでした。会社に確認してください。'); document.getElementById('docm').hidden=true; loadBill(); return; }
   const t=e.target.closest('[data-r]'); if(t){ range=t.dataset.r; document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b===t)); load(); return; }
 });
-document.addEventListener('input',e=>{ if(e.target.id==='cq'){ CQ=e.target.value; drawAll(); } });
+document.addEventListener('input',e=>{ if(e.target.id==='cq'){ CQ=e.target.value; drawAll(); }
+  if(e.target.id==='bq'){ BQ=e.target.value; const pos=e.target.selectionStart; drawBill(); const q=document.getElementById('bq'); if(q){ q.focus(); try{ q.setSelectionRange(pos,pos); }catch(x){} } } });
 function psAdd(fs){
   if(!PS||!fs.length)return;
   const ph=PHASED.indexOf(PS.cat)>=0?PS.phase:'';

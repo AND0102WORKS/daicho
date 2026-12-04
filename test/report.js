@@ -82,8 +82,8 @@ const ok=(name,cond,extra)=>{ console.log((cond?'OK  ':'NG  ')+name+(extra!==und
   // 3) 業者ページで請求書を発行
   await v.goto('http://localhost:8787/me.html?t='+VT); await v.waitForTimeout(1500);
   await v.click('[data-m="bill"]'); await v.waitForTimeout(1000);
-  ok('請求に承認済みが出る',(await v.textContent('#blist')).includes('請求できる金額'));
-  await v.click('[data-issue]'); await v.waitForTimeout(1500);
+  ok('請求に承認済みが出る',(await v.textContent('#blist')).includes('この期間の承認済み 1件')&&(await v.textContent('#bctaGo')).includes('1件で請求書を作る'));
+  await v.click('#bctaGo'); await v.waitForTimeout(400); await v.click('#preGo'); await v.waitForTimeout(1500);
   const inv=(await q("select * from invoices where who='長沼俊介'"))[0];
   ok('請求書ができた（23,000＋消費税2,300）',inv&&inv.kind==='請求書'&&inv.subtotal===23000&&inv.tax===2300&&inv.total===25300,inv&&{sub:inv.subtotal,tax:inv.tax,total:inv.total});
   ok('請求書の書面が開く',(await v.textContent('#docBody')).includes('25,300'));
