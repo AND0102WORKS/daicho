@@ -1065,6 +1065,7 @@ alter table clients add column if not exists addr text default '';
 alter table clients add column if not exists pay_m int;
 alter table clients add column if not exists pay_d int;
 alter table clients add column if not exists tpls jsonb default '[]';   -- [{id,title,body,always}]
+alter table clients add column if not exists read_rule jsonb;   -- 発注書の読み方：{cols:{見出しの文字:種類},note:指示メモ,at}。足すだけ
 
 -- 2026-11-27 発注を業者に知らせる（携帯の通知・メール）
 --  ・vendor_push：業者ページで「通知を受け取る」を押した端末。書き込みは業者のリンク（vendors.token）で確かめる関数だけ

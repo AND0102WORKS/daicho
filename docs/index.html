@@ -490,7 +490,7 @@ table.ln th.gs,table.ln th.gc,table.ln th.gp,table.ln tr.sumrow td.gs,table.ln t
 table.ln tr.gh th.gs{box-shadow:inset 0 3px 0 #5B8DB8;color:#2F5F8A;font-weight:700}
 table.ln tr.gh th.gc{box-shadow:inset 0 3px 0 #C9963B;color:#8A6417;font-weight:700}
 table.ln tr.gh th.gp{box-shadow:inset 0 3px 0 #4E9A6E;color:#1F6B45;font-weight:700}
-table.ln tr.ghead .btn.primary,.obot #applyPrice.primary,label.btn.primary:has(#pdfFile){background:var(--card);color:var(--acc);border-color:var(--acc)}
+table.ln tr.ghead .btn.primary,.obot #applyPrice.primary,#pdfOpen.primary{background:var(--card);color:var(--acc);border-color:var(--acc)}
 table.ln tr.gh th{text-align:center;font-size:11.5px;padding:3px 4px;border-bottom:0}
 table.ln td.ro{color:var(--sub)}
 .mtimp td{font-size:12px;padding:3px 6px;vertical-align:middle}.mtimp tr.un td{background:var(--warn-bg)}.mtimp tr.sk td{color:var(--sub)}
@@ -556,6 +556,9 @@ tr.badln td{background:#fff1ef}td .dng{display:block;color:#b3261e;font-size:10.
 .fg .fromdoc input,.fg .fromdoc select{border-left:3px solid #8FB8A4}.fg .fromdoc .fl::after{content:'書類から';margin-left:6px;font-size:10.5px;color:var(--sub);font-weight:400}
 .ncdone{background:var(--card2)}.ncdone .btn{margin-left:8px}.ncw{border:1px solid #E6D9A8;background:#FBF7E8;border-radius:8px;padding:7px 10px;margin-top:8px;font-size:12.5px}.ncw .btn{margin-left:6px}.nclines{display:block;margin-top:10px;font-size:12.5px}.nclines small{display:block;color:var(--sub);margin-left:20px}
 .nctext{white-space:pre-wrap;font-size:12px;padding:10px;margin:0}.ncsheet{border-collapse:collapse;font-size:11.5px}.ncsheet td{border:1px solid #E3E6E8;padding:2px 5px;white-space:nowrap}
+.pcol{border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:0 0 10px;font-size:12.5px}.pch{display:flex;align-items:center;gap:8px}.pch>span{color:var(--sub)}.pcw{color:var(--warn)}.pcmemo{margin-top:4px;color:var(--ink,#22303A)}
+.pcw2{overflow:auto;margin-top:8px;max-height:220px}.pcw2 table{border-collapse:collapse;font-size:12px}.pcw2 th,.pcw2 td{border:1px solid #E3E6E8;padding:3px 6px;white-space:nowrap;text-align:left}.pcw2 tr.hd td{background:var(--card2);font-weight:700}.pcw2 select{height:26px;font-size:11.5px;color:var(--sub);width:auto;min-width:0;max-width:108px;padding:0 18px 0 4px}.pcw2 td{max-width:120px;overflow:hidden;text-overflow:ellipsis}.pcw2 select.on{color:var(--acc);border-color:var(--acc);font-weight:700}
+.pcsv{display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap}.pcnt{display:flex;gap:6px;align-items:center;flex:1}.pcnt input{flex:1;height:28px}.pcnote{border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-top:10px;font-size:12.5px;background:var(--card2)}.pcnote small{color:var(--sub)}.padrop{padding:26px 16px;text-align:center;display:flex;flex-direction:column;align-items:center}
 .pdfmeta{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--card2);font-size:12.5px}
 .pdfmeta label{display:flex;align-items:center;gap:6px;margin-top:5px}.pdfmeta label .li{flex:1;height:28px}.pdfmeta small{color:var(--sub);white-space:nowrap}
 .askits{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;font-size:12.5px;line-height:1.6;max-height:180px;overflow:auto}.askits b{display:block;margin-bottom:2px}
@@ -649,8 +652,8 @@ const TABLES={
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
   vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole'],
           map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
-  clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls','own'],
-          map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d'}, dates:[], bools:['own']},
+  clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls','own','read_rule'],
+          map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d',readRule:'read_rule'}, dates:[], bools:['own']},
   prices:{cols:['id','org','name','alias','kind','unit','price','sell','who','client','memo'], map:{}, dates:[], bools:[]},
   /* 完了報告（業者ページから出る）。スタッフは承認・差し戻しだけ書く */
   reports:{cols:['id','org','proc_id','case_id','who','done_date','note','base','extra','extra_note','photos','st','reply','approved_at','invoice_id'],
@@ -1849,7 +1852,7 @@ function inboxSheet(){
   /* 発注書を読み取ったら、その依頼をふつうの「発注書が届いている」行に描き直す（まだデータベースには書かない。取り込むときに書く） */
   const redraw=i=>{ const bx=el.querySelector(`.ibx[data-i="${i}"]`); if(!bx)return; const t=document.createElement('div'); t.innerHTML=card(rows[i],i); bx.replaceWith(t.firstElementChild); sum(); };
   const readInto=(i,f)=>{ if(!f)return; const r=rows[i];
-    readPdfFile(null,f,{title:`${inboxProp(r)}（${r.client||''}）の発注書`,onOk:ls=>{
+    readPdfFile(null,f,{title:`${inboxProp(r)}（${r.client||''}）の発注書`,client:r.client||'',onOk:ls=>{
       const pl=ls.map(l=>({place:l.spec||'',name:l.name,qty:+l.qty||0,unit:l.unit||'式',price:Math.round(+l.sell||0),memo:l.memo||''}));
       const net=pl.reduce((a,l)=>a+Math.round(l.qty*l.price),0);
       if(!pl.length||!net){ toast('明細を読み取れなかったので入れていない'); return; }
@@ -2063,13 +2066,18 @@ const PCOL={no:/^(No\.?|NO\.?|№|番号|項番?|#)$/,skip:/負担|チェック|
    (1) 表（見出しの行に 名称・数量・単価 など）→ 列の位置で読む。折り返した名称・備考は、近い方の行につなぐ
    (2) 箇条書き（・項目　¥金額）→ ¥ の付いた行を明細にする。金額が次の行にあるときは、前の項目名とつなぐ
    (3) どちらでもない → 文字と数字が並ぶ行として読む */
-function pdfToLines(rows){
-  const isHead=r=>{ const hit={}; let n=0; r.forEach(c=>{ let kk=''; if(c.t.length<=10)for(const k in PCOL){ if(PCOL[k].test(c.t)){ kk=k; break; } }
-      if(!kk){ if(c.t.length>10||!isNaN(pnum(c.t)))return; kk='other'; }
-      const one=['spec','memo','other','skip'].indexOf(kk)<0; if(one&&hit[kk])return; hit[one?kk:kk+'#'+(n++)]={k:kk,a:c.x,b:c.x+c.w}; });
-    return hit.name!=null&&(hit.qty!=null||hit.price!=null||hit.amt!=null)?hit:null; };
+/* 見出しの行か：名称と、数量・単価・金額のどれかがある行。列ごとの種類を返す */
+const pcolKind=t=>{ if(t.length<=10)for(const k in PCOL){ if(PCOL[k].test(t))return k; } return (t.length>10||!isNaN(pnum(t)))?'':'other'; };
+function pdfIsHead(r){ const hit={}; let n=0; r.forEach(c=>{ const kk=pcolKind(c.t); if(!kk)return;
+    const one=['spec','memo','other','skip'].indexOf(kk)<0; if(one&&hit[kk])return; hit[one?kk:kk+'#'+(n++)]={k:kk,a:c.x,b:c.x+c.w}; });
+  return hit.name!=null&&(hit.qty!=null||hit.price!=null||hit.amt!=null)?hit:null; }
+/* force＝人が決めた読み方 {hi:見出しの行, map:{列の番号:種類}}（「読む列」で選んだもの・依頼元ごとに覚えたもの） */
+function pdfToLines(rows,force){
+  const isHead=pdfIsHead;
   let hi=-1, cols=null;
-  rows.forEach((r,i)=>{ if(hi>=0)return; const h=isHead(r); if(h){ hi=i; cols=h; } });
+  if(force&&rows[force.hi]){ hi=force.hi; cols={}; let n=0; rows[hi].forEach((c,i)=>{ let k=force.map[i]||'skip'; const one=['spec','memo','skip','other'].indexOf(k)<0; if(one&&cols[k])k='skip';
+      cols[one?k:k+'#'+(n++)]={k,a:c.x,b:c.x+c.w}; }); }
+  else rows.forEach((r,i)=>{ if(hi>=0)return; const h=isHead(r); if(h){ hi=i; cols=h; } });
   /* 列の幅：見出しの文字の幅から始めて、その下の行の文字（見出しと重なるもの）で広げる。左寄せ・右寄せのどちらの表でも列が分かる */
   const ov=(c,g)=>Math.min(c.x+c.w,g.b)-Math.max(c.x,g.a);
   if(cols){ for(let pass=0;pass<2;pass++)rows.slice(hi+1).forEach(r=>r.forEach(c=>{ const ks=Object.keys(cols).filter(k=>ov(c,cols[k])>0);
@@ -2093,7 +2101,7 @@ function pdfToLines(rows){
         else pend.forEach(p=>attach(prev,p.o,false)); }
       pend=[]; };
     for(const r of rows.slice(hi+1)){
-      if(isHead(r)){ dead=false; miss=0; continue; }   /* 次のページでもう一度出る見出し */
+      if(isHead(r)||(force&&r.length>1&&r.map(c=>c.t).join('|')===rows[hi].map(c=>c.t).join('|'))){ dead=false; miss=0; continue; }   /* 次のページでもう一度出る見出し */
       const first=r.map(c=>c.t).join('').replace(/\s/g,'');
       if(STOP.test(first)){ if(/^値引/.test(first)){ const v=lastNum(r); if(!isNaN(v)&&v)skipped.push({t:'値引',v:-Math.abs(v)}); }
         if(out.length){ flush(null); dead=true; } continue; }
@@ -2140,7 +2148,13 @@ function pdfToLines(rows){
       }
     }
   }
-  return {lines:out.filter(l=>l.name),header:hi>=0,meta:Object.assign(docMeta(rows),{tot:docTotal(rows),skipped})};
+  let tot=docTotal(rows);
+  /* 人が読む列を決めたとき：合計の行の、金額の列の数字を書類の合計にする（金額の列がいくつもある書類で、別の列の合計と比べないように） */
+  if(force&&cols){ const ak=Object.keys(cols).find(k=>cols[k].k==='amt'); if(ak){ const g=cols[ak], t2={};
+    rows.slice(hi+1).forEach(r=>{ const tx=r.map(c=>c.t).join('').replace(/\s/g,''), k=/^(小計|税抜)/.test(tx)?'sub':/^(合計|総合計|総額)/.test(tx)?'total':''; if(!k||t2[k]!=null)return;
+      const c=r.find(c=>ov(c,g)>0&&!isNaN(pnum(c.t))); if(c)t2[k]=pnum(c.t); });
+    if(t2.sub!=null||t2.total!=null)tot=t2; } }
+  return {lines:out.filter(l=>l.name),header:hi>=0,meta:Object.assign(docMeta(rows),{tot,skipped})};
 }
 /* 書類に書いてある合計：小計（税抜）・消費税・合計（税込）。読み取った明細の合計と見比べるために使う */
 function docTotal(rows){
@@ -2169,6 +2183,45 @@ function docMeta(rows){
   ['want','kisan','madori'].forEach(k=>{ if(!m[k])delete m[k]; }); delete m.room;
   return m;
 }
+/* ---- 読む列（依頼元ごとの読み方）----
+   表の見出しに単価・金額らしい列がいくつもある書類（例：オーナー向け・入居者向け・管理会社向けの単価が並ぶ Excel）は、どの列を読むかを人が選ぶ。
+   選んだ読み方は顧客ごとに覚えて（顧客の read_rule）、次からその依頼元の書類は同じ読み方で読む。人への指示メモも一緒に残す。AI には渡さない */
+const PKIND=[['skip','読まない'],['name','名称'],['spec','場所'],['qty','数量'],['unit','単位'],['price','単価'],['amt','金額'],['cprice','原価の単価'],['camt','原価の金額'],['memo','備考'],['other','備考（文字だけ）']];
+const PKN=k=>(PKIND.find(x=>x[0]===k)||['',''])[1];
+/* 見出しの行と、見出しから自動で決めた列の種類 */
+function readHead(rows){
+  const hi=rows.findIndex(r=>pdfIsHead(r)); if(hi<0)return null;
+  const map={}, seen={}; rows[hi].forEach((c,i)=>{ let k=pcolKind(c.t)||'skip'; if(['no','mat','kindx'].indexOf(k)>=0)k='skip';
+    if(['spec','memo','other','skip'].indexOf(k)<0){ if(seen[k])k='skip'; seen[k]=1; } map[i]=k; });
+  const amb=rows[hi].filter(c=>/単\s*[価佃]|金\s*[額頷]|価格|負担|請求|販売|総額/.test(c.t)).length;
+  return {hi,map,amb};
+}
+/* 覚えた読み方を、この書類に当てる：覚えた見出しの文字が半分以上ある行を見出しにする */
+function ruleForce(rows,rule){
+  const ks=rule&&rule.cols?Object.keys(rule.cols):[]; if(ks.length<2)return null;
+  let best=-1, bs=0; rows.forEach((r,i)=>{ const n=r.filter(c=>rule.cols[c.t]!=null).length; if(n>bs){ bs=n; best=i; } });
+  if(best<0||bs<Math.max(2,Math.ceil(ks.length/2)))return null;
+  const map={}; rows[best].forEach((c,i)=>{ map[i]=rule.cols[c.t]||'skip'; }); return {hi:best,map};
+}
+const clientRec=name=>(DB.clients||[]).find(x=>x.name===name);
+const ruleText=rule=>{ if(!rule||!rule.cols)return ''; const pick=['name','qty','price','amt','cprice'].map(k=>{ const h=Object.keys(rule.cols).filter(t=>rule.cols[t]===k); return h.length?`${PKN(k)}＝「${h.join('・')}」`:''; }).filter(Boolean); return pick.join('　'); };
+/* 「発注書を読み取る」の窓：真ん中に出して、ファイルを落とすか選ぶ。その依頼元の読み方と指示メモを上に出す */
+function pdfAsk(cid){
+  const c=DB.cases.find(x=>x.id===cid)||{}, cl=clientRec(c.client), rule=cl&&cl.readRule;
+  const el=document.createElement('div'); el.className='ask'; el.id='pdfAskW';
+  el.innerHTML=`<div class="dlg" style="max-width:560px"><h4>発注書・見積書を読み取る　<span class="note" style="margin:0;font-weight:400">${esc(c.prop||'')}</span></h4>
+    <div class="ncread padrop" id="paDrop"><b>ここにファイルを落とす</b><span class="note" style="margin:2px 0 8px">PDF・写真・Excel（xlsx・xls・csv）。依頼元の発注書・見積書、業者の見積。読んだ内容は確認の画面で直してから取り込む。<b>どこにも送らない。</b></span>
+      <label class="btn small" style="cursor:pointer">ファイルを選ぶ<input type="file" id="pdfFile" accept="application/pdf,image/*,.xlsx,.xlsm,.xls,.csv" hidden></label></div>
+    ${cl?`<div class="pcnote"><b>${esc(cl.name)} の読み方</b>${rule&&(rule.cols||rule.note)?`${rule.cols?`<div>${esc(ruleText(rule))}</div>`:''}${rule.note?`<div class="pcmemo">指示：${esc(rule.note)}</div>`:''}<small>読んだあとの「読む列」で変えられる</small>`
+      :'<div class="note" style="margin:2px 0 0">まだ決めていない。単価の列がいくつもある書類は、読んだあとの「読む列」で選ぶと、次からこの依頼元は同じ読み方で読む。</div>'}</div>`:''}
+    <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button></div></div>`;
+  document.body.appendChild(el);
+  const go=f=>{ if(!f)return; el.remove(); readPdfFile(cid,f); };
+  el.addEventListener('click',e=>{ if(e.target.id==='askNo')el.remove(); });
+  el.addEventListener('change',e=>{ if(e.target.id==='pdfFile'){ const f=e.target.files&&e.target.files[0]; e.stopPropagation(); go(f); } });
+  el.addEventListener('dragover',e=>{ e.preventDefault(); el.querySelector('#paDrop').classList.add('on'); });
+  el.addEventListener('drop',e=>{ const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; e.preventDefault(); e.stopPropagation(); go(f); });
+}
 /* 発注書・見積書のファイルを読む：PDF（文字入り／スキャン）・写真・Excel・CSV */
 async function readPdfFile(cid,file,opt){
   if(!file)return;
@@ -2184,18 +2237,33 @@ async function readPdfFile(cid,file,opt){
   }catch(e){ box.remove(); toast('読み取れなかった：'+(e&&e.message||e)); return; }
   box.remove();
   if(!rows.length){ pdfConfirm(cid,file.name,[],'scan',null,opt); return; }
-  const r=pdfToLines(rows); pdfConfirm(cid,file.name,r.lines,!r.lines.length?'none':ocr?'ocr':r.header?'':'nohead',r.meta,opt);
+  /* その依頼元の読み方（前に人が決めたもの）があれば、それで読む */
+  const cn=(opt&&opt.client)||((DB.cases.find(x=>x.id===cid)||{}).client)||'', cl=clientRec(cn), force=cl&&cl.readRule?ruleForce(rows,cl.readRule):null;
+  const r=pdfToLines(rows,force||undefined); pdfConfirm(cid,file.name,r.lines,!r.lines.length?'none':ocr?'ocr':r.header?'':'nohead',r.meta,Object.assign({},opt||{},{rows,force,client:cl?cl.name:''}));
 }
 /* 確認の画面：読み取った行を直して、取り込む行にチェック。販売（依頼元の発注書・見積書）として入れるか、原価（業者の見積）として入れるか */
 function pdfConfirm(cid,fname,lines,warn,meta,opt){
   /* opt.onOk があるとき：案件の明細には入れず、読み取った行を渡す（届いた依頼に発注書を入れるとき。販売の単価だけ） */
-  const el=document.createElement('div'); el.className='ask'; let as='sell'; const cb=opt&&opt.onOk, both=!cb&&lines.some(l=>l.cprice!=null);
+  const el=document.createElement('div'); el.className='ask'; let as='sell'; const cb=opt&&opt.onOk; let both=!cb&&lines.some(l=>l.cprice!=null);
+  /* 読む列：表の見出しがある書類だけ。単価・金額らしい列が3つ以上あるときは、最初から開いて選んでもらう */
+  const PR=opt&&opt.rows, hd0=PR?readHead(PR):null; let force=opt&&opt.force?opt.force:(hd0?{hi:hd0.hi,map:Object.assign({},hd0.map)}:null);
+  const pcl=opt&&opt.client?clientRec(opt.client):null; let pcOpen=!!(hd0&&!(opt&&opt.force)&&hd0.amb>=3), pcDirty=false, pcNote=pcl&&pcl.readRule&&pcl.readRule.note||'', pcSave=true;
+  const colBar=()=>{ if(!force||!PR[force.hi])return ''; const H=PR[force.hi], used=opt.force&&!pcDirty, amb=hd0?hd0.amb:0;
+    const samp=PR.slice(force.hi+1).filter(r=>!pdfIsHead(r)).slice(0,3).map(r=>{ const o=H.map(()=>''); r.forEach(c=>{ let bi=0,bd=1e9; H.forEach((h,i)=>{ const d=Math.abs((c.x+c.w/2)-(h.x+h.w/2)); if(d<bd){bd=d;bi=i;} }); o[bi]=o[bi]?o[bi]+' '+c.t:c.t; }); return o; });
+    const pick=['name','qty','price','amt'].map(k=>{ const i=Object.keys(force.map).find(i=>force.map[i]===k); return i!=null&&H[i]?`${PKN(k)}＝「${esc(H[i].t)}」`:''; }).filter(Boolean).join('　');
+    return `<div class="pcol${pcOpen?' open':''}"><div class="pch"><b>読む列</b><span>${used?`${esc(pcl.name)} の読み方（前に決めたもの）で読んだ`:pcDirty?'選んだ列で読み直した':amb>=3?`<b class="pcw">単価・金額らしい列が ${amb}つある。どの列を読むか選んでください</b>`:'見出しから決めた'}　${pick}</span><span class="grow"></span><button class="btn small" id="pcTg">${pcOpen?'たたむ':'読む列を変える'}</button></div>
+      ${pcl&&pcl.readRule&&pcl.readRule.note&&!pcOpen?`<div class="pcmemo">指示：${esc(pcl.readRule.note)}</div>`:''}
+      ${pcOpen?`<div class="pcw2"><table><thead><tr>${H.map((c,i)=>`<th><select data-pc="${i}" class="${['skip','other'].indexOf(force.map[i]||'skip')<0?'on':''}">${PKIND.map(([k,l])=>`<option value="${k}"${(force.map[i]||'skip')===k?' selected':''}>${l}</option>`).join('')}</select></th>`).join('')}</tr>
+        <tr class="hd">${H.map(c=>`<td>${esc(c.t)}</td>`).join('')}</tr></thead><tbody>${samp.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        ${pcl?`<div class="pcsv"><label><input type="checkbox" id="pcSave" ${pcSave?'checked':''}> ${esc(pcl.name)} の書類は、次からこの読み方で読む</label>
+          <label class="pcnt">指示メモ<input type="text" id="pcNote" value="${esc(pcNote)}" placeholder="例：単価は「管理会社 販売単価」の列。オーナー・入居者の列は読まない"></label></div>`:''}`:''}</div>`; };
+
   if(cb)meta=meta?{tot:meta.tot,skipped:meta.skipped}:meta;   /* 案件の情報（住所・鍵など）は、くっつけたあとで入れる */
   /* 書類から読んだ案件の情報。案件の欄が空のものだけ、最初からチェックを入れる */
   const cs=DB.cases.find(x=>x.id===cid)||{}, ML=[['addr','住所','addr'],['key','鍵情報','keyInfo'],['madori','間取り','madori'],['want','完了希望日','want'],['kisan','起算日','kisan']];
   const mrows=ML.filter(([k])=>meta&&meta[k]&&typeof meta[k]==='string').map(([k,l,f])=>({k,l,f,v:meta[k],on:!cs[f]&&meta[k]!==cs[f],cur:cs[f]||''}));
   const sum=()=>lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.price||0)),0);
-  const dt=(meta&&meta.tot)||{}, csum=()=>lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.cprice||0)),0);
+  let dt=(meta&&meta.tot)||{}; const csum=()=>lines.filter(l=>!l.off).reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.cprice||0)),0);
   /* 書類の合計と違うとき、どこが違うのかの手がかり：
      ① 書類の金額と、数量×単価が合わない行　② チェックを外した行　③ 明細に入れなかった行（値引・名称の無い行） */
   const lamt=l=>Math.round((+l.qty||0)*(+l.price||0)), isBad=l=>!l.off&&l.damt!=null&&lamt(l)!==l.damt;
@@ -2214,7 +2282,7 @@ function pdfConfirm(cid,fname,lines,warn,meta,opt){
       <div class="grow"></div>${same===true?`<div class="ok">書類の合計と合っている<small>書類：${yen(ref!=null?ref:dt.total)}${ref==null?'':'（税抜）'}</small></div>`
         :same===false?`<div class="ng">書類の合計と違う<small>書類：${yen(ref!=null?ref:dt.total)}${ref!=null?'（税抜）':''}　差 ${yen(v-(ref!=null?ref:dt.total))}</small></div>`
         :`<div class="na"><small>書類から合計を読めなかった。元の書類と見比べてください</small></div>`}</div>${same===false?whyBox(v-(ref!=null?ref:(Math.abs(dt.total-v)<=Math.abs(dt.total-v-tax)?dt.total:dt.total-tax))):lines.some(isBad)?whyBox(0).replace('（読み取り − 書類 ＝ ¥0）',''):''}`; };
-  const draw=()=>{ el.innerHTML=`<div class="dlg ested"><h4>${cb&&opt.title?esc(opt.title):'読み取った明細'}　<span class="note" style="margin:0;font-weight:400">${esc(fname)}</span></h4>${totBox()}
+  const draw=()=>{ el.innerHTML=`<div class="dlg ested"><h4>${cb&&opt.title?esc(opt.title):'読み取った明細'}　<span class="note" style="margin:0;font-weight:400">${esc(fname)}</span></h4>${colBar()}${totBox()}
     ${warn==='scan'||warn==='none'?`<p class="note" style="color:var(--warn);margin:0 0 8px">${warn==='scan'?'文字を読み取れなかった。':'文字は読めたが、明細の行（名称と数量・金額が並ぶ行）を見つけられなかった。'}写真のときは、明るい所で、表をまっすぐ大きく写すと読みやすい。「貼り付けて取り込む」か、1行ずつ入れることもできる。</p>`
       :warn==='ocr'?`<p class="note" style="color:var(--warn);margin:0 0 8px">写真・スキャンから文字を読んだ（OCR）。読み違いが出やすいので、名称・数量・単価を元の書類と見比べて、直してから取り込んでください。</p>`
       :warn==='nohead'?`<p class="note" style="color:var(--warn);margin:0 0 8px">表の見出し（名称・数量・単価 など）が見つからなかったので、文字と数字の並びから読んだ。違う所を直してから取り込んでください。</p>`
@@ -2232,10 +2300,15 @@ function pdfConfirm(cid,fname,lines,warn,meta,opt){
       ${mrows.map((x,i)=>`<label><input type="checkbox" data-mi="${i}" ${x.on?'checked':''}> ${x.l}：<input type="text" class="li" data-mv="${i}" value="${esc(x.v)}">${x.cur?`<small>今の値：${esc(x.cur)}</small>`:'<small>今は未入力</small>'}</label>`).join('')}</div>`:''}
     <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button>${lines.length||mrows.length?`<button class="btn small primary" id="askYes">この内容で取り込む</button>`:''}</div></div>`; };
   el.addEventListener('change',e=>{ const t=e.target; if(t.name==='pdfas'){ as=t.value; return; }
+    if(t.dataset.pc!=null){ force.map[+t.dataset.pc]=t.value; pcDirty=true; const r=pdfToLines(PR,force); lines=r.lines; dt=r.meta.tot||{}; if(meta)meta.skipped=r.meta.skipped; both=!cb&&lines.some(l=>l.cprice!=null); draw(); return; }
+    if(t.id==='pcSave'){ pcSave=t.checked; return; } if(t.id==='pcNote'){ pcNote=t.value.trim(); return; }
     if(t.dataset.mi!=null){ mrows[+t.dataset.mi].on=t.checked; return; } if(t.dataset.mv!=null){ mrows[+t.dataset.mv].v=t.value.trim(); return; }
     const tr=t.closest('[data-i]'); if(!tr||!t.dataset.pf)return; const l=lines[+tr.dataset.i], f=t.dataset.pf;
     if(f==='on')l.off=!t.checked; else l[f]=(f==='qty'||f==='price'||f==='cprice')?(+t.value||0):t.value; if(f==='on'||f==='qty'||f==='price'||f==='cprice')draw(); });
   el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); return; }
+    if(e.target.id==='pcTg'){ pcOpen=!pcOpen; draw(); return; }
+    if(e.target.id==='askYes'&&pcl&&pcSave&&(pcDirty||pcNote!==((pcl.readRule&&pcl.readRule.note)||''))){   /* 選んだ読み方と指示メモを、その依頼元に覚える */
+      const cols={}; PR[force.hi].forEach((c,i)=>{ if(c.t)cols[c.t]=force.map[i]||'skip'; }); pcl.readRule={cols:pcDirty||!(pcl.readRule&&pcl.readRule.cols)?cols:pcl.readRule.cols,note:pcNote,at:fmtD(new Date())}; save(); }
     if(e.target.id==='askYes'){ const rows=lines.filter(l=>!l.off&&l.name).map(l=>Object.assign({name:l.name,spec:l.spec,qty:l.qty,unit:l.unit,memo:l.memo,src:'PDF'},both?{sell:l.price,price:+l.cprice||0}:{[as]:l.price}));
       const ms=mrows.filter(x=>x.on&&x.v);
       if(cb){ el.remove(); cb(rows); return; }
@@ -2531,7 +2604,7 @@ function orderPanel(c){
     <span class="mseg" title="表の形を切り替える">${[['見積','見積を作る（販売と原価の見込み）'],['発注','発注する（原価・区分・発注先）'],['まとめ','まとめ（見るだけ）']].map(([k,t])=>
       `<button type="button" class="${oMode===k?'on':''}" data-omode="${k}" title="${t}">${k}</button>`).join('')}</span>
     ${po.length?`<button class="btn small ${poLinesOf(c.id).length?'':'primary'}" id="impPO">${poLinesOf(c.id).length?'依頼元の発注書を入れ直す':'依頼元の発注書を取り込む'}（${po.length}行）</button>`:''}
-    <label class="btn small primary" style="cursor:pointer" title="依頼元の発注書・見積書、業者の見積から、明細を読み取る。PDF・写真・Excel（xlsx・xls・csv）。読んだ内容は確認の画面で直してから取り込む。外には送らない">発注書を読み取る<small style="font-weight:400;margin-left:5px">PDF・写真・Excel</small><input type="file" id="pdfFile" accept="application/pdf,image/*,.xlsx,.xlsm,.xls,.csv" hidden></label>
+    <button class="btn small primary" id="pdfOpen" title="依頼元の発注書・見積書、業者の見積から、明細を読み取る。PDF・写真・Excel（xlsx・xls・csv）。押すと窓が出て、ファイルを落とすか選ぶ。外には送らない">発注書を読み取る<small style="font-weight:400;margin-left:5px">PDF・写真・Excel</small></button>
     <button class="btn small" id="impLines">貼り付けて取り込む</button>
     ${ls.length?'':'<button class="btn small" id="sampleLines">例を入れる</button>'}
     <span class="grow"></span>
@@ -6742,6 +6815,7 @@ document.addEventListener('click',e=>{
   const dpr=e.target.closest('[data-delpr]');
   if(dpr){snap(); DB.prices=DB.prices.filter(x=>x.id!==dpr.dataset.delpr); save(); render();
     toast('単価を削除した', undo); return;}
+  if(e.target.closest&&e.target.closest('#pdfOpen')&&oCase){pdfAsk(oCase);return;}
   if(e.target.id==='impLines'&&oCase){askImport(oCase);return;}
   if(e.target.id==='sampleLines'&&oCase){
     addLines(oCase,parseLines(SAMPLE));render();toast('例を5行入れた（コンクルーの実物から）',undo);return;}
@@ -7113,7 +7187,7 @@ document.addEventListener('change',e=>{
   if(el.dataset&&el.dataset.cf==='st'&&tab==='case'&&cpCase&&!stConfirm(cpCase,el.value,el))return;
   if(el.dataset&&el.dataset.cf&&tab==='case'&&cpCase){ setField(cpCase,el.dataset.cf,el.value); renderSoon(); return; }
   if(el.dataset&&el.dataset.cinfo){ const c=DB.cases.find(x=>x.id===el.dataset.c); if(c){ snap('cinfo:'+c.id+':'+el.dataset.cinfo); c[el.dataset.cinfo]=el.value.trim(); save(); renderSoon(); } return; }
-  if(el.id==='pdfFile'){ const f=el.files&&el.files[0]; el.value=''; if(f&&oCase)readPdfFile(oCase,f); return; }
+  if(el.id==='pdfFile'&&!el.closest('#pdfAskW')){ const f=el.files&&el.files[0]; el.value=''; if(f&&oCase)readPdfFile(oCase,f); return; }
   if(el.id==='estFile'){ if(el.files&&el.files[0]&&oCase)estUpload(oCase,el.files[0]); return; }
   if(el.dataset&&el.dataset.est&&oCase){ const c=DB.cases.find(x=>x.id===oCase); if(c){ snap('est:'+oCase+':'+el.dataset.est);
     c[el.dataset.est]=el.dataset.est==='estAmt'?(Math.round(+el.value)||0):el.value; save(); renderSoon(); } return; }

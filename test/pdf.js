@@ -9,7 +9,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const res=[]; const ok=(n,cnd,x)=>{ res.push(cnd); console.log((cnd?'OK  ':'NG  ')+n+(x!==undefined?'  '+JSON.stringify(x):'')); };
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(1500);
   await p.evaluate(()=>{ tab='order'; oCase='C1302'; oView='make'; render(); }); await p.waitForTimeout(400);
-  const read=async(f,wait)=>{ await p.setInputFiles('#pdfFile',__dirname+'/samples/'+f); await p.waitForSelector('.dlg.ested',{timeout:wait||20000}); await p.waitForTimeout(500);
+  const read=async(f,wait)=>{ if(!(await p.$('#pdfFile'))){ await p.click('#pdfOpen'); await p.waitForTimeout(300); } await p.setInputFiles('#pdfFile',__dirname+'/samples/'+f); await p.waitForSelector('.dlg.ested',{timeout:wait||20000}); await p.waitForTimeout(500);
     return p.$$eval('.dlg.ested tr[data-i]',a=>a.map(tr=>['spec','name','qty','unit','price','memo'].map(f=>tr.querySelector(`[data-pf="${f}"]`).value).join('|'))); };
   // PDF
   let rows=await read('po-sample.pdf');
