@@ -32,7 +32,11 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('押すと、単価表にある行の実際原価がまとめて入る（無い行はそのまま）', pr.map(x=>x.price).join(',')==='20000,6000,0'&&(await T('#applyPrice')).includes('（1行）'), pr);
   await p.setViewportSize({width:1440,height:640}); await w(); await p.evaluate(()=>{ fitLnw(); }); await w();
   const vis=await p.evaluate(()=>{ const t=document.querySelector('.lnw'), r=t.getBoundingClientRect(), tr=t.querySelector('tbody tr[data-l]'); return {h:Math.round(tr.getBoundingClientRect().height),win:innerHeight}; });
-  ok('明細の1行の高さは 27px 以下（低い画面でも行がたくさん見える）', vis.h<=27, vis);
+  ok('文字「大きく」（最初）：明細の1行は 44px 前後（文字 14.5）', vis.h>=40&&vis.h<=50&&(await T('.lnfs .on'))==='大きく', vis);
+  await p.click('.lnfs [data-lnfs="m"]'); await w();
+  const vis2=await p.evaluate(()=>{ const tr=document.querySelector('.lnw tbody tr[data-l]'); return {h:Math.round(tr.getBoundingClientRect().height),fs:getComputedStyle(tr).fontSize,ls:localStorage.getItem('aw-lnfs')}; });
+  ok('文字「標準」：1行は 31px 以下（低い画面でも行がたくさん見える）。このブラウザで覚える', vis2.h<=31&&vis2.fs==='13.5px'&&vis2.ls==='m', vis2);
+  await p.click('.lnfs [data-lnfs="l"]'); await w();
   // 販売・原価・粗利は、合計の行の左に出る（右上には出さない）。「表を広げる」で、上の欄をかくして表を画面いっぱいに
   const sk=await T('#sumK');
   ok('合計の行の左に、販売・原価・粗利が出る。上の右端には出ない', sk.includes('販売')&&sk.includes('原価')&&sk.includes('粗利')&&!(await p.$('.okpi')), sk);

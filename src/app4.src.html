@@ -603,6 +603,45 @@ td.av .chip{height:auto;margin:1px 0;cursor:pointer}
   .layout{flex-direction:column}
   .drawer{width:100%;flex:1 1 auto;position:static;max-height:none}
 }
+/* 明細の表を見やすく（12/8）：文字を大きく（標準／大きく）、枠は触っている行だけ、＋材・鉛筆・つまみは薄く、差額は ±0 を薄く・＋は緑・マイナスは赤 */
+table.ln.fs-l{font-size:14.5px}table.ln.fs-m{font-size:13.5px}
+table.ln.fs-l tbody td{padding:5px 6px}table.ln.fs-m tbody td{padding:1px 5px}
+table.ln.fs-l input:not([type=checkbox]),table.ln.fs-l select{height:32px;font-size:14.5px}
+table.ln.fs-m input:not([type=checkbox]),table.ln.fs-m select{height:26px;font-size:13.5px}
+table.ln.fs-l thead th,table.ln.fs-m thead th{font-size:13px}table.ln.fs-l tr.gh th,table.ln.fs-m tr.gh th{font-size:13px;padding:5px 4px}
+table.ln.fs-l td.rn,table.ln.fs-m td.rn{font-size:13px}
+table.ln.fs-l tr.ghead td,table.ln.fs-m tr.ghead td{padding:4px 8px}table.ln.fs-l tr.ghead .note,table.ln.fs-m tr.ghead .note{font-size:13.5px}
+table.ln.fs-l tr.ghead select,table.ln.fs-m tr.ghead select{height:30px;font-size:13px}table.ln.fs-l tr.ghead .btn{font-size:13px}
+table.ln.fs-l tfoot td,table.ln.fs-m tfoot td{font-size:16px;padding:9px 8px}
+table.ln.fs-l tr.ko .li,table.ln.fs-m tr.ko .li{font-size:13px}
+/* 入力の欄：ふだんは点線の下線だけ。マウスを乗せた行・打っている欄だけ枠が出る */
+table.ln[class*="fs-"] tbody .li{border-color:transparent;border-bottom:1px dashed #D3CFC5;border-radius:0;background:transparent}
+table.ln[class*="fs-"] tbody select.li{-webkit-appearance:none;appearance:none;border-bottom-color:transparent;padding-right:6px}
+table.ln[class*="fs-"] tbody tr:hover .li,table.ln[class*="fs-"] tbody .li:focus{border:1.5px solid #B9C3C6;border-radius:6px;background:var(--card)}
+table.ln[class*="fs-"] tbody tr:hover select.li{-webkit-appearance:auto;appearance:auto}
+table.ln[class*="fs-"] tbody .li:focus{border-color:var(--acc);outline:none}
+table.ln[class*="fs-"] tbody .li.dq{border-color:transparent;background:#FFF4DE;border-radius:5px}
+table.ln[class*="fs-"] tbody tr:hover .li.dq{border-color:#D99A2B;background:#FFF8E8}
+table.ln[class*="fs-"] tbody select.li[data-lf="kind"][style*="warn"]{border:1.5px solid var(--warn)!important;border-radius:6px}
+table.ln[class*="fs-"] tbody tr:hover td{background:#FAFAF7}
+table.ln[class*="fs-"] tbody tr.ghead:hover td{background:#F2F3F3}
+table.ln[class*="fs-"] tbody tr.cutln:hover td{background:var(--warn-bg)}
+table.ln[class*="fs-"] tbody tr.ko:hover td{background:#F7F8F8}
+table.ln[class*="fs-"] .madd{font-size:12px;padding:1px 6px;margin-left:6px;color:#A39E92;border-color:#D6D2C8;font-weight:500}
+table.ln[class*="fs-"] tr:hover .madd{color:var(--acc);border-color:var(--acc);font-weight:700}
+table.ln[class*="fs-"] tr:hover .madd:hover{background:var(--acc);color:#fff}
+table.ln[class*="fs-"] td.ldrag .grip{color:transparent}table.ln[class*="fs-"] tr:hover td.ldrag .grip{color:#B5B0A4}
+table.ln[class*="fs-"] .x.pk{opacity:.35}table.ln[class*="fs-"] tr:hover .x.pk{opacity:1}
+table.ln[class*="fs-"] .bpen{font-size:13px}table.ln[class*="fs-"] tr:hover .bpen{opacity:1;color:var(--acc)}
+table.ln[class*="fs-"] td.gs.ro,table.ln.m-発注[class*="fs-"] td.gs{color:#6B7680}
+table.ln.m-発注 td.am{font-weight:800}
+table.ln .ono{color:#9AA3A9;font-size:12px}
+table.ln .dz{color:#B5BBC0}table.ln .dp{color:var(--ok);font-weight:700}table.ln .dn{color:var(--warn);font-weight:700}
+table.ln[class*="fs-"] .li[data-lf="spec"]{min-width:112px}
+table.ln.m-発注[class*="fs-"] th.nmcol,table.ln.m-発注[class*="fs-"] td.nmcol{min-width:190px}
+.lnfs{display:inline-flex;align-items:center;float:left;font-weight:500;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:30px;font-size:12.5px;background:var(--card)}
+.lnfs>span{padding:0 8px;color:var(--sub)}.lnfs button{border:0;border-left:1px solid var(--line);background:none;height:100%;padding:0 10px;font:inherit;font-weight:700;color:var(--sub);cursor:pointer}
+.lnfs button.on{background:var(--acc);color:#fff}
 </style>
 <div class="top">
   <div class="brand">ワークス台帳 <small>案件管理 ＋ 完工予定 ＋ スケジュール管理 を1つに</small></div>
@@ -2442,7 +2481,7 @@ function groupHead(c,g,ncol){
   return `<tr class="ghead" data-g="${esc(k)}"><td></td><td class="n">${free.length?`<input type="checkbox" class="gchk" ${allSel?'checked':''} title="この区分の行を全部選ぶ">`:''}</td>
     <td colspan="${(ncol||14)-2}"><div class="bar" style="margin:0;gap:8px">
       ${k?`<span class="cl" style="background:${kcol(k)};font-size:12.5px">${esc(k)}</span>`:`<b style="color:var(--warn)">区分なし</b><span class="note" style="margin:0">行をチェックして下の「区分をつける」で分ける</span>`}
-      <span class="note" style="margin:0">${g.rows.length}行　販売 ${yen(gs)}　原価 ${gc?yen(gc):'—'}　粗利 ${gs?yen(gs-gc):'—'}${free.length&&done.length?`　未発注 ${free.length}行 ${yen(amt)}`:''}</span>
+      <span class="note" style="margin:0">${g.rows.length}行　${oMode==='発注'?'':`販売 ${yen(gs)}　`}原価 ${gc?yen(gc):'—'}${oMode==='発注'?'':`　粗利 ${gs?yen(gs-gc):'—'}`}${free.length&&done.length?`　未発注 ${free.length}行 ${yen(amt)}`:''}</span>
       ${(x=>oMode==='発注'&&x&&(x.b||x.a)?`<span class="gz" data-gz="${esc(k)}" title="この職種の残り＝実行予算 ${yen(x.b)} − 実際原価に入っている額 ${yen(x.a)}（材料・経費も入る）">${gzHtml(x)}</span>`:'')(zanLast&&zanLast.G[k])}
       ${ocol?`<span class="ocol">${ocol}</span>`:''}
       ${k&&free.length&&!canOrderKind(k)?`<span class="note" style="margin:0 0 0 auto">自社で行う（発注しない）。自社施工は検査のボリュームに入る</span>`:''}
@@ -2568,6 +2607,10 @@ function siteInfo(c){
 /* 表を広げる：明細の表を画面いっぱいにする（上の欄をかくす）。押した状態は、このブラウザで覚えておく */
 let budEdit=null;   /* 発注のタブ：鉛筆を押して、実行予算の単価を直している行 */
 let lnMax=false; try{ lnMax=localStorage.getItem('aw-lnmax')==='1'; }catch(e){}
+/* 明細の表の文字の大きさ：l＝大きく（最初はこちら）、m＝標準。このブラウザで覚える */
+let lnFs='l'; try{ lnFs=localStorage.getItem('aw-lnfs')==='m'?'m':'l'; }catch(e){}
+/* 予算との差の表し方：0 は薄く、予算より安く済んだら緑の＋、超えたら赤 */
+const diffCell=(bd,ac)=>{ if(!bd&&!ac)return '—'; const v=Math.round(bd-ac); return v===0?'<span class="dz">±0</span>':v>0?`<span class="dp">+${yen(v)}</span>`:`<span class="dn">${yen(v)}</span>`; };
 function orderPanel(c){
   const ls=linesOf(c.id);
   const free=ls.filter(l=>!l.order);               /* 数量0の行（依頼元が落とした項目）も発注に載せられる */
@@ -2607,24 +2650,25 @@ function orderPanel(c){
     ${(n=>n?`<span class="note" style="margin:0;color:var(--warn)" title="取り消し線の行は、見積には出したが発注にならなかった項目（依頼元が落とした）。現場で改めて提案しないこと">取り消し線 ${n}行＝依頼元が落とした項目</span>`:'')(ls.filter(l=>!(+l.qty>0)).length)}</div>`;
   let rowNo=0;
   /* 表の形：見積＝販売と原価（予算）を並べて入れる／発注＝原価と区分・発注先／まとめ＝見るだけ。列のまとまりごとに色を分ける */
-  const M=oMode, W={見積:1590,発注:1550,まとめ:940}[M];
+  const M=oMode, W={見積:1590,発注:1466,まとめ:940}[M];
   /* 列の固定：見出しのピンを押すと、その列までを左に固定する（もう一度押すと外れる。次に押すまでそのまま） */
   const pinB=n=>`<button type="button" class="pinb${oPin===n?' on':''}" data-opin="${n}" title="${oPin===n?'固定を外す':'この列までを左に固定する（横に動かしても見えたままになる）'}"><svg viewBox="0 0 24 24" fill="${oPin===n?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z"/><path d="M12 15v6"/></svg></button>`;
+  const fsT=`<span class="lnfs" title="明細の表の文字の大きさ。このブラウザで覚える"><span>文字</span>${[['m','標準'],['l','大きく']].map(([k,t])=>`<button type="button" class="${lnFs===k?'on':''}" data-lnfs="${k}">${t}</button>`).join('')}</span>`;
   const pct=(sv,cs)=>sv?Math.round((sv-cs)/sv*1000)/10+'%':'—';
   const H={
-    見積:`<tr class="gh">${oPin&&oPin<5?`<th colspan="${oPin}" class="pinh"></th><th colspan="${5-oPin}"></th>`:`<th colspan="5" class="pinh"></th>`}<th colspan="4" class="gs">販売価格（お客様から）</th><th colspan="4" class="gc">原価（業者へ払う見込み）</th><th colspan="2" class="gp">粗利</th><th colspan="2"></th></tr>
-      <tr><th class="r" style="width:46px">No</th><th style="width:30px"></th><th style="width:100px">場所${pinB(3)}</th><th class="nmcol">名称${pinB(4)}</th><th style="width:116px">職種${pinB(5)}</th>
+    見積:`<tr class="gh">${oPin&&oPin<5?`<th colspan="${oPin}" class="pinh">${fsT}</th><th colspan="${5-oPin}"></th>`:`<th colspan="5" class="pinh">${fsT}</th>`}<th colspan="4" class="gs">販売価格（お客様から）</th><th colspan="4" class="gc">原価（業者へ払う見込み）</th><th colspan="2" class="gp">粗利</th><th colspan="2"></th></tr>
+      <tr><th class="r" style="width:46px">No</th><th style="width:30px"></th><th style="width:112px">場所${pinB(3)}</th><th class="nmcol">名称${pinB(4)}</th><th style="width:116px">職種${pinB(5)}</th>
       <th class="r gs" style="width:62px">数量</th><th class="gs" style="width:58px">単位</th><th class="r gs" style="width:88px">単価</th><th class="r gs" style="width:84px">金額</th>
       <th class="r gc" style="width:62px">数量</th><th class="gc" style="width:58px">単位</th><th class="r gc" style="width:108px">単価</th><th class="r gc" style="width:84px">金額</th>
       <th class="r gp" style="width:78px">粗利</th><th class="r gp" style="width:54px">率</th><th style="width:260px">備考</th><th style="width:26px"></th></tr>`,
-    発注:`<tr class="gh">${oPin&&oPin<5?`<th colspan="${oPin}" class="pinh"></th><th colspan="${5-oPin}"></th>`:`<th colspan="5" class="pinh"></th>`}<th colspan="4" class="gs">実行予算（見積のときの原価・見るだけ）</th><th colspan="4" class="gc">実際原価（業者へ。発注書に出る）</th><th colspan="2" class="gp">予算との差・粗利</th><th colspan="2"></th></tr>
-      <tr><th class="r" style="width:46px">No</th><th style="width:30px"></th><th style="width:100px">場所${pinB(3)}</th><th class="nmcol">名称${pinB(4)}</th><th style="width:116px">職種${pinB(5)}</th>
-      <th class="r gs" style="width:52px">数量</th><th class="gs" style="width:44px">単位</th><th class="r gs" style="width:80px">単価</th><th class="r gs" style="width:84px">金額</th>
-      <th class="r gc" style="width:62px">数量</th><th class="gc" style="width:58px">単位</th><th class="r gc" style="width:108px">単価</th><th class="r gc" style="width:84px">金額</th>
-      <th class="r gp" style="width:78px" title="実行予算 − 実際原価。マイナス＝予算を超えた">差額</th><th class="r gp" style="width:78px" title="販売価格 − 実際原価">粗利</th><th style="width:260px">備考</th><th style="width:26px"></th></tr>`,
+    発注:`<tr class="gh">${oPin&&oPin<5?`<th colspan="${oPin}" class="pinh">${fsT}</th><th colspan="${5-oPin}"></th>`:`<th colspan="5" class="pinh">${fsT}</th>`}<th colspan="3" class="gs">実行予算（見積のときの原価）</th><th colspan="4" class="gc">実際原価（業者へ。発注書に出る）</th><th colspan="2" class="gp">予算との差・粗利</th><th colspan="2"></th></tr>
+      <tr><th class="r" style="width:46px">No</th><th style="width:30px"></th><th style="width:112px">場所${pinB(3)}</th><th class="nmcol">名称${pinB(4)}</th><th style="width:92px">職種${pinB(5)}</th>
+      <th class="r gs" style="width:50px">数量</th><th class="r gs" style="width:96px">単価</th><th class="r gs" style="width:92px">金額</th>
+      <th class="r gc" style="width:58px">数量</th><th class="gc" style="width:52px">単位</th><th class="r gc" style="width:104px">単価</th><th class="r gc" style="width:96px">金額</th>
+      <th class="r gp" style="width:88px" title="実行予算 − 実際原価。＋＝予算より安く済んだ、マイナス＝予算を超えた">差額</th><th class="r gp" style="width:74px" title="販売価格 − 実際原価">粗利</th><th style="width:260px">備考</th><th style="width:26px"></th></tr>`,
     まとめ:`<tr><th class="r" style="width:34px">No</th><th style="width:8px"></th><th style="width:110px">場所${pinB(3)}</th><th class="nmcol">名称${pinB(4)}</th><th style="width:116px">職種${pinB(5)}</th>
       <th class="r gs" style="width:96px">販売</th><th class="r gc" style="width:96px">原価</th><th class="r gp" style="width:90px">粗利</th><th class="r gp" style="width:60px">率</th><th style="width:150px">発注</th></tr>`}[M];
-  const ncol={見積:17,発注:17,まとめ:10}[M];
+  const ncol={見積:17,発注:16,まとめ:10}[M];
   const row=l=>{const o=l.order?DB.orders.find(x=>x.id===l.order):null;
     const sv=lineSell(l), ac=lineAmt(l), bd=lineBud(l), cs=M==='見積'?bd:ac, cut=!(+l.qty>0);   /* 見積のタブの原価は実行予算、ほかは実際原価 */   /* 数量0＝発注に出せない行。cut は由来の印 */
     const no=M==='まとめ'?`<td class="r rn">${++rowNo}</td>`
@@ -2633,7 +2677,7 @@ function orderPanel(c){
     const spec=`<td><input type="text" class="li" data-lf="spec" list="dlSpec" autocomplete="off" value="${esc(l.spec||'')}"></td>`;
     const name=`<td class="nmcol" style="white-space:nowrap"><input type="text" class="li" data-lf="name" list="dlName" autocomplete="off" value="${esc(l.name)}" style="width:calc(100% - ${cut?112:34}px)">${
         cut?`<span class="cl cutbadge" style="margin-left:4px">${l.cut?'依頼元が削除':'数量0'}</span>`:''}<button type="button" class="madd" data-madd="${l.id}" title="この項目に、材料・経費の子明細を足す（Amazon などで買う物・立て替えた経費）。発注書・見積書には出ない">＋材</button></td>`;
-    const kind=`<td>${l.order?`<span class="st ${OSTC[o?o.st:'下書き']}" title="${esc(l.who||'')}">${esc(o?o.no:'発注済')}</span>`
+    const kind=`<td>${l.order?`<span class="ono" title="${esc((o?o.no+' ':'')+(l.who||''))}"></span>`
         :`<select class="li" data-lf="kind"${l.kind?'':' style="border-color:var(--warn)"'}>${opts(PKINDS,l.kind,'（区分なし）')}</select>`}</td>`;
     const sell=`<td class="gs"><input type="number" class="li" data-lf="qty" value="${l.qty}" step="0.1"></td>
       <td class="gs"><select class="li" data-lf="unit">${opts(UNITS,l.unit)}</select></td>
@@ -2644,14 +2688,14 @@ function orderPanel(c){
       <td class="gc"><select class="li${diffQ?' dq':''}" data-lf="cunit">${opts(UNITS,costUnit(l))}</select></td>
       <td class="gc" style="white-space:nowrap"><input type="number" class="li${M==='発注'&&hasBud(l)&&budP(l)!==(+l.price||0)?' dq':''}" data-lf="price" value="${M==='見積'?budP(l):(l.price||0)}" style="width:calc(100% - 24px)"${M==='見積'&&hasBud(l)&&budP(l)!==(+l.price||0)?` title="実際原価は ${yen(l.price||0)}（発注のタブで直した）"`:''}>${
         l.order?'':`<button class="x pk" data-pick="${l.id}" title="単価表から選ぶ／登録する">表</button>`}</td>
-      <td class="r gc">${cs?yen(cs):'—'}</td>`;
+      <td class="r gc am">${cs?yen(cs):'—'}</td>`;
     const kd=kidsOf(l.id), kc_=kd.reduce((a,m)=>a+(M==='見積'?matBud(m):matSee(m)),0), cs2=cs+kc_;   /* 粗利は、子明細（材料・経費）も引く */
     const prof=`<td class="r gp" style="color:${sv&&sv-cs2<0?'var(--warn)':'var(--sub)'}"${kc_?` title="販売 ${yen(sv)} −（原価 ${yen(cs)} ＋ 材料・経費 ${yen(kc_)}）"`:''}>${sv?yen(sv-cs2):'—'}</td>`;
     const memo=`<td><input type="text" class="li" data-lf="memo" value="${esc(l.memo||'')}"></td>`;
     const del=`<td>${l.order?'':`<button class="x" data-dell="${l.id}">×</button>`}</td>`;
     const body=M==='見積'?no+chk+spec+name+kind+sell+cost+prof+`<td class="r gp">${pct(sv,cs2)}</td>`+memo+del
-      :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${costQty(l)}</td><td class="gs ro">${esc(costUnit(l))}</td><td class="r gs ro" style="white-space:nowrap">${budEdit===l.id?`<input type="number" class="li" data-bud="${l.id}" value="${budP(l)}" style="width:74px" title="実行予算の単価。入れて Enter">`:`${budP(l)?yen(budP(l)):'—'}<button class="bpen" data-bedit="${l.id}" title="実行予算の単価を直す（見積のときに入れ忘れた・予算を見直した、というときだけ）。実際原価は変わらない">✎</button>`}</td><td class="r gs">${hasBud(l)&&!budP(l)&&ac?'<span class="flag" title="見積に無かった出費。実行予算は0円として、差額に出る。予算を入れるなら「見積」のタブの原価に入れる">予算外</span>':`<b>${bd?yen(bd):'—'}</b>`}</td>`
-        +cost+`<td class="r gp" style="color:${bd-ac<0?'var(--warn)':'var(--sub)'}">${bd||ac?yen(bd-ac):'—'}</td>`+prof+memo+del
+      :M==='発注'?no+chk+spec+name+kind+`<td class="r gs ro">${costQty(l)}</td><td class="r gs ro" style="white-space:nowrap">${budEdit===l.id?`<input type="number" class="li" data-bud="${l.id}" value="${budP(l)}" style="width:74px" title="実行予算の単価。入れて Enter">`:`${budP(l)?yen(budP(l)):'—'}<button class="bpen" data-bedit="${l.id}" title="実行予算の単価を直す（見積のときに入れ忘れた・予算を見直した、というときだけ）。実際原価は変わらない">✎</button>`}</td><td class="r gs">${hasBud(l)&&!budP(l)&&ac?'<span class="flag" title="見積に無かった出費。実行予算は0円として、差額に出る。予算を入れるなら「見積」のタブの原価に入れる">予算外</span>':`${bd?yen(bd):'—'}`}</td>`
+        +cost+`<td class="r gp">${diffCell(bd,ac)}</td>`+prof+memo+del
       :no+chk+`<td>${esc(l.spec||'')}</td><td class="nmcol">${esc(l.name)}${cut?' <span class="cl cutbadge">'+(l.cut?'依頼元が削除':'数量0')+'</span>':''}</td>
         <td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:'—'}</td>
         <td class="r gs">${sv?yen(sv):'—'}</td><td class="r gc">${cs?yen(cs):'—'}</td>${prof}<td class="r gp">${pct(sv,cs2)}</td>
@@ -2670,11 +2714,11 @@ function orderPanel(c){
     const memo=`<td><input type="text" class="li mi" data-mf="memo" value="${esc(m.memo||'')}"></td><td><button class="x" data-mdel="${m.id}" title="この子明細を消す">×</button></td>`;
     const mid=M==='見積'
       ?`<td class="gs" colspan="4"></td>${qu}<td class="gc"><input type="number" class="li mi" data-mf="budget" value="${+m.budget||0}" title="注文する予定の単価（税抜）"></td><td class="r gc">${bd?yen(bd):'—'}</td><td class="gp mstc" colspan="2">${st}</td>`
-      :`<td class="r gs ro">${+m.qty||0}</td><td class="gs ro">${esc(m.unit||'個')}</td><td class="r gs ro">${+m.budget?yen(m.budget):'—'}</td><td class="r gs">${!bd&&ac?'<span class="flag" title="見積のときに予定していなかった出費。実行予算は0円として、差額に出る">予算外</span>':`<b>${bd?yen(bd):'—'}</b>`}</td>
+      :`<td class="r gs ro">${+m.qty||0}</td><td class="r gs ro">${+m.budget?yen(m.budget):'—'}</td><td class="r gs ro">${!bd&&ac?'<span class="flag" title="見積のときに予定していなかった出費。実行予算は0円として、差額に出る">予算外</span>':`${bd?yen(bd):'—'}`}</td>
         ${qu}<td class="gc"><input type="number" class="li mi${b&&(+m.price||0)!==(+m.budget||0)?' dq':''}" data-mf="price" value="${b||+m.price?(+m.price||0):''}" placeholder="${+m.budget||''}" title="実際に注文した単価（税抜）。入れると「注文済み」になる"></td><td class="r gc">${b?yen(ac):'<span class="note" style="margin:0">未注文</span>'}</td>
         <td class="r gp" style="color:${b&&bd-ac<0?'var(--warn)':'var(--sub)'}">${b?yen(bd-ac):'—'}</td><td class="gp mstc">${st}</td>`;
     return `<tr class="ko${b?' bought':''}" data-m="${m.id}">${head}${nm}${mid}${memo}</tr>`; };
-  const table=ls.length||orph.length?`<div class="lnw"><table class="ln m-${M}" style="min-width:${W}px"><thead>${H}</thead><tbody>
+  const table=ls.length||orph.length?`<div class="lnw"><table class="ln m-${M} fs-${lnFs}" style="min-width:${W}px"><thead>${H}</thead><tbody>
     ${lineGroups(ls).map(g=>groupHead(c,g,ncol)+g.rows.map(l=>row(l)+kidsOf(l.id).map(mrow).join('')).join('')).join('')}
     ${orph.length?`<tr class="khead"><td colspan="${ncol}">材料・経費（明細の項目に付けていないもの）　${orph.length}行</td></tr>`+orph.map(mrow).join(''):''}
     </tbody><tfoot>${(()=>{   /* 合計の行。販売・原価・粗利を、それぞれの列の真下に */
@@ -2686,7 +2730,7 @@ function orderPanel(c){
       const lab=`<td colspan="5" class="lab">合計（税抜）　${ls.length}行${kpi}${ms.length?`<small class="mbk" title="材料・経費の子明細 ${ms.length}行。予定の合計 ${yen(mBud)}／注文済みの合計 ${yen(mAct)}。注文済みの分が、案件の原価（案件台帳・月次）に入る">うち材料・経費 予定 ${yen(mBud)}・注文済 ${yen(mAct)}</small>`:''}${nosales?`<small class="w" title="請求・月次・案件台帳の売上は「受注金額」を使う。明細の販売の合計は自動では入らない">受注金額が未入力（このままだと請求は ¥0）</small><button class="btn small" data-won="${c.id}" style="margin-left:8px">受注を確定する</button>`:''}${diff?`<small class="w" title="受注金額 ${yen(c.sales)}${+c.add?`＋追加受注 ${yen(c.add)}`:''} と、明細の販売の合計 ${yen(sellSum)} がちがう。請求・月次は受注金額のほうを使う。選ぶまで受注金額は変わらない">明細の合計と受注金額が ${yen(Math.abs(diff))} ちがう</small><button class="btn small" data-wonfix="${c.id}" style="margin-left:8px" title="金額の入れ間違い・値引きの直し。受注金額を ${yen(Math.round(sellSum)-(+c.add||0))} にする">受注金額を直す</button>${diff>0?`<button class="btn small" data-wonadd="${c.id}" style="margin-left:6px" title="あとから工事が増えた。受注金額 ${yen(c.sales)} はそのまま、追加受注に ${yen(diff)} を足す">追加受注にする</button>`:''}`:''}${
         sb_&&caseP!==rowP?`<small class="cprof" title="${sales?'売上':'明細の販売計'} ${yen(sb_)} −（発注済みの原価 ${yen(pcost)} ＋ 未発注の明細の原価 ${yen(freeCost)}）">案件の粗利（見込み） <b style="color:${caseP<0?'var(--warn)':'var(--ok)'}">${yen(caseP)}</b> ${Math.round(caseP/sb_*1000)/10}%</small>`:''}</td>`;
       if(M==='発注'){ const bs=ls.reduce((a,l)=>a+lineBud(l),0)+mBud, as=Math.round(cost)+mAct;
-        return `<tr class="sumrow">${lab}<td class="gs" colspan="3"></td><td class="r gs" title="実行予算の合計">${bs?yen(bs):'—'}</td><td class="gc" colspan="3"></td><td class="r gc" title="実際原価の合計">${as?yen(as):'—'}</td><td class="r gp" style="color:${bs-as<0?'var(--warn)':'var(--ok)'}" title="実行予算 − 実際原価">${bs||as?yen(bs-as):'—'}</td><td class="r gp" style="color:${rowP<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(rowP)):'—'}</td><td colspan="2"></td></tr>`; }
+        return `<tr class="sumrow">${lab}<td class="gs" colspan="2"></td><td class="r gs" title="実行予算の合計">${bs?yen(bs):'—'}</td><td class="gc" colspan="3"></td><td class="r gc" title="実際原価の合計">${as?yen(as):'—'}</td><td class="r gp" style="color:${bs-as<0?'var(--warn)':'var(--ok)'}" title="実行予算 − 実際原価">${bs||as?yen(bs-as):'—'}</td><td class="r gp" style="color:${rowP<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(rowP)):'—'}</td><td colspan="2"></td></tr>`; }
       const bsum=kc;
       const sv=`<td class="r gs" title="税込 ${yen(inc(sellSum))}">${sellSum?yen(sellSum):'—'}</td>`, cv=`<td class="r gc" title="明細の原価の合計">${bsum?yen(bsum):'—'}</td>`;
       const pv=`<td class="r gp" style="color:${sellSum-bsum<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(sellSum-bsum):'—'}</td><td class="r gp">${pct(sellSum,bsum)}</td>`;
@@ -6802,6 +6846,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='reloadInbox'){reloadInbox();return;}
   if(e.target.id==='impPO'&&oCase){importPO(oCase);return;}
   { const be=e.target.closest('[data-bedit]'); if(be){ budEdit=be.dataset.bedit; render(); const i=document.querySelector('[data-bud]'); if(i){ i.focus(); i.select(); } return; } }
+  { const fb=e.target.closest&&e.target.closest('[data-lnfs]'); if(fb){ lnFs=fb.dataset.lnfs; try{ localStorage.setItem('aw-lnfs',lnFs); }catch(x){} render(); return; } }
   if(e.target.id==='lnMaxB'){ lnMax=!lnMax; try{ localStorage.setItem('aw-lnmax',lnMax?'1':'0'); }catch(x){} render(); return; }
   if(e.target.id==='applyPrice'&&oCase){applyPrices(oCase);return;}
   if(e.target.id==='impPrice'){askPriceImport();return;}

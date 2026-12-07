@@ -34,19 +34,19 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('まだ注文していないので、案件の原価（案件台帳・月次）は変わらない', (await p.evaluate(()=>costOf('C1302')))===cost0);
   // 発注のタブ：実際の額
   await open('発注');
-  const od0=await p.evaluate(()=>{ const td=[...document.querySelector('tr.ko').children]; return {bud:td[8].textContent, act:td[12].textContent, btn:document.querySelector('tr.ko .mst').textContent}; });
+  const od0=await p.evaluate(()=>{ const td=[...document.querySelector('tr.ko').children]; return {bud:td[7].textContent, act:td[11].textContent, btn:document.querySelector('tr.ko .mst').textContent}; });
   ok('発注のタブ：実行予算に 9,300、実際原価は「未注文」、「注文した」のボタン', num(od0.bud)===9300&&od0.act.includes('未注文')&&od0.btn==='注文した', od0);
   await fill('price',9980); await saved();
   m=await one("select * from mats where case_id='C1302'");
   ok('実際の単価を入れると「注文済み」になる（注文した日が入る）', +m.price===9980&&!!m.bought_date, {p:m.price,d:m.bought_date});
-  const od1=await p.evaluate(()=>{ const td=[...document.querySelector('tr.ko').children]; return {act:td[12].textContent, diff:td[13].textContent, btn:document.querySelector('tr.ko .mst').textContent, cost:costOf('C1302'), inc:costIncOf('C1302')}; });
+  const od1=await p.evaluate(()=>{ const td=[...document.querySelector('tr.ko').children]; return {act:td[11].textContent, diff:td[12].textContent, btn:document.querySelector('tr.ko .mst').textContent, cost:costOf('C1302'), inc:costIncOf('C1302')}; });
   ok('実際原価 9,980・差額 −680・「注文済」', num(od1.act)===9980&&num(od1.diff)===-680&&od1.btn.includes('注文済'), od1);
   ok('案件の原価に入る（＋9,980。税込は＋10,978）', od1.cost===cost0+9980, {cost0,...od1});
   // ボタンで注文済みにする（予定の単価のまま）
   await p.click('tr[data-l="LA"] [data-madd="LA"]'); await w();
   const id2=await p.evaluate(()=>DB.mats[DB.mats.length-1].id);
   await p.evaluate(id=>{ const i=document.querySelector(`tr[data-m="${id}"] .mi[data-mf="name"]`); i.value='フレキ管'; i.dispatchEvent(new Event('change',{bubbles:true})); },id2); await w();
-  const yo=await p.evaluate(id=>{ const td=[...document.querySelector(`tr[data-m="${id}"]`).children]; return td[8].textContent; },id2);
+  const yo=await p.evaluate(id=>{ const td=[...document.querySelector(`tr[data-m="${id}"]`).children]; return td[7].textContent; },id2);
   ok('発注のタブで足した子明細は、予定が無い（—）', yo.includes('—'), yo);
   await p.evaluate(id=>{ const i=document.querySelector(`tr[data-m="${id}"] .mi[data-mf="price"]`); i.value='660'; i.dispatchEvent(new Event('change',{bubbles:true})); },id2); await saved();
   ok('実際の額を入れると「予算外」の印', (await p.evaluate(id=>document.querySelector(`tr[data-m="${id}"]`).textContent,id2)).includes('予算外'));
