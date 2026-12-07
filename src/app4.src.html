@@ -464,6 +464,7 @@ td.av .chip.q{outline:1.5px dashed #B07A00;outline-offset:-2px}
 td.av .avj{font-size:10px;line-height:1.25;text-align:left;white-space:normal;word-break:break-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-bottom:2px}
 td.av .avj i{font-style:normal;font-weight:900;margin-right:2px;color:#7A4B1C}td.av .avj.me{font-weight:700}
 td.av .avmore{font-size:10px;color:var(--sub);text-align:left}
+.reaskd{margin:0 0 4px;font-size:15px;padding:10px 12px;background:#FAFAF7;border:1px solid var(--line);border-radius:8px}.reaskd b{font-weight:700}.reaskd b.nw{color:var(--warn)}
 td.av[data-ask]{cursor:pointer}td.av.free[data-ask]:hover{background:var(--ok-bg)}
 td.av.free[data-ask]:hover::after{content:'＋打診';font-size:11px;font-weight:700;color:var(--ok)}
 td.av.busy[data-ask]:hover{filter:brightness(.96)}
@@ -3638,6 +3639,16 @@ function askSheet(cid,who,ds,de){
   let tgt=free.find(p=>!p.who)||free.find(p=>p.ask)||free[0]||null;
   if(tgt&&tgt.who&&tgt.who!==who&&
      !confirm(`この案件の「${tgt.kind}」は ${tgt.who} さん（${tgt.date?md(tgt.date):'日未定'}）${tgt.ask==='打診中'?'に打診中です':tgt.ask==='受諾'?'が承諾済みです':'に入っています'}。\n${who} さん・${md(ds)} に入れ替えますか？${tgt.ask?`（${tgt.who} さんの${tgt.ask==='打診中'?'打診':'承諾'}は無くなります）`:''}\n\n「キャンセル」にすると、入れ替えずに「${want}」の工程をもう1本足します。`))tgt=null;
+  /* 同じ人が承諾済みの工程の日付を変えるとき：普通の窓ではなく、承諾済みの日程を変えるかを聞く */
+  if(tgt&&askedOk(tgt)&&tgt.who===who){
+    if(tgt.date===ds&&(tgt.end||'')===(de!==ds?de:''))return;
+    reaskBox(tgt,ds,de!==ds?de:'',g=>{ snap('ask:'+cid); tgt.date=ds; tgt.end=de!==ds?de:''; tgt.month='';
+      if(g==='ask'){ tgt.ask='打診中'; tgt.askAt=new Date().toISOString(); }
+      recalcPlan(c); save(); render();
+      if(g==='ask'){ toast(`${who} さんに ${spanLabel(tgt)} ${tgt.kind} を打診し直した`, undo); tellAsk(tgt); }
+      else toast(`${tgt.kind}：${who} さん ${spanLabel(tgt)} に変えた（承諾済みのまま）`, undo); });
+    return;
+  }
   const draft={case:cid,kind:tgt?tgt.kind:want,date:ds,end:de!==ds?de:''};
   /* この期間の、その人の別の現場と休み（止めはしない。知らせるだけ） */
   const B=byId(), clash=[]; for(let d=new Date(ds+'T00:00:00'), e=new Date(de+'T00:00:00'); d<=e; d.setDate(d.getDate()+1)){ const x=fmtD(d);
@@ -3703,6 +3714,24 @@ function clearAsk(pid){
     recalcPlan(DB.cases.find(x=>x.id===p.case)); save(); render(); toast('打診を取り消した',undo); return;
   }
   snap('askclr:'+pid); p.ask=''; p.askAt=null; save(); render(); toast('印を外した');
+}
+/* 承諾済みの工程の日程を変えるときは、先に聞く。黙って変えると、職人が承諾していない日付が業者ページの予定に出てしまう。
+   go('ask')＝新しい日付で打診し直す（業者に知らせる）／go('keep')＝電話などで話が付いている（承諾のまま変える）。やめると何もしない */
+const askedOk=p=>!!(p&&p.who&&p.ask==='受諾');
+function reaskBox(p,ds,de,go,cancel){
+  const c=byId()[p.case]||{}, nw={date:ds,end:de&&de>ds?de:''}, v=vendorOf(p.who), reach=v?vReach(v):{n:0};
+  const el=document.createElement('div'); el.className='ask';
+  el.innerHTML=`<div class="askbox reask" style="max-width:560px"><h4>承諾済みの日程を変えますか</h4>
+    <p style="margin:4px 0 10px;font-size:14px;line-height:1.7">${esc(p.kind)}　<b>${esc(p.who)}</b> さん<br>${esc(c.prop||'')}</p>
+    <p class="reaskd">承諾済み <b>${p.date?spanLabel(p):'日未定'}</b>　→　変えたあと <b class="nw">${spanLabel(nw)}</b></p>
+    <p class="note" style="margin:8px 0 12px">${esc(p.who)} さんは <b>${p.date?spanLabel(p):''}</b> で「受けられる」と返事をしています。<br>
+      「日程を変えて打診し直す」を押すと、業者ページの予定からいったん外れ、新しい日付で「受けられる／都合が悪い」が出ます${reach.n?'（携帯に通知が出ます）':'（携帯の通知が未設定なので、押したあとに文面をコピーして知らせます）'}。<br>
+      電話などで新しい日付の話がもう付いているときは「話が付いている」。</p>
+    <div class="askbtn" style="gap:6px"><button class="btn small" data-rego="undo">やめる</button><span class="grow"></span>
+      <button class="btn small" data-rego="keep" title="打診は送らず、承諾済みのまま日付を変える">話が付いている</button><button class="btn primary" data-rego="ask">日程を変えて打診し直す</button></div></div>`;
+  document.body.appendChild(el);
+  el.onclick=e=>{ const b=e.target.closest('[data-rego]'); if(!b)return; el.remove(); const g=b.dataset.rego;
+    if(g==='undo'){ if(cancel)cancel(); return; } go(g); };
 }
 /* 予定表だけ描き直す（業者欄の選択画面を開いたままにするため、画面全体は描き直さない） */
 function avRedraw(){
@@ -6431,6 +6460,11 @@ function syncOrdersFromProcs(){
 function setProc(pid,f,v){
   const p=DB.procs.find(x=>x.id===pid); if(!p)return;
   if(f==='who'&&!procOrderGuard(p,v)){ render(); return; }
+  /* 承諾済みの工程の日付を欄で直すとき：先に聞く（打診し直す／話が付いている）。日付を消すときは今までどおり印を外す */
+  if((f==='date'||f==='end')&&askedOk(p)&&(v||'')!==(p[f]||'')){
+    const ds=f==='date'?v:p.date, de=f==='end'?(v&&v>p.date?v:''):(p.end&&p.end>v?p.end:'');
+    if(ds){ setDate(pid,ds,de); render(); return; }
+  }
   snap('proc:'+pid+':'+f);
   if(f==='amt')v=+v||0;
   p[f]=v; if(f==='date'||f==='end')p.month='';
@@ -6532,25 +6566,33 @@ function checkDrop(pid,who,ds){
 }
 function applyMove(pid,who,ds){
   const p=DB.procs.find(x=>x.id===pid); if(!p)return; if(!procOrderGuard(p,who)){ render(); return; }
+  /* 同じ人のまま日付だけ動かす、承諾済みの工程：先に聞く（日付を変えるのと同じ窓） */
+  if(p.who===who&&askedOk(p)){ const len=spanLen(p); setDate(pid,ds,len>1?addDays(ds,len-1):''); return; }
   snap();
   const c=DB.cases.find(x=>x.id===p.case);
   const from=`${p.who} ${md(p.date)}`;
-  const len=spanLen(p); p.who=who; p.date=ds; p.end=len>1?addDays(ds,len-1):''; p.month='';
+  const len=spanLen(p), nEnd=len>1?addDays(ds,len-1):'';
+  /* 人が変わったら、前の人への打診・承諾は無くなる（新しい人は承諾していない） */
+  if(p.who!==who&&p.ask){ p.ask=''; p.askAt=null; }
+  p.who=who; p.date=ds; p.end=nEnd; p.month='';
   recalcPlan(c);
   selProc=pid; save(); render();
   toast(`${(c||{}).prop||'現場'}：${from} → ${who} ${md(ds)}`, undo);
 }
 /** 工程を組むタブ：担当はそのままで日だけ動かす */
-function setDate(pid,ds,de){
+function setDate(pid,ds,de,mode){
   const p=DB.procs.find(x=>x.id===pid); if(!p)return;
   if(de&&de<ds){const t=ds;ds=de;de=t;}
   const nEnd=(de&&de>ds)?de:'';
   if(p.date===ds&&(p.end||'')===nEnd)return;
+  if(!mode&&askedOk(p)){ reaskBox(p,ds,nEnd,g=>setDate(pid,ds,nEnd,g),()=>render()); return; }   /* 承諾済み：先に聞く */
   snap(); const from=p.date?spanLabel(p):'未定'; p.date=ds; p.end=nEnd; p.month='';
+  if(mode==='ask'){ p.ask='打診中'; p.askAt=new Date().toISOString(); }
   const c=DB.cases.find(x=>x.id===p.case);
   recalcPlan(c);
   selProc=pid; save(); render();
-  toast(`${p.kind}（${p.who||'業者未定'}）を ${from} → ${spanLabel(p)} に`, undo);
+  if(mode==='ask'){ toast(`${p.who} さんに ${spanLabel(p)} ${p.kind} を打診し直した`, undo); tellAsk(p); return; }
+  toast(`${p.kind}（${p.who||'業者未定'}）を ${from} → ${spanLabel(p)} に${mode==='keep'?'（承諾済みのまま）':''}`, undo);
 }
 /** ドラッグ：期間の長さを保ったまま開始日を動かす */
 function shiftDate(pid,ds){
