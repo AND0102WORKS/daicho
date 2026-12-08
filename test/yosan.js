@@ -15,7 +15,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(1500);
   await mode('見積');
   let h=await T('.lnw thead');
-  ok('見積のタブ：見出しは「販売価格」と「原価」', h.includes('販売価格（お客様から）')&&h.includes('原価（業者へ払う見込み）')&&!h.includes('実行予算'), h.slice(0,80));
+  ok('見積のタブ：見出しは「販売価格」と「予定原価」', h.includes('販売価格（お客様から）')&&h.includes('予定原価')&&!h.includes('実行予算'), h.slice(0,80));
   await mode('発注'); h=await T('.lnw thead');
   ok('発注のタブ：見出しは「実行予算」と「実際原価」。販売価格の列は無い', h.includes('実行予算')&&h.includes('実際原価')&&!h.includes('販売価格')&&h.includes('差額'), h.slice(0,90));
   let r=await T('tr[data-l="LY1"]');
