@@ -192,6 +192,17 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 button.wontag{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700;white-space:nowrap}button.wontag small{font-weight:400;margin-left:6px}button.wontag:hover{filter:brightness(.96)}
 .st.wip{background:#FFF1D6}
 .st.new{background:var(--warn-bg);color:var(--warn)}
+/* 案件のステータスの印：まとまり3つ（準備＝灰／工事＝紺／終わり＝緑）の点＋全体の何段目かの細い線＋「4/10」。赤は注意だけに使うので、ここでは使わない */
+.ns{display:inline-flex;flex-direction:column;gap:3px;min-width:112px;border:1px solid var(--line);border-radius:7px;padding:2px 8px 4px;background:var(--card);vertical-align:middle;box-sizing:border-box}
+.ns b{font-size:12.5px;display:flex;align-items:center;gap:6px;white-space:nowrap;line-height:1.5}.ns b i{width:8px;height:8px;border-radius:50%;flex:none;background:#8A96A0}.ns b em{margin-left:auto;font-style:normal;color:var(--sub);font-weight:400;font-size:11px;padding-left:6px}
+.ns .nsbar{display:flex;gap:2px;margin:0;padding:0}.ns .nsbar s{flex:1;height:3px;border-radius:2px;background:var(--line2);text-decoration:none}.ns .nsbar s.on{background:#8A96A0}
+.ns.p2 b i,.ns.p2 .nsbar s.on{background:#2F6F9F}.ns.p3 b i,.ns.p3 .nsbar s.on{background:var(--ok)}.ns.p3 b{color:var(--ok)}
+.ns select.stsel{border:0;background-color:transparent;font-size:12.5px;font-weight:700;color:inherit;padding:0 16px 0 0;margin:0;min-height:0;height:20px;line-height:20px;cursor:pointer;max-width:150px;border-radius:0}
+.ns.pick{cursor:pointer}.ns.pick:hover{border-color:var(--sub)}
+.stlast{font-size:12px;color:var(--sub);white-space:nowrap}.stlast a{color:var(--acc);text-decoration:underline;cursor:pointer;margin-left:6px}
+.sthist{margin:10px 0 4px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card2)}.sthist h4{margin:0 0 6px;font-size:13.5px}
+.sthist table{width:100%;border-collapse:collapse}.sthist td,.sthist th{font-size:12.5px;padding:5px 6px;border-bottom:1px solid var(--line2);text-align:left;white-space:nowrap;background:transparent}.sthist th{font-size:12px;color:var(--sub);font-weight:700}
+.sthist tr.back td{background:#FFF7E8}.sthist .bk{font-size:11px;color:#8a5a00;margin-left:6px}.sthist .hand{font-size:11px;color:var(--acc);border:1px solid var(--acc);border-radius:5px;padding:0 5px}.sthist .auto{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:0 5px}
 .plan .pls{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.plq{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 0;border-top:1px solid var(--line);margin-top:6px;font-size:13px}.plq .hit{color:var(--warn);font-weight:700}
 .plok,.plrq{display:block;font-size:10.5px;color:var(--ok);font-weight:700}.plrq{color:var(--warn)}
 select.stsel{appearance:none;-webkit-appearance:none;border:0;font-family:inherit;cursor:pointer;height:auto;max-width:120px;padding-right:16px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 8px) 55%,calc(100% - 4px) 55%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
@@ -1008,8 +1019,8 @@ const OFIN=['完了','請求済'];
 function setDone(c,d){
   if(!c)return;
   c.done=d||'';
-  if(d){ if(!isDone(c))c.st=SK.done; }
-  else if(c.st===SK.done)c.st=SK.ordered;
+  if(d){ if(!isDone(c)){ c.st=SK.done; stMark(c,'完工日を入れた'); } }
+  else if(c.st===SK.done){ c.st=SK.ordered; stMark(c,'完工日を消した'); }
 }
 const procsOf=id=>DB.procs.filter(p=>p.case===id);
 /* 金額は入力も計算も税抜（2026-11 から）。税込は表示と請求額だけ。
@@ -1129,6 +1140,15 @@ function stApply(){
   const i=STATUS.indexOf(SK.done); DONE_ST.length=0; STATUS.forEach((s,j)=>{ if(j>=i)DONE_ST.push(s); });
 }
 const stCls=s=>{ const i=STATUS.indexOf(s); return DONE_ST.indexOf(s)>=0?'done':(i>=0&&i<=STATUS.indexOf(SK.quote)?'new':'wip'); };
+/* ステータスの印。まとまりは役目で決まる：受注より前＝準備（1）、受注〜完工の前＝工事（2）、完工から後＝終わり（3）。設定で足す・名前を変えても、そのまま使える */
+const stPh=s=>{ const i=STATUS.indexOf(s); return DONE_ST.indexOf(s)>=0?3:(i>=0&&i>=STATUS.indexOf(SK.won)?2:1); };
+const stBar=s=>{ const i=STATUS.indexOf(s); return `<span class="nsbar">${STATUS.map((_,j)=>`<s class="${i>=0&&j<=i?'on':''}"></s>`).join('')}</span>`; };
+const stNo=s=>{ const i=STATUS.indexOf(s); return i>=0?`<em>${i+1}/${STATUS.length}</em>`:''; };
+const stBadge=s=>`<span class="ns p${stPh(s)}" title="ステータス：${esc(s||'（なし）')}${STATUS.indexOf(s)>=0?`（全${STATUS.length}段の${STATUS.indexOf(s)+1}段目）`:''}"><b><i></i>${esc(s||'（なし）')}${stNo(s)}</b>${stBar(s)}</span>`;
+/* ステータスを変えたことの印。いつ・だれが・自動ならその理由。データベースが最後に変えた人と日時を入れる（画面は、すぐ見えるように先に入れておくだけ） */
+function stMark(c,why){ if(!c)return; c.st_why=why||''; c.st_at=new Date().toISOString(); c.st_by=(typeof ME!=='undefined'&&ME&&ME.name)||''; }
+const stWhen=t=>{ if(!t)return ''; const d=new Date(t); if(isNaN(d))return ''; return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+const stLast=c=>c&&c.st_at?`${stWhen(c.st_at)}　${esc(c.st_by||'（名前なし）')} が${c.st_why?'（自動）':''}変えた`:'';
 /* 立会の種類（依頼元の一覧表の印）：室内確認＝無人で現地調査／立会委託＝退去者と同席して退去の立会 */
 const MEETK=['室内確認','立会委託'];
 const meetLabel=c=>c&&(c.meetDate||c.meetKind)?[c.meetKind||'',c.meetDate?md(c.meetDate):'',c.meetTime||''].filter(Boolean).join(' '):'';
@@ -1289,8 +1309,8 @@ function stConfirm(cid,nv,el){ const c=DB.cases.find(x=>x.id===cid); if(!c||c.st
   if(confirm(`「${c.prop||'（物件未入力）'}」のステータスを変えますか？\n\n　${c.st||'（なし）'}　→　${nv}`))return true;
   if(el)el.value=c.st; return false; }
 /* 一覧の中で、その場でステータスを変える（見るだけの人には、ただの札を出す） */
-const stPick=c=>(ME&&ME.role==='viewer')?`<span class="st ${stCls(c.st)}">${esc(c.st)}</span>`
-  :`<select class="st stsel ${stCls(c.st)}" data-stc="${esc(c.id)}" title="押すと、ステータスを変えられる">${(STATUS.indexOf(c.st)<0&&c.st?[c.st,...STATUS]:STATUS).map(x=>`<option${x===c.st?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+const stPick=c=>(ME&&ME.role==='viewer')?stBadge(c.st)
+  :`<span class="ns pick p${stPh(c.st)}"><b><i></i><select class="stsel" data-stc="${esc(c.id)}" title="押すと、ステータスを変えられる">${(STATUS.indexOf(c.st)<0&&c.st?[c.st,...STATUS]:STATUS).map(x=>`<option${x===c.st?' selected':''}>${esc(x)}</option>`).join('')}</select>${stNo(c.st)}</b>${stBar(c.st)}</span>`;
 /* 工程の区分（職種）：会社ごとに、設定で足す・名前を変える・並べ替えることができる（settings の kinds＝[{n:名前,k:役目,c:色}]）。
    台帳が中で特別に扱う区分には「役目」が付く。名前は変えてよいが、消せないものがある（K_FIXED）：
      survey＝現地調査（社内の人が行く・発注しない）／clean＝清掃（工事のあと・検査の前）／insp＝検査（社内の人が行く・検査カレンダー）
@@ -1732,7 +1752,7 @@ function inboxNewCase(r){
   const prop=inboxProp(r), memo=inboxMemo(r);
   DB.seq++;
   const c={id:'R'+DB.seq+DEV,client:r.client||'',prop:prop||'（物件未入力）',
-    kind:inboxKind((r.items||'')+' '+(r.memo||'')),st:SK.won,ord:'未',live:true,
+    kind:inboxKind((r.items||'')+' '+(r.memo||'')),st:SK.won,st_why:'依頼元の発注書から案件を立てた',ord:'未',live:true,
     src:'受注受付',recv:r.key,caseNo:r.caseNo||'',propCode:r.propCode||'',
     sales:+r.net||0,add:0,bill:r.recvDate?r.recvDate.slice(0,7)+'-01':'',
     kisan:r.moveIn||'',want:r.plan||'',plan:'',done:'',
@@ -1813,7 +1833,7 @@ function inboxSheet(){
       if(v.startsWith('a:')){ const c=DB.cases.find(x=>x.id===v.slice(2)); if(!c||!c.recv){ gone++; return; } mergeInboxAdd(r,c); ext++; return; }
       const c=DB.cases.find(x=>x.id===v.slice(2)); if(!c||c.recv){ gone++; return; }
       mergeInboxRow(r,c); mrg++;
-      if(stIdx(c.st)<stIdx(SK.won)){ c.st=SK.won; adv++; } });   /* 発注書が付いたら「受注」に進める（人が選び直さなくてよい） */
+      if(stIdx(c.st)<stIdx(SK.won)){ c.st=SK.won; stMark(c,'依頼元の発注書をくっつけた'); adv++; } });   /* 発注書が付いたら「受注」に進める（人が選び直さなくてよい） */
     el.remove(); save(); render();
     toast(`発注書を取り込んだ：いまある案件にくっつけた ${mrg}件${adv?`（うち ${adv}件を「受注」に進めた）`:''}${ext?`・追加の発注書 ${ext}件`:''}・新しい案件 ${add}件${gone?`（${gone}件は、ほかの人が先に取り込んでいた）`:''}`, undo); });
   document.body.appendChild(el); sum();
@@ -2475,8 +2495,8 @@ function estGo(cid,what,amt){
   if(own&&sellSum)c.estAmt=sellSum;
   linesOf(cid).forEach(l=>{ if(!hasBud(l)&&(+l.price||0)>0)l.budget=+l.price; });   /* 見積を出した（受注した）ときの原価を、実行予算として残す。まだ原価を入れていない行は、あとで最初に入れた金額が予算になる */
   if(!c.estDate&&(what==='submit'||c.estAmt))c.estDate=fmtD(new Date());
-  if(what==='submit'){ if(stIdx(c.st)<stIdx(SK.quote))c.st=SK.quote; }
-  else { if(stIdx(c.st)<stIdx(SK.won))c.st=SK.won; c.sales=+amt||0; }
+  if(what==='submit'){ if(stIdx(c.st)<stIdx(SK.quote)){ c.st=SK.quote; stMark(c,'見積を提出した'); } }
+  else { if(stIdx(c.st)<stIdx(SK.won)){ c.st=SK.won; stMark(c,'受注を確定した'); } c.sales=+amt||0; }
   if(what==='won'){ oMode='発注'; try{ localStorage.setItem('aw-omode','発注'); }catch(e){} }
   save(); render(); toast(what==='submit'?(!own&&!c.estFile?'見積提出にした。出した見積書のファイルを付けておいてください':'見積提出にした'):`受注を確定した${+c.sales?`（受注金額 ${yen(c.sales)}）`:''}。下で発注を作る`,undo);
 }
@@ -2531,7 +2551,7 @@ function orderPanel(c){
     <div class="bar" style="margin:0;gap:8px">
       <h3 style="font-size:16px;margin:0"><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a></h3>
       <span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span>
-      <span class="st ${stCls(c.st)}">${esc(c.st)}</span>
+      ${stBadge(c.st)}
       <button class="btn small" data-open="${c.id}">台帳で開く</button>
       <button class="btn small" data-pcopen="${c.id}">工程を組む</button>
       ${siteInfo(c)}
@@ -2865,7 +2885,7 @@ function markOrdered(o){
   const c=DB.cases.find(x=>x.id===o.case); if(!c)return false;
   let ch=false;
   if(c.ord!=='済'){ c.ordBy='order'; c.ord='済'; ch=true; }
-  if(STATUS.indexOf(c.st)<STATUS.indexOf(SK.ordered)){ c.st=SK.ordered; ch=true; }
+  if(STATUS.indexOf(c.st)<STATUS.indexOf(SK.ordered)){ c.st=SK.ordered; stMark(c,'業者に発注した'); ch=true; }
   return ch;
 }
 /* seen＝ボタンを押した時に画面に出ていた状態。業者の承諾などで裏で状態が変わっていたら、進めずに画面を更新して知らせる
@@ -3083,7 +3103,7 @@ function vLedger(){
       <div class="k"><small>粗利率</small><b>${sales?((sales-cost)/sales*100).toFixed(1):'0.0'}%</b></div>
     </div>
     <div class="layout"><div class="main"><div class="tw"><table>
-      <thead><tr><th>顧客</th><th>物件</th><th>案件タイプ</th><th>ステータス</th>
+      <thead><tr><th>顧客</th><th>物件</th><th>案件タイプ</th><th>ステータス</th><th>変えた</th>
         <th class="r">売上 <small style="font-weight:400">税抜</small></th><th class="r">原価 <small style="font-weight:400">税抜</small></th><th class="r">粗利率</th>
         <th>起算</th><th>希望<br><small>依頼元</small></th><th>完了予定<br><small>弊社</small></th>
         <th>完了</th><th>請求月</th></tr></thead>
@@ -3097,6 +3117,7 @@ function vLedger(){
           <td>${esc(c.kind)}</td>
           <td>${stPick(c)}${
             (c.ord||'未')==='未'?'<span class="flag" style="margin-left:4px">発注未</span>':''}</td>
+          <td class="stlast" title="${c.st_at?stLast(c)+(c.st_why?'：'+esc(c.st_why):''):'記録なし'}">${c.st_at?`${stWhen(c.st_at).split(' ')[0]}　${esc(c.st_by||'')}`:'—'}</td>
           <td class="r">${yen(s)}</td><td class="r">${k?yen(k):'<span class="flag">なし</span>'}</td>
           <td class="r">${s?((s-k)/s*100).toFixed(0)+'%':'—'}</td>
           <td>${c.kisan?md(c.kisan):'—'}</td>
@@ -3756,7 +3777,7 @@ function procPanel(c){
       <div class="bar" style="margin:0;gap:8px">
         <h3 style="font-size:16px;margin:0"><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a></h3>
         <span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span>
-        <span class="st ${stCls(c.st)}">${esc(c.st)}</span>
+        ${stBadge(c.st)}
         ${(c.ord||'未')==='未'?'<span class="flag">発注 未</span>':'<span class="st done">発注済</span>'}
         <span class="grow"></span>
         <span class="okpi" title="税込 ${yen(inc(sales))}"><small>売上 税抜</small><b>${yen(sales)}</b></span>
@@ -4220,7 +4241,7 @@ function stSave(){
   const used=stEd.map(x=>x.o).filter(Boolean), gone=stList().map(x=>x.n).filter(n=>used.indexOf(n)<0&&DB.cases.some(c=>c.st===n));
   if(gone.length){ toast(`「${gone.join('・')}」は、まだ使っている案件があるので消せない`); return; }
   const map={}; stEd.forEach(x=>{ if(x.o&&x.o!==x.n)map[x.o]=x.n; });
-  let n=0; DB.cases.forEach(c=>{ if(map[c.st]!==undefined){ c.st=map[c.st]; n++; } });
+  let n=0; DB.cases.forEach(c=>{ if(map[c.st]!==undefined){ c.st=map[c.st]; stMark(c,'設定でステータスの名前を変えた'); n++; } });
   if(map[fStatus]!==undefined)fStatus=map[fStatus];
   DB.sts=stEd.map(x=>x.k?{n:x.n,k:x.k}:{n:x.n}); stApply(); stEd=null; undoStack.length=0; save(); render();
   toast(`ステータスを保存した${n?`（名前を変えた状態の案件 ${n}件も一緒に変えた）`:''}`);
@@ -5261,6 +5282,21 @@ function vBillYear(){
 /* ================= 支払 ================= */
 /* ================= 案件ページ（物件名から開く。案件の全部を1画面に） ================= */
 let cpCase=null, cpBack='ledger', cpTab='概要';
+/* ステータスの履歴（いつ・だれが・何から何へ・手か自動か）。データベースの変更の記録から読む。案件ごとに覚えておき、ステータスが変わったら読み直す */
+let ST_LOG={}, stHistOpen=false;
+function stLogLoad(c){ if(!c||!sb||!sb.rpc)return null; const k=c.id, x=ST_LOG[k], mark=String(c.st_at||'')+'|'+c.st;
+  if(x&&(x.mark===mark||x.busy))return x.rows;
+  ST_LOG[k]={mark,busy:true,rows:x?x.rows:null};
+  setTimeout(()=>sb.rpc('case_st_log',{p_case:k}).then(({data,error})=>{ ST_LOG[k]={mark,rows:error?(x&&x.rows)||[]:(Array.isArray(data)?data:[])}; renderSoon(); },()=>{ ST_LOG[k]={mark,rows:(x&&x.rows)||[]}; renderSoon(); }),x?1500:0);   /* 変えた直後は、保存が届いてから読む */
+  return x?x.rows:null; }
+function stHistHtml(c){ const rows=stLogLoad(c);
+  if(rows===null)return `<div class="sthist"><h4>ステータスの履歴</h4><p class="note" style="margin:0">読み込んでいます…</p></div>`;
+  const idx=s=>STATUS.indexOf(s);
+  return `<div class="sthist"><h4>ステータスの履歴（新しい順）</h4>${rows.length?`<table><thead><tr><th>いつ</th><th>だれが</th><th>変化</th><th>どうやって</th></tr></thead><tbody>${rows.map(r=>{
+      const back=!r.new&&idx(r.from)>=0&&idx(r.to)>=0&&idx(r.to)<idx(r.from);
+      return `<tr${back?' class="back"':''}><td>${stWhen(r.at)}</td><td>${esc(r.who||'（名前なし）')}</td><td>${r.new?'（案件を立てた）':esc(r.from||'（なし）')} → <b>${esc(r.to||'（なし）')}</b>${back?'<span class="bk">前に戻した</span>':''}</td>
+        <td>${r.why?`<span class="auto">自動：${esc(r.why)}</span>`:'<span class="hand">手で</span>'}</td></tr>`; }).join('')}</tbody></table>`
+    :'<p class="note" style="margin:0">まだ記録がありません（11月より前の変更は残っていません）。</p>'}</div>`; }
 let klId='', klTab='基本情報', klQ='';   /* 顧客のメニュー：開いている顧客・タブ・検索 */
 /* 見ていた画面（タブ・開いていた案件）を覚えておき、再読み込みしても同じ画面に戻す（このブラウザのタブの中だけ） */
 (()=>{ try{ const v=JSON.parse(sessionStorage.getItem('aw-view')||'null'); if(!v)return;
@@ -5318,8 +5354,10 @@ function vCase(){
   const todos=caseTodos(c), tn={}; todos.forEach(t=>{ if(t.lv!=='wait')tn[t.t]=(tn[t.t]||0)+1; });
   const mad=madoriOf(c);
   const head=`<div class="cphead">
-      <a id="cpBack" class="cpback" title="${esc((TABS.find(t=>t[0]===cpBack)||['','案件台帳'])[1])}にもどる">← ${esc((TABS.find(t=>t[0]===cpBack)||['','案件台帳'])[1])}</a><h2>${esc(c.prop||'（物件未入力）')}</h2><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span><span class="st ${stCls(c.st)}">${esc(c.st)}</span>
+      <a id="cpBack" class="cpback" title="${esc((TABS.find(t=>t[0]===cpBack)||['','案件台帳'])[1])}にもどる">← ${esc((TABS.find(t=>t[0]===cpBack)||['','案件台帳'])[1])}</a><h2>${esc(c.prop||'（物件未入力）')}</h2><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span>${stPick(c)}
       ${(c.ord||'未')==='未'?'<span class="flag">発注 未</span>':'<span class="st done">発注済</span>'}
+      <span class="stlast">${stLast(c)}<a data-sthist="1">${stHistOpen?'履歴を閉じる':'履歴を見る'}</a></span>
+      ${stHistOpen?`<div style="flex-basis:100%">${stHistHtml(c)}</div>`:''}
       <div class="cpsub">${[`<a data-cptab="案件情報" title="案件情報で直す">${c.addr?esc(c.addr):'<span style="color:var(--warn)">住所 未入力</span>'}</a>`,`<a data-cptab="案件情報" title="鍵情報。案件情報で直す">${c.keyInfo?'鍵：'+esc(c.keyInfo):'<span style="color:var(--warn)">鍵情報 未入力</span>'}</a>`,mad.v?esc(mad.v)+(mad.guess?'（推測）':''):'',esc(c.kind||''),c.done?'完了 '+md(c.done):c.plan?'完了予定 '+md(c.plan):''].filter(Boolean).join('　／　')}</div>
       <div class="cptabs">${CPTABS.map(t=>`<button class="${t===cpTab?'on':''}" data-cptab="${t}">${t}${tn[t]?`<i>${tn[t]}</i>`:''}</button>`).join('')}</div></div>`;
   let body='';
@@ -5346,6 +5384,7 @@ function vCase(){
         ${todos.length?todos.map(t=>`<button class="cptodo ${t.lv}" data-cptab="${t.t}"><span>${esc(t.m)}</span><em>${t.t} →</em></button>`).join('')
           :`<p class="note" style="margin:0">${c.done?'完了しています。':'いま止まっている所はありません。'}</p>`}</div>
       ${procT}
+      <div class="card"><h3 class="cph">ステータスの履歴</h3>${stHistHtml(c).replace(/<h4>[^<]*<\/h4>/,'')}</div>
       <div class="card"><h3 class="cph">日付</h3><div class="cpkvs">${kv('起算日（次回入居）',md(c.kisan))}${kv('完了希望日（依頼元）',md(c.want))}${kv('完了予定日（弊社）',md(c.plan))}${kv('完了日',md(c.done))}${kv('請求月',c.bill?mlabel(c.bill):'')}</div>
         ${c.memo?`<p class="note" style="margin:8px 0 0">${esc(c.memo)}</p>`:''}</div>`;
   } else if(cpTab==='案件情報'){
@@ -6034,7 +6073,7 @@ function vPl(){
         ${all.length>10?`<button class="btn small" data-plall="${plAll?0:1}">${plAll?'上位10件だけにする':`全部見る（${all.length}件）`}</button>`:''}</div>
       ${show.length?`<div class="tw" style="max-height:${plAll?520:420}px"><table><thead><tr><th>月</th><th>物件</th><th>依頼元</th><th>状態</th><th class="r">売上</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th></tr></thead><tbody>
         ${show.map(({c,s,k,r})=>`<tr><td>${+mOf(c).slice(5,7)}月</td><td><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a></td>
-          <td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td><span class="st ${stCls(c.st)}">${esc(c.st)}</span></td>
+          <td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td>${stBadge(c.st)}</td>
           <td class="r">${yen(s)}</td><td class="r">${yen(k)}</td><td class="r" style="color:${s-k<0?'var(--warn)':'inherit'}">${yen(s-k)}</td>
           <td class="r" style="font-weight:700;color:var(--warn)">${r.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`
       :`<p class="note" style="margin:0">この年度に、粗利率が ${PL_LOW}% 未満の案件は無い。</p>`}</div>`; };
@@ -6047,7 +6086,7 @@ function vPl(){
         <span class="note" style="margin:0">売上 ${yen(x.s)}　原価 ${yen(x.c)}　粗利 ${yen(x.s-x.c)}（${pct(x.s-x.c,x.s)||'—'}）　粗利率の低い順</span><span class="grow"></span><button class="btn small" data-plm="${plMonth}">閉じる</button></div>
       ${cs.length?`<div class="tw" style="max-height:340px"><table><thead><tr><th>物件</th><th>依頼元</th><th>状態</th><th class="r">売上</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th></tr></thead><tbody>
         ${cs.map(({c,s,k})=>{ const r=s?(s-k)/s*100:null; return `<tr><td><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a></td>
-          <td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td><span class="st ${stCls(c.st)}">${esc(c.st)}</span></td>
+          <td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td>${stBadge(c.st)}</td>
           <td class="r">${yen(s)}</td><td class="r">${k?yen(k):'<span style="color:var(--warn)">未入力</span>'}</td>
           <td class="r" style="color:${s-k<0?'var(--warn)':'inherit'}">${yen(s-k)}</td><td class="r" style="font-weight:700;color:${r!=null&&r<PL_LOW?'var(--warn)':'inherit'}">${r==null?'—':r.toFixed(1)+'%'}</td></tr>`; }).join('')}</tbody></table></div>`
       :'<p class="note" style="margin:0">この月に乗っている案件は無い。</p>'}</div>`; };
@@ -6093,7 +6132,7 @@ function vPl(){
           ${names.map(n=>trow(n,R[n].t).replace('</tr>',`<td class="r">${afAvg(n)}</td></tr>`)).join('')}${names.length>1?`<tr class="sum"><td><b>合計</b></td><td class="r"><b>${yt.n}</b></td><td class="r"><b>${yen(yt.s)}</b></td><td class="r"><b>${yen(yt.c)}</b></td><td class="r"><b>${yen(gp(yt))}</b></td><td class="r"><b>${rate(yt)}</b></td>${bcell(yt)}${wcell(yt)}${tcell(yt)}<td class="r">${hq?afAvg(null):'—'}</td></tr>`:''}</tbody></table></div></div>
       <div class="card"><div class="bar" style="margin:0 0 8px"><h3 style="font-size:14px;margin:0">${repMonth.slice(0,4)}年${+repMonth.slice(5,7)}月の案件　${list.length}件</h3></div>
         ${list.length?`<div class="tw" style="max-height:420px"><table><thead><tr><th>${repBy==='rep'?'営業担当':'施工管理'}</th><th>物件</th><th>依頼元</th><th>状態</th><th class="r">売上</th><th class="r">原価</th><th class="r">粗利</th><th class="r">粗利率</th><th class="r">予算との差額</th><th>完了希望日 → 完了日</th><th class="r">手直し</th><th class="r">事故・苦情</th></tr></thead><tbody>
-          ${list.map(({c,s,k})=>`<tr><td>${who(c)===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(who(c))}</td><td><a class="cplink" data-cpage="${c.id}">${esc(c.prop||'（物件未入力）')}</a></td><td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td><span class="st ${stCls(c.st)}">${esc(c.st)}</span></td>
+          ${list.map(({c,s,k})=>`<tr><td>${who(c)===NONE?`<span style="color:var(--warn)">${NONE}</span>`:esc(who(c))}</td><td><a class="cplink" data-cpage="${c.id}">${esc(c.prop||'（物件未入力）')}</a></td><td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span></td><td>${stBadge(c.st)}</td>
             <td class="r">${yen(s)}</td><td class="r">${yen(k)}</td><td class="r" style="color:${s-k<0?'var(--warn)':'inherit'}">${yen(s-k)}</td><td class="r">${s?((s-k)/s*100).toFixed(1)+'%':'—'}</td>${bcell(evalOf(c))}<td>${c.want?md(c.want):'—'} → ${c.done?md(c.done):'—'}${c.done&&c.want?(String(c.done).slice(0,10)<=String(c.want).slice(0,10)?' <span style="color:var(--ok)">○</span>':' <span style="color:var(--warn);font-weight:700">遅れ</span>'):''}</td>${tcell(evalOf(c))}</tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:0">この月の案件は無い。</p>'}</div>`
       :`<div class="card empty">${hq?'この年度に、数える案件が無い。':`この年度に、${esc(me||'あなた')} さんが${repBy==='rep'?'営業担当':'施工管理'}の案件は無い。`}<br>担当は、案件ページの「案件情報」で入れる。担当者の名前の一覧は、設定 →「利用者」で決める。</div>`}`;
   }
@@ -6357,7 +6396,9 @@ function setField(id,f,v){
   snap('case:'+id+':'+f);
   if(f==='sales'||f==='add')v=Math.round(+v||0);
   if(f==='bill'&&v)v=v+'-01';
+  const st0=c.st;
   c[f]=v;
+  if(f==='st'&&v!==st0)stMark(c,'');   /* 手で変えた */
   if(f==='done'){setDone(c,v);return save();}
   if(f==='plan'){ if(v)c.planManual=1; else {delete c.planManual; recalcPlan(c);} }   /* 空にすると工程からの自動に戻る */
   save();
@@ -6893,6 +6934,7 @@ document.addEventListener('click',e=>{
     pCase=po.dataset.pcopen;pShift=0;tab='proc';render();return;}
   const ai=e.target.closest('[data-addins]'); if(ai){addInspection(ai.dataset.addins);return;}
   const op=e.target.closest('[data-open]'); if(op){ if(tab==='case'&&op.dataset.open===cpCase){ cpTab='案件情報'; render(); window.scrollTo(0,0); return; } openCase(op.dataset.open);return;}
+  if(e.target.closest('[data-sthist]')&&tab==='case'){ stHistOpen=!stHistOpen; render(); return; }
   const ct=e.target.closest('[data-cptab]'); if(ct&&tab==='case'){ cpTab=ct.dataset.cptab; render(); return; }
   const dn=e.target.closest('[data-done]'); if(dn){
     const c=DB.cases.find(x=>x.id===dn.dataset.done);
@@ -6984,7 +7026,7 @@ document.addEventListener('click',e=>{
   const od=e.target.closest('[data-ord]');
   if(od){const c=DB.cases.find(x=>x.id===od.dataset.ord);
     if(c){snap();
-      if((c.ord||'未')==='未'){c.ord='済'; if(STATUS.indexOf(c.st)<STATUS.indexOf(SK.ordered))c.st=SK.ordered;}
+      if((c.ord||'未')==='未'){c.ord='済'; if(STATUS.indexOf(c.st)<STATUS.indexOf(SK.ordered)){ c.st=SK.ordered; stMark(c,'発注済みにした'); }}
       else c.ord='未';
       save(); render();
       toast(c.ord==='済'?`${c.prop||'案件'} を発注済にした（工程を組むの一覧から外れる）`:`${c.prop||'案件'} を発注前に戻した`, undo);}
