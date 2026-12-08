@@ -58,9 +58,9 @@ const VT='aa11bb22cc33dd44ee55ff66';
     t=await T('#list'); ok('日を押すと、その日の現場だけが下に出る', !!(await v.$(`[data-cd="${day(other)}"].sel`))&&(other<0?t.includes('見本すぎた 601'):t.includes('見本かり 108'))&&(await v.$$('#list .job')).length===1, t.slice(-200));
     if(other<0) ok('予定の一覧でも、発注書の無い外注の現場に「完了報告をする」は出ない', !(await v.$('#list .job [data-rep]'))); }
   // 次の月・前の月
-  const m0=await T('.cal .ch b'); await v.click('[data-cm="1"]'); await w(1000); const m1=await T('.cal .ch b');
+  const m0=await T('.cal .ch b'); await v.click('[data-sm="1"]'); await w(1000); const m1=await T('.cal .ch b');
   ok('「›」で次の月に移る', m0!==m1&&!!(await v.$('#list .cal')), [m0,m1]);
-  await v.click('[data-cm="-1"]'); await w(1000); ok('「‹」で戻る', (await T('.cal .ch b'))===m0);
+  await v.click('[data-sm="-1"]'); await w(1000); ok('「‹」で戻る', (await T('.cal .ch b'))===m0);
   // 今週の一覧
   await v.click('[data-r="week"]'); await w(1000); t=await T('#list');
   ok('「今週の一覧」に切り替えると、今までの日付順の一覧', !(await v.$('#list .cal'))&&t.includes('全')&&t.includes('見本かくてい 203'));

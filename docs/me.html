@@ -542,7 +542,7 @@ function calGrid(rows,a,b,today){
     const it=js.slice(0,2).map(p=>`<i class="ck-${calKind(p)}">${esc(short(p.prop))}</i>`).join('')+(js.length>2?`<i class="cmore">ほか${js.length-2}</i>`:'');
     cells.push(`<button type="button" class="cd${w===0?' sun':w===6?' sat':''}${ds===today?' tdy':''}${ds===SELD?' sel':''}${hol.has(d)?' hol':''}" data-cd="${ds}"><b>${d}</b>${hol.has(d)?'<i class="chol">休み</i>':''}${it}</button>`); }
   const n=rows.length;
-  return `<div class="cal"><div class="ch"><button type="button" data-cm="-1">‹</button><b>${y}年 ${m}月</b><button type="button" data-cm="1">›</button></div>
+  return `<div class="cal"><div class="ch"><button type="button" data-sm="-1">‹</button><b>${y}年 ${m}月</b><button type="button" data-sm="1">›</button></div>
     <div class="cw">${['日','月','火','水','木','金','土'].map((x,i)=>`<span class="${i===0?'sun':i===6?'sat':''}">${x}</span>`).join('')}</div>
     <div class="cg">${cells.join('')}</div>
     <div class="clg"><span><i class="ck-f"></i>確定</span><span><i class="ck-w"></i>発注書の承諾待ち</span><span><i class="ck-p"></i>発注待ち</span><span><i class="ck-k"></i>仮の予定</span><span><i class="ck-d"></i>完了</span></div></div>`;
@@ -1137,7 +1137,7 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='docOk'&&DOCI&&!busy){ busy=true; const {data,error}=await sb.rpc('confirm_statement',{p_token:token,p_id:DOCI.id}); busy=false;
     if(error||data!==true)alert('記録できませんでした。会社に確認してください。'); document.getElementById('docm').hidden=true; loadBill(); return; }
   const cdy=e.target.closest('[data-cd]'); if(cdy){ SELD=cdy.dataset.cd; load(); return; }
-  const cmv=e.target.closest('[data-cm]'); if(cmv){ const y=+CALM.slice(0,4), m=+CALM.slice(5,7)-1+(+cmv.dataset.cm); const d=new Date(y,m,1); CALM=fmt(d).slice(0,7); SELD=''; load(); return; }
+  const cmv=e.target.closest('[data-sm]'); if(cmv){ const y=+CALM.slice(0,4), m=+CALM.slice(5,7)-1+(+cmv.dataset.sm); const d=new Date(y,m,1); CALM=fmt(d).slice(0,7); SELD=''; load(); return; }
   const t=e.target.closest('[data-r]'); if(t){ range=t.dataset.r; document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b===t)); load(); return; }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='cq'){ CQ=e.target.value; drawAll(); }
