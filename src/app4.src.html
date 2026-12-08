@@ -654,6 +654,27 @@ table.ln.m-発注[class*="fs-"] th.nmcol,table.ln.m-発注[class*="fs-"] td.nmco
 .lnfs{display:inline-flex;align-items:center;float:left;font-weight:500;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:30px;font-size:12.5px;background:var(--card)}
 .lnfs>span{padding:0 8px;color:var(--sub)}.lnfs button{border:0;border-left:1px solid var(--line);background:none;height:100%;padding:0 10px;font:inherit;font-weight:700;color:var(--sub);cursor:pointer}
 .lnfs button.on{background:var(--acc);color:#fff}
+/* 設定 → 操作方法（図解つきの説明） */
+.hpwrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start;max-width:1180px}
+.hptoc{position:sticky;top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 8px}
+.hptoc h5{margin:10px 10px 4px;font-size:11.5px;color:var(--sub);font-weight:700;letter-spacing:.04em}.hptoc h5:first-child{margin-top:2px}
+.hptoc button{all:unset;cursor:pointer;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;padding:7px 10px;border-radius:8px;font-size:13.5px;line-height:1.4}
+.hptoc button:hover{background:var(--card2)}.hptoc button.on{background:#E7F0EF;color:var(--acc);font-weight:700}
+.hptoc button i{font-style:normal;flex:0 0 20px;height:20px;border-radius:50%;border:1px solid var(--line);font-size:11px;line-height:20px;text-align:center;color:var(--sub)}
+.hptoc button.on i{background:var(--acc);border-color:var(--acc);color:#fff}
+.hpbody{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 24px 22px;min-width:0}
+.hpflow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 14px;font-size:12px;color:var(--sub)}
+.hpflow span{padding:3px 9px;border-radius:999px;border:1px solid var(--line2);background:var(--card2)}.hpflow span.on{border-color:var(--acc);color:var(--acc);font-weight:700;background:#fff}.hpflow em{font-style:normal;color:var(--line)}
+.hpbody h3{margin:0 0 6px;font-size:20px}.hpmeta{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);margin:0 0 8px}.hpmeta b{color:var(--ink);font-weight:700}
+.hplead{font-size:14px;line-height:1.85;margin:0 0 6px}
+.hpst{border-top:1px solid var(--line2);padding:16px 0 6px}
+.hpst .tt{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.7}.hpst .tt b.n{flex:0 0 26px;height:26px;border-radius:50%;background:#E0A21B;color:#fff;font-size:13.5px;line-height:26px;text-align:center}
+.hpst small{display:block;margin:2px 0 0 36px;color:var(--sub);font-size:13px;line-height:1.7}
+.hpst img{display:block;margin:10px 0 0 36px;max-width:calc(100% - 36px);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.hpst img.sm{max-width:min(520px,calc(100% - 36px))}
+.hptip{margin:14px 0 0;background:var(--card2);border-left:3px solid var(--acc);border-radius:6px;padding:10px 14px;font-size:13.5px;line-height:1.8}
+.hptb{width:100%;border-collapse:collapse;margin:14px 0 0;font-size:13.5px}.hptb th{text-align:left;font-size:12px;color:var(--sub);font-weight:700;border-bottom:1px solid var(--line);padding:7px 10px}.hptb td{border-bottom:1px solid var(--line2);padding:8px 10px;line-height:1.6;vertical-align:top}.hptb tr.te td{background:var(--card2)}
+.hpnav{display:flex;justify-content:space-between;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line2)}
 </style>
 <div class="top">
   <div class="brand">ワークス台帳 <small>案件管理 ＋ 完工予定 ＋ スケジュール管理 を1つに</small></div>
@@ -3121,7 +3142,7 @@ function orderSheet(oid){
       ${allw.map((l,i)=>`<tr><td>${i+1}</td><td>${l.kind?`<span class="cl" style="background:${kcol(l.kind)}">${esc(l.kind)}</span>`:''}</td><td>${esc(l.who||[...new Set(procsOf(o.case).filter(p=>p.kind===l.kind&&l.kind&&p.who).map(p=>p.who))].join('・'))}</td><td>${esc(l.name)}${l.spec?'<br><small>'+esc(l.spec)+'</small>':''}</td>
         <td class="r">${+l.qty||0}</td><td>${esc(l.unit||'式')}</td><td>${esc(l.memo||'')}</td></tr>`).join('')||'<tr><td colspan="7" class="note">この案件に、ほかの明細がまだ無い。業者の発注書には、工程表が載る</td></tr>'}
     </tbody></table>${NP?`<p class="amt" style="font-weight:400;font-size:13px">この発注書に、金額は載りません（${esc(o.kind)}）。業者の画面には、この一覧と、全体の工程表が出ます。</p>`:''}`:''}
-    <p class="note">${NP?'':`支払条件：${esc(payTerm(v))}<br>`}アンドワークス株式会社</p>
+    <p class="note">${NP?'':`支払条件：${esc(payTerm(v))}<br>`}${esc((DB.co&&DB.co.name)||(DB.cfg&&DB.cfg.company)||'アンドワークス株式会社')}</p>
     ${o.st==='下書き'?`<div class="osmemo">${memoBox(o.case,o.memo||'','osMemo',o.kind)}<div class="askbtn" style="margin-top:6px"><span class="note" style="margin:0">下書きのあいだは、備考を直せる</span><button class="btn small primary" id="osMemoSave">備考を保存</button></div></div>`:''}
     <div class="askbtn obact" style="flex-wrap:wrap;gap:6px">
       ${o.st==='下書き'?`<button class="btn primary" id="oSent" title="発注書を業者ページに出す。業者が見て「承諾」を押せるようになる。状態が「送付済」になる">発注</button>`:''}
@@ -4266,7 +4287,7 @@ function convertAll(){
 function mBar(oldN){
   const list=mTab==='顧客'||mTab==='単価';
   return `<div class="bar"><h2>設定</h2>
-    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['案件タイプ','案件タイプ'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
+    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['案件タイプ','案件タイプ'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表'],['操作方法','操作方法']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
     <button class="btn small" data-gotab="vendor" title="発注先（業者・職人）は、左のメニューの「協力業者」に移した">発注先は「協力業者」へ →</button><button class="btn small" data-gotab="client" title="顧客は、左のメニューの「顧客」に移した">顧客は「顧客」へ →</button>
     ${list?`<input type="search" id="mQ" placeholder="名前で探す" value="${esc(mQ)}" style="min-width:160px">
     <button class="btn small" id="addRow">＋ 行を足す</button>`:''}
@@ -4275,6 +4296,121 @@ function mBar(oldN){
     ${mTab==='顧客'&&oldN?`<span class="note" style="margin:0">旧区分のまま残っている工程 <b style="color:var(--warn)">${oldN}件</b></span>
       <button class="btn primary" id="convAll">既定の区分で一括置き換え</button>`:''}
     ${mTab==='顧客'&&!oldN?'<span class="note" style="margin:0;color:var(--ok)">旧区分の工程は残っていない</span>':''}</div>`;
+}
+/* ---- 設定 → 操作方法（図解つきの説明）。図は docs/help/ の画面の絵：見本データ（実在の会社・人は使わない）で実際の画面を撮ったもの。
+   画面が変わったら test/help-shots.js で撮り直す。会社名は決め打ちしない ---- */
+let hpCh='hajime';
+const HP_FLOW=[['tateru','案件を立てる'],['mitsumori','見積'],['juchu','受注'],['koutei','工程・打診'],['hacchu','発注'],['kanryo','完了報告'],['seikyu','完工・請求']];
+const HELP=[
+  {g:'まず読む',id:'hajime',t:'台帳の見方',who:'全員',where:'どの画面でも',
+   lead:'台帳は、1件の案件を「受注 → 工程 → 発注 → 完工 → 請求」まで1つの画面で進めるためのものです。まずは画面の形と、保存のしかただけ覚えてください。',
+   steps:[
+    ['help/0-1-gamen.png','①左のメニューで画面を切り替える。いつも使うのは<b>「案件台帳」</b>。②<b>「＋ 案件を追加」</b>で案件を立て、③<b>物件名</b>を押すと、その案件のページが開く','ほかの画面（工程を組む・手配ボード・請求など）は、たくさんの案件をまとめて見るときに使います。'],
+    ['help/0-2-anken.png','案件のページ：①上に<b>ステータス</b>、②その下に<b>タブ</b>、③<b>「次にやること」</b>','タブの赤い数字は、そのタブでやることの数です。迷ったら「次にやること」を押せば、その作業の場所に移ります。'],
+    ['help/0-3-modosu.png','保存ボタンはありません。<b>入れた瞬間に保存</b>されます。間違えたら、画面の下に出る<b>「元に戻す」</b>を押す','「元に戻す」は数秒で消えます。消えてしまったら、もう一度入れ直してください。','sm']],
+   tip:'画面が古いまま・ボタンが見当たらないときは、ページを再読み込みしてください。上に「新しい版があります」と出たときも、押せば最新になります。'},
+  {g:'よく使う流れ',id:'tateru',t:'案件を立てる',who:'営業担当・事務',where:'案件台帳',
+   lead:'依頼が来たら、まず案件を1件立てます。物件名・顧客・案件タイプの3つだけ入れれば作れます。ほかは後からでも入れられます。',
+   steps:[
+    ['help/1-1-tsuika.png','左のメニューの<b>「案件台帳」</b>を開き、上の<b>「＋ 案件を追加」</b>を押す','何件かまとめて立てるときは、となりの「まとめて立てる」を使います。'],
+    ['help/1-2-mado.png','①<b>物件名・号室</b>、②<b>顧客</b>、③<b>案件タイプ</b>を入れる。④<b>住所</b>と⑤<b>鍵情報</b>も、分かればここで入れる','＊の3つは必ず入れます。住所と鍵情報が無いと、業者さんに現場の場所と入り方が伝わりません（鍵情報は、発注書と、作業日が近い業者さんのページにだけ出ます）。<br>依頼書や発注書があるときは、上の「書類から読み取る」に落とすと、読んだ値が候補として出ます。確かめてから欄に入れます（書類はどこにも送られません）。'],
+    ['help/1-4-tsukuru.png','右下の<b>「案件を作る」</b>を押す','押すまでは案件はできません。やめるときは「やめる」。','sm'],
+    ['help/1-5-ichiran.png','一覧に案件が出る。<b>物件名</b>を押すと、その案件のページが開く',''],
+    ['help/1-6-anken.png','案件のページの<b>「次にやること」</b>を見て、押す','押すと、その作業をするタブに移ります。']],
+   tip:'営業担当（室内確認・立会をした人）も入れてください。空のままだと、先に進めないことがあります。<br>依頼元の発注書がメールで届く顧客は、案件台帳の上の帯「届いた依頼」から立てます（→「届いた依頼から立てる」）。'},
+  {g:'よく使う流れ',id:'mitsumori',t:'見積を出す',who:'営業担当',where:'案件ページ → 見積・発注',
+   lead:'見積は、依頼元の画面で作る場合と、この台帳で作る場合があります。どちらでも、最後に「見積を提出した」を押すと、ステータスが「見積提出」に変わります。',
+   steps:[
+    ['help/2-1-mitsumori.png','案件のページの<b>「見積・発注」</b>タブを開き、<b>「この画面で見積を作る」</b>を押す','依頼元の画面で見積を作ったときは、ここは押さずに、提出日と見積金額を入れ、「ファイルを付ける」で見積書を付けます。'],
+    ['help/2-2-meisai.png','明細の行に、①<b>名称</b>、②<b>職種</b>（清掃・内装など）、③<b>販売の単価</b>、④<b>原価の単価</b>を入れる','職種を付けておくと、工程を組むときに業者さんへ工事の内容が伝わります。行を足すときは下の「＋ 1行足す」。単価表に登録したものは、名称を打つと候補に出ます。'],
+    ['help/2-3-teishutsu.png','①<b>見積金額</b>を入れ（「見積書を出す」で見積書を印刷・PDF にできる）、提出したら②<b>「見積を提出した」</b>を押す','見積書を出したら、「ファイルを付ける」で控えを付けておいてください。']]},
+  {g:'よく使う流れ',id:'juchu',t:'受注を確定する',who:'営業担当',where:'案件ページ → 見積・発注',
+   lead:'受注が決まったら、受注金額を決めます。請求・月次・案件台帳の売上は、ここで決めた金額を使います。',
+   steps:[
+    ['help/3-1-kakutei.png','<b>「受注を確定する」</b>を押す',''],
+    ['help/3-2-mado.png','<b>受注金額（税抜）</b>を確かめて、<b>「受注を確定する」</b>を押す','最初は見積金額が入っています。値引きなどで違うときは、ここで直します。','sm'],
+    ['help/3-3-kakutei-zumi.png','ステータスが<b>「受注」</b>になり、見積の段に<b>「受注確定 ¥○○」</b>と出る','あとで金額を直すときは「受注確定」の所を押します。']],
+   tip:'依頼元の発注書をくっつけた案件は、発注書の金額が受注金額になります。明細の合計とずれたときは、合計の下に「受注金額を直す／追加受注にする」が出ます。'},
+  {g:'よく使う流れ',id:'koutei',t:'工程を組んで打診する',who:'施工管理',where:'案件ページ → 工程',
+   lead:'どの業者さんに、いつ来てもらうかを決めます。業者さんに日程を聞く（打診する）と、業者さんのページに「受けられる／都合が悪い」が出ます。',
+   steps:[
+    ['help/4-1-kubun.png','<b>「工程」</b>タブで、区分のボタン（<b>＋ 清掃</b> など）を押して工程を足す','同じ区分を2社に頼むときは、同じボタンをもう一度押します。'],
+    ['help/4-2-yoteihyou.png','下の<b>「職人の予定表」</b>で、頼みたい人の<b>日付のマス</b>を押す','始まりの日と終わりの日の2回押します。1日だけなら同じマスを2回。予定表の上のボタンで、区分ごとに人を絞れます。'],
+    ['help/4-3-dashin.png','業者さんに伝わる内容を確かめて、<b>「打診する」</b>を押す','電話などで、もう話が付いているときは「承諾済み」。業者さんが携帯の通知を設定していないときは、押したあとに出る文面をコピーして、LINE などで知らせます。','sm'],
+    ['help/4-4-gyousha.png','業者さんの携帯には、こう出る。業者さんが<b>「受けられる」</b>を押す','（業者さんの画面）','sm'],
+    ['help/4-5-uketa.png','台帳の工程に<b>「受けてもらえた」</b>と出る。次は発注書を送る','断られたときは「都合が悪い」と出るので、別の人の日付を押して打診し直します。']],
+   tip:'受けてもらったあとに日程を動かすと、確かめの窓が出ます。業者さんと話が付いていれば「話が付いている」、まだなら「日程を変えて打診し直す」を選びます。'},
+  {g:'よく使う流れ',id:'hacchu',t:'発注書を送る',who:'施工管理',where:'案件ページ → 工程・見積・発注',
+   lead:'受けてもらえたら、発注書を作って送ります。「発注」を押すまでは下書きで、業者さんのページには出ません。',
+   steps:[
+    ['help/5-1-tsukuru.png','<b>「受けてもらえた」</b>の行の<b>「発注書を作る →」</b>を押す','見積・発注のタブで、明細の行にチェックを入れて「この行で発注を作る」からも作れます。'],
+    ['help/5-2-mado.png','①<b>発注先</b>と②<b>日にち</b>は、工程で決めたものが入っている。確かめて<b>「発注を作る」</b>を押す','伝達事項・備考に書いたことは、発注書に載ります。','sm'],
+    ['help/5-3-shitagaki.png','発注書の下書きが開く。中身を確かめて<b>「発注」</b>を押す','上に赤い帯が出ているときは、鍵情報や住所が空です。先に入れてください。業者さんが通知・メールを設定していないときは、「リンクをコピー」して LINE などで送ります。','sm'],
+    ['help/5-4-ichiran.png','<b>「この案件の発注」</b>に出る。業者さんが承諾すると<b>「承諾」</b>に変わる','ステータスは自動で「発注書送付」になります。']]},
+  {g:'よく使う流れ',id:'kanryo',t:'完了報告を承認する',who:'施工管理',where:'案件ページ → 完了報告・請求',
+   lead:'業者さんが工事を終えると、業者さんのページから写真と完了報告が届きます。中身を確かめて承認すると、業者さんが請求できるようになります。',
+   steps:[
+    ['help/6-1-tsugi.png','完了報告が届くと、<b>「次にやること」</b>に出る。押す',''],
+    ['help/6-2-shounin.png','中身・写真・追加金額を確かめて、①<b>「承認」</b>。直してほしいときは②<b>「差し戻し」</b>','差し戻すときは、理由を書きます。業者さんのページに理由が出ます。']],
+   tip:'清掃の報告を承認したら、ステータスを「清掃済」に変えてください（手で変えるもの。→「ステータスの変え方」）。'},
+  {g:'よく使う流れ',id:'seikyu',t:'完工・請求',who:'施工管理・経理',where:'案件ページ → 案件情報、請求',
+   lead:'全部の工程が終わったら完了日を入れます。ステータスが「完工」になり、その月の請求に入ります。',
+   steps:[
+    ['help/7-1-kanryoubi.png','<b>「次にやること」</b>の「完了日を入れる」を押す',''],
+    ['help/7-2-kanryoubi-ran.png','①<b>完了日</b>を入れる。②<b>請求月</b>も確かめる','ステータスは自動で「完工」になります。依頼元に完了を報告したら、ステータスを「報告済」に変えます。'],
+    ['help/7-3-seikyu.png','左のメニューの<b>「請求」</b>で①<b>月</b>を選び、顧客ごとに②<b>「請求書を作る」</b>','請求書を出したら、ステータスを「請求済」に変えます。業者さんからの請求書は、左のメニューの「支払」で見ます。']]},
+  {g:'決まりごと',id:'status',t:'ステータスの変え方',who:'全員',where:'案件台帳・案件ページの上',
+   lead:'ステータスは、手で変えるもの5つと、台帳が自動で変えるもの5つに分かれます。手で変えるものは、その日のうちに変えてください。',
+   steps:[
+    ['help/8-1-ichiran.png','案件台帳の一覧の<b>ステータス</b>を押して、選ぶ','点の色は、灰＝準備、紺＝工事、緑＝終わり。細い線と「6/10」は、全体の何段目かです。'],
+    ['help/8-2-rireki.png','案件のページの上でも変えられる。<b>「履歴を見る」</b>で、だれが・いつ変えたかが分かる','']],
+   html:`<table class="hptb"><thead><tr><th>ステータス</th><th>だれが</th><th>いつ</th><th>変え方</th></tr></thead><tbody>
+     ${[['受付','案件を立てた人','案件を立てたとき','自動'],['現調済','営業担当','室内確認・立会が終わった日のうちに','手で'],['見積提出','営業担当','「見積を提出した」を押したとき','自動'],['受注','営業担当','「受注を確定する」／依頼元の発注書が来たとき','自動'],['発注書送付','施工管理','業者に発注したとき','自動'],['施工中','施工管理','最初の工事の日に','手で'],['清掃済','施工管理','清掃の完了報告を承認したとき','手で'],['完工','施工管理','完了日を入れたとき','自動'],['報告済','営業担当','依頼元に完了を報告したとき','手で'],['請求済','請求を出す人','請求書を出したとき','手で']].map(r=>`<tr class="${r[3]==='手で'?'te':''}"><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]==='手で'?'<b>手で</b>':'自動'}</td></tr>`).join('')}</tbody></table>`,
+   tip:'前の段に戻すのは、間違えたときだけ。戻した人は、案件のメモに理由を書いてください。週に1回、管理者が一覧と履歴を見て、止まっている案件を確かめます。'},
+  {g:'そのほか',id:'irai',t:'届いた依頼から立てる',who:'営業担当・事務',where:'案件台帳の上の帯',
+   lead:'依頼元の発注書が届くと、案件台帳の上の帯「届いた依頼」に出ます。そこから案件を立てるか、手で先に立てた案件にくっつけます。',
+   steps:[
+    ['','案件台帳の上の帯を押して、届いた依頼を開く',''],
+    ['','同じ物件の案件があれば候補に出る。合っていれば選んで<b>くっつける</b>。無ければ<b>「新しい案件として作る」</b>を選ぶ','台帳は自分では決めません。人が選ぶまで取り込まれません。くっつけると、発注書の金額が受注金額になります。'],
+    ['','発注メールだけ届いて発注書がまだのものは、先方の画面のボタンから発注書を保存し、窓に落とす','読み取りはこのパソコンの中だけで行い、外には送りません。']]},
+  {g:'そのほか',id:'gyousha',t:'業者さんを招待する',who:'管理者',where:'協力業者',
+   lead:'業者さんには、業者ページ（専用のリンク）をスマホで使ってもらいます。ログインはありません。',
+   steps:[
+    ['','左のメニューの<b>「協力業者」</b>で業者さんを選び、<b>「招待する」</b>を押す',''],
+    ['','出てきた文面を、LINE かメールで送る。送ったら「招待済み」になり、業者さんがページを開くと「利用中」に変わる','リンクは本人専用です。漏れたときは、業者のページで作り直すと、古いリンクはすぐ使えなくなります。'],
+    ['','業者さんには、最初に「ホーム画面に追加」と「通知を受け取る」をしてもらう','やり方は、業者ページの下の「使い方」に絵つきで出ています。']]},
+  {g:'そのほか',id:'riyousha',t:'社内の人を招待する',who:'管理者',where:'設定 → 利用者',
+   lead:'台帳を使う社内の人は、管理者が利用者に足してから招待します。パスワードはありません。',
+   steps:[
+    ['','<b>「設定」→「利用者」</b>で<b>「＋ 足して招待する」</b>を押し、名前・メールアドレス・役割を入れる',''],
+    ['','招待の窓の文面を、コピー・LINE・メールのどれかで送る','文面には台帳のアドレスと、はじめての入り方が入っています。'],
+    ['','相手は台帳を開き、自分のメールアドレスに届くリンクで入る。入ると「利用中」に変わる','']]},
+  {g:'困ったとき',id:'komatta',t:'困ったとき',who:'全員',where:'',
+   lead:'よくあることと、その直し方です。',steps:[],
+   html:`<table class="hptb"><thead><tr><th>こんなとき</th><th>すること</th></tr></thead><tbody>
+     ${[['ログインのメールが届かない・「送れなかった」と出る','続けて押さず、1分ほどあけてもう一度。古いメールのリンクは使えないので、いちばん新しいメールを開く'],
+        ['画面が古い・ボタンが見当たらない','ページを再読み込みする'],
+        ['間違えて入れた・消した','直後なら、画面の下の「元に戻す」を押す'],
+        ['業者さんに住所・鍵が出ていない','案件のページの「案件情報」で、住所と鍵情報を入れる'],
+        ['業者さんのページに発注が出ない','発注書が下書きのまま。発注書を開いて「発注」を押す'],
+        ['打診に工事の内容が出ない','明細の行に職種が付いていない。「見積・発注」で職種を付ける'],
+        ['業者さんに知らせが届かない','携帯の通知・メールが未設定。「リンクをコピー」して LINE などで送る']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>`,
+   tip:'ここに無いことや、動きがおかしいときは、画面の写真を添えて管理者に連絡してください。'}];
+
+function vHelp(){
+  const ch=HELP.find(x=>x.id===hpCh)||HELP[0], i=HELP.indexOf(ch), pv=HELP[i-1], nx=HELP[i+1];
+  let g='', n=0;
+  const toc=HELP.map(x=>{ const h=x.g!==g?`<h5>${x.g}</h5>`:''; g=x.g; const num=x.g==='よく使う流れ'?String(++n):x.g==='困ったとき'?'?':'・';
+    return h+`<button data-hpch="${x.id}" class="${x.id===ch.id?'on':''}"><i>${num}</i>${esc(x.t)}</button>`; }).join('');
+  const flow=HP_FLOW.some(([k])=>k===ch.id)?`<div class="hpflow">${HP_FLOW.map(([k,l])=>`<span class="${k===ch.id?'on':''}">${l}</span>`).join('<em>→</em>')}</div>`:'';
+  const steps=ch.steps.map(([img,t,sub,cls],k)=>`<div class="hpst"><div class="tt"><b class="n">${k+1}</b><span>${t}</span></div>${sub?`<small>${sub}</small>`:''}${img?`<img src="${img}" alt="" loading="lazy" class="${cls||''}" onload="this.style.width=Math.round(this.naturalWidth/2)+'px'">`:''}</div>`).join('');
+  return `<div class="hpwrap"><nav class="hptoc">${toc}</nav>
+    <div class="hpbody">${flow}<h3>${esc(ch.t)}</h3>
+      <div class="hpmeta">${ch.who?`<span>だれが：<b>${esc(ch.who)}</b></span>`:''}${ch.where?`<span>どこで：<b>${esc(ch.where)}</b></span>`:''}</div>
+      ${ch.lead?`<p class="hplead">${ch.lead}</p>`:''}
+      ${steps}${ch.html||''}
+      ${ch.tip?`<div class="hptip">${ch.tip}</div>`:''}
+      <div class="hpnav">${pv?`<button class="btn small" data-hpch="${pv.id}">← ${esc(pv.t)}</button>`:'<span></span>'}${nx?`<button class="btn small" data-hpch="${nx.id}">${esc(nx.t)} →</button>`:''}</div></div></div>`;
 }
 /* ---- 設定：事業者情報（請求書などに載せる自社の情報。settings の co に保存） ---- */
 const CO_F=[['name','会社名（事業者名）',''],['addr','住所','〒・住所'],['tel','電話',''],['inv','登録番号（インボイス）','T＋13桁'],['bank','お振込先（顧客に案内する自社の口座）','銀行・支店・種別・口座番号・名義',1],['note','請求書の下に入れる一言','例：振込手数料はご負担をお願いいたします。',1]];
@@ -4910,6 +5046,7 @@ function vMaster0(){
   if(mTab==='職種')return mBar(oldN)+vKinds()+vVtypes();
   if(mTab==='フォルダ')return mBar(oldN)+vFolders();
   if(mTab==='単価')return vPrice();
+  if(mTab==='操作方法')return mBar(oldN)+vHelp();
   if(mTab==='発注先')mTab='顧客';   /* 発注先は「協力業者」メニューへ移した */
   if(false){
     const list=DB.vendors.filter(v=>!q||(v.name+v.full+(v.inv||'')).toLowerCase().includes(q));
@@ -5674,7 +5811,7 @@ function estimateDoc(c){
   const today=fmtD(new Date()), lim=fmtD(new Date(Date.now()+30*864e5));
   return `<h2 style="text-align:center;letter-spacing:.4em">見積書</h2>
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">${esc(cl.full||c.client||'')} 御中</b><br>件名：${esc(c.prop||'')}　原状回復工事</div>
-      <div style="text-align:right">見積No ${esc('AW-M-'+c.id)}<br>見積日 ${md(today)}<br>有効期限 ${md(lim)}<br><b>アンドワークス株式会社</b></div></div>
+      <div style="text-align:right">見積No ${esc('AW-M-'+c.id)}<br>見積日 ${md(today)}<br>有効期限 ${md(lim)}<br><b>${esc((DB.co&&DB.co.name)||(DB.cfg&&DB.cfg.company)||'アンドワークス株式会社')}</b></div></div>
     <p style="margin:12px 0 4px">下記のとおりお見積り申し上げます。</p>
     <p style="font-size:18px;font-weight:700;margin:0 0 8px">お見積金額 ${yen(inc(sub))}（税込）</p>
     <table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">場所</th><th style="text-align:left">内容</th><th style="text-align:right">数量</th><th>単位</th><th style="text-align:right">単価</th><th style="text-align:right">金額</th></tr></thead><tbody>
@@ -6912,6 +7049,7 @@ document.addEventListener('click',e=>{
     const rl=document.getElementById('uRole').value;
     userSave(em,document.getElementById('uName').value.trim(),rl,document.getElementById('uFin').checked,em+' を登録した',rl==='none'?null:()=>{ uAfter=em.toLowerCase(); }); return; }
   { const ui=e.target.closest&&e.target.closest('[data-uinvite]'); if(ui){ uInvite(ui.dataset.uinvite); return; } }
+  { const hc=e.target.closest&&e.target.closest('[data-hpch]'); if(hc){ hpCh=hc.dataset.hpch; render(); window.scrollTo(0,0); return; } }
   { const mt=e.target.closest&&e.target.closest('[data-mtab2]'); if(mt){ mTab=mt.dataset.mtab2; mQ=''; if(mTab!=='事業者情報')coBack=''; if(mTab==='利用者')uList=null; if(mTab==='通知')ntSt=null; stEd=null; kEd=null; render(); return; } }
   if(e.target.id==='bBack'){ bOpen=''; render(); return; }
   if(tab==='bill'){ const t=e.target, c=q=>t.closest&&t.closest(q); let x;
