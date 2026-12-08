@@ -1714,6 +1714,21 @@ async function reloadInbox(){
   render();
 }
 const nkey=s=>{let t=String(s||''); try{t=t.normalize('NFKC');}catch(e){} return t.replace(/[\s　・（）()＜＞<>　＿_-]/g,'').toLowerCase();};   /* 全角英数も半角に寄せて比べる */
+/* 見分け用のゆるい鍵：nkey に加えて、記号（’ ' ．など）と「号室」「号」の違いを気にしない */
+const lkey=s=>nkey(s).replace(/['’‘`´＇"“”.,、。#＃]/g,'').replace(/号室|号/g,'');
+/* 末尾の部屋番号と、名前の部分に分ける（「コンシェリア新橋1203」→ 名前「コンシェリア新橋」・部屋「1203」） */
+const splitRoom=k=>{ const m=/^(.*?)(\d{2,5})$/.exec(k||''); return m?{name:m[1],room:m[2]}:{name:k||'',room:''}; };
+/* 物件の名前どうしの近さ：3＝記号・号室の違いを除けば同じ／2＝名前の一部が同じ、または部屋番号が同じで片方が名前を略している／0＝違う */
+function propNear(a,b){
+  const x=lkey(a), y=lkey(b); if(!x||!y)return 0;
+  if(x===y)return 3;
+  if(x.length>=4&&y.length>=4&&(x.indexOf(y)>=0||y.indexOf(x)>=0))return 2;
+  const p=splitRoom(x), q=splitRoom(y);
+  if(p.room&&p.room===q.room){ const s1=p.name.length<=q.name.length?p.name:q.name, s2=s1===p.name?q.name:p.name; if(s1.length>=3&&s2.indexOf(s1)===0)return 2; }
+  return 0;
+}
+const RECENT_DONE=60;   /* 完工した案件も、この日数のうちなら「届いた発注書」の候補に出す（手で立てて先に完工にした案件のため。最初からは選ばない） */
+const recentDone=x=>{ if(!x||!x.done)return false; const d=new Date(String(x.done).slice(0,10)+'T00:00:00'); if(isNaN(d))return false; return (Date.now()-d)/864e5<=RECENT_DONE; };
 function inboxKind(t){
   const s=String(t||'');
   if(/入居中/.test(s))return TT.tenant;
@@ -1792,9 +1807,9 @@ function mergeInboxAdd(r,c){
 function inboxAddCands(r){
   const key=nkey(inboxProp(r))||nkey(r.prop); if(!key)return [];
   const cl=r.client||'';
-  return DB.cases.filter(x=>x.live&&!x.done&&x.recv).map(x=>{ const k=nkey(x.prop); if(!k)return null;
+  return DB.cases.filter(x=>x.live&&!x.done&&x.recv).map(x=>{ if(!nkey(x.prop))return null;
     const sameCl=!cl||!x.client||x.client===cl;
-    const sc=k===key?3:(k.length>=4&&key.length>=4&&(k.indexOf(key)>=0||key.indexOf(k)>=0)&&sameCl?2:0);
+    const near=propNear(x.prop,inboxProp(r)||r.prop), sc=near===3?3:(near===2&&sameCl?2:0);
     return sc&&sameCl?{c:x,sc}:null; }).filter(Boolean).sort((a,b)=>b.sc-a.sc);
 }
 /* 合流先の候補。過去の完工済みには合流させない（同じ部屋の2回目が前回に吸われるのを防ぐ） */
@@ -1830,12 +1845,14 @@ function autoMergeInbox(){ healAllPO(); return 0; }
    完工済みの案件と、もう別の発注書が付いている案件は候補にしない（同じ部屋の2回目が前回に吸われるのを防ぐ） */
 function inboxCands(r){
   const key=nkey(inboxProp(r))||nkey(r.prop); if(!key&&!r.propCode)return [];
-  const cl=r.client||'';
-  return DB.cases.filter(x=>x.live&&!x.done&&!x.recv).map(x=>{ const k=nkey(x.prop); if(!k)return null;
+  const cl=r.client||'', prop=inboxProp(r)||r.prop;
+  return DB.cases.filter(x=>x.live&&!x.recv&&(!x.done||(recentDone(x)&&cl&&x.client===cl))).map(x=>{ if(!nkey(x.prop))return null;
     const sameCl=!cl||!x.client||x.client===cl;
     const code=!!(r.propCode&&x.propCode&&String(r.propCode).trim()===String(x.propCode).trim());   /* 依頼元の物件コードが同じ＝同じ物件（名前の書き方が違っていても） */
-    const sc=code?4:k===key?3:(k.length>=4&&key.length>=4&&(k.indexOf(key)>=0||key.indexOf(k)>=0)&&sameCl?2:0);
-    return sc?{c:x,sc,sameCl:code||sameCl,code}:null; }).filter(Boolean).sort((a,b)=>b.sc-a.sc||(b.sameCl-a.sameCl));
+    const near=propNear(x.prop,prop);
+    let sc=code?4:near===3?3:(near===2&&sameCl?2:0);
+    if(x.done&&sc>2)sc=2;   /* 完工した案件は、最初からは選ばない（人が確かめる） */
+    return sc?{c:x,sc,sameCl:code||sameCl,code,done:!!x.done,exact:code||near===3}:null; }).filter(Boolean).sort((a,b)=>b.sc-a.sc||(b.sameCl-a.sameCl)||(a.done-b.done));
 }
 function inboxNewCase(r){
   const prop=inboxProp(r), memo=inboxMemo(r);
@@ -1868,15 +1885,15 @@ function inboxSheet(){
   const card=(r,i)=>{ if(inboxWait(r))return wcard(r,i);
     const cs=inboxCands(r), top=cs[0], ids=cs.map(x=>x.c.id), as=inboxAddCands(r);
     const others=live.filter(x=>ids.indexOf(x.id)<0&&(!r.client||!x.client||x.client===r.client)).sort((a,b)=>String(a.prop).localeCompare(String(b.prop),'ja')).slice(0,60);
-    const tag=top?(top.sc>=3&&top.sameCl?`<span class="vst use"><i></i>${top.code?'物件コードが同じ案件がある':'同じ物件の案件がある'}</span>`:top.sc===3?'<span class="vst inv"><i></i>物件名は同じだが、顧客が違う。確かめてください</span>':'<span class="vst inv"><i></i>名前が近い案件がある。確かめてください</span>')
+    const tag=top?(top.sc>=3&&top.sameCl?`<span class="vst use"><i></i>${top.code?'物件コードが同じ案件がある':'同じ物件の案件がある'}</span>`:top.done?'<span class="vst inv"><i></i>完工にした案件に、同じ物件がある。確かめてください</span>':top.sc===3?'<span class="vst inv"><i></i>物件名は同じだが、顧客が違う。確かめてください</span>':'<span class="vst inv"><i></i>名前が近い案件がある。確かめてください</span>')
       :as.length?'<span class="vst inv"><i></i>同じ物件に、もう発注書が付いている。追加の発注書か確かめてください</span>'
-      :'<span class="vst late"><i></i>台帳に同じ物件が見つからない</span>';
+      :'<span class="vst late"><i></i>台帳に同じ物件が見つからない。手で立てた案件が無いか確かめてください</span>';
     return `<div class="ibx" data-i="${i}"><div class="ibh"><b>${esc(inboxProp(r)||'（物件未入力）')}</b><span class="note" style="margin:0">${esc(r.client||'顧客なし')}${+r.net?'　受注額 '+yen(r.net)+'（税抜）':''}${r.plan?'　希望 '+md(r.plan):''}${(r.poLines||[]).length?'　明細 '+r.poLines.length+'行':''}</span><span class="grow"></span>${tag}</div>
       ${r.items||r.memo?`<div class="note" style="margin:2px 0 6px">${esc([r.items,r.memo].filter(Boolean).join(' / ')).slice(0,160)}</div>`:''}
       ${r._file?`<div class="note ibread" style="margin:2px 0 6px">発注書「${esc(r._file)}」を読み取った：明細 ${(r.poLines||[]).length}行・${yen(r.net)}（税抜）　<a href="#" class="ibredo" data-i="${i}">入れ直す</a></div>`:''}
-      <select class="ibsel">${(top&&!(top.sc>=3&&top.sameCl))||(!top&&as.length)?'<option value="" selected>― 確かめて、選んでください ―</option>':''}${cs.map(x=>`<option value="m:${esc(x.c.id)}" data-sales="${+x.c.sales||0}">この案件の発注書：${esc(lab(x.c))}${x.sc>=3?(x.code?'　※物件コードが同じ':''):'　※名前が近い'}</option>`).join('')}
+      <select class="ibsel">${top&&top.sc>=3&&top.sameCl?'':`<option value="" selected>― 確かめて、選んでください${top||as.length?'':'（手で立てた案件は、下の「ほかの案件から選ぶ」から）'} ―</option>`}${cs.map(x=>`<option value="m:${esc(x.c.id)}" data-sales="${+x.c.sales||0}">この案件の発注書：${esc(lab(x.c))}${x.done?'　※完工にした案件':''}${x.exact?(x.code?'　※物件コードが同じ':''):'　※名前が近い'}</option>`).join('')}
         ${as.map(x=>`<option value="a:${esc(x.c.id)}" data-sales="${+x.c.sales||0}" data-add="${+x.c.add||0}">この案件の追加の発注書：${esc(lab(x.c))}${x.sc>=3?(x.code?'　※物件コードが同じ':''):'　※名前が近い'}</option>`).join('')}
-        <option value="new"${top||as.length?'':' selected'}>新しい案件として作る${top||as.length?'':'（立会依頼や一覧表から、まだ案件を立てていない物件）'}</option>
+        <option value="new">新しい案件として作る${top||as.length?'':'（台帳にまだ案件を立てていない物件）'}</option>
         <option value="later">あとで（今回は取り込まない）</option>
         ${others.length?`<optgroup label="ほかの案件から選ぶ（${esc(r.client||'すべての顧客')}の進行中）">${others.map(x=>`<option value="m:${esc(x.id)}" data-sales="${+x.sales||0}">${esc(lab(x))}</option>`).join('')}</optgroup>`:''}</select><div class="ibw note" data-net="${+r.net||0}" style="margin:4px 0 0;color:var(--warn)"></div></div>`; };
   const nw=rows.filter(inboxWait).length;
@@ -3265,7 +3282,7 @@ const bulkTime=t=>{ const s=String(t||'').trim().replace(/[０-９：]/g,d=>'012
 function bulkDup(r,client){
   const code=String(r.code||'').trim(), key=nkey([r.prop,r.room].filter(Boolean).join(' '));
   if(code){ const c=DB.cases.find(x=>x.live!==false&&String(x.propCode||'').trim()===code&&!x.done); if(c)return {c,why:'コードが同じ'}; }
-  if(key){ const c=DB.cases.find(x=>x.live!==false&&!x.done&&(!client||!x.client||x.client===client)&&nkey(x.prop)===key); if(c)return {c,why:'物件名が同じ'}; }
+  if(key){ const lk=lkey([r.prop,r.room].filter(Boolean).join(' ')); const c=DB.cases.find(x=>x.live!==false&&!x.done&&(!client||!x.client||x.client===client)&&(nkey(x.prop)===key||lkey(x.prop)===lk)); if(c)return {c,why:'物件名が同じ'}; }
   return null;
 }
 function bulkState(r,client){
@@ -3434,7 +3451,7 @@ function newCaseForm(){
   /* 同じ物件が、台帳の進行中の案件や、届いた依頼に、もうあるか（物件コード → 物件名の順に見る） */
   const warn=()=>{ const prop=g('ncProp').value.trim(), code=g('ncCode').value.trim(), cl=g('ncClient').value, out=[];
     if(prop||code){ const d=bulkDup({code,prop},cl); if(d)out.push(`<div class="ncw"><b>台帳に同じ物件の進行中の案件がある</b>（${d.why}）：${esc(d.c.prop)}（${esc(d.c.client||'')}・${esc(d.c.st||'')}）<button class="btn small" data-ncopen="${esc(d.c.id)}">その案件を開く</button></div>`);
-      const k=nkey(prop), ib=pendingInbox().find(r=>(code&&String(r.propCode||'').trim()===code)||(k&&nkey(inboxProp(r))===k));
+      const k=lkey(prop), ib=pendingInbox().find(r=>(code&&String(r.propCode||'').trim()===code)||(k&&lkey(inboxProp(r))===k));
       if(ib)out.push(`<div class="ncw"><b>届いた依頼に同じ物件がある</b>：${esc(inboxProp(ib))}（${esc(ib.client||'')}）。${inboxWait(ib)?'発注メールが届いているもの。':'依頼元の発注書が届いている。'}そちらから入れると、発注書の金額が受注金額になる。<button class="btn small" id="ncInbox">届いた依頼を開く</button></div>`); }
     g('ncWarn').innerHTML=out.join(''); };
   /* 読み取った候補：欄が空のものだけ、最初からチェック */

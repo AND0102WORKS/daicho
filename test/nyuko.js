@@ -23,10 +23,10 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('#impInbox'); await w();
   const cards=await p.$$eval('.ibx',a=>a.map(x=>({t:x.querySelector('.ibh').textContent.replace(/\s+/g,' '),v:x.querySelector('.ibsel').value,opts:[...x.querySelectorAll('.ibsel option')].map(o=>o.value)})));
   ok('ぴったり同じ物件：その案件を最初から選んである（完工済みの同名の案件は候補に出ない）', cards[0].v==='m:CN1'&&cards[0].t.includes('同じ物件の案件がある')&&cards[0].opts.indexOf('m:CN3')<0, cards[0]);
-  ok('名前が近い物件：候補に出すが、最初からは選ばない（人が選ぶまで取り込めない）', cards[1].v===''&&cards[1].opts.indexOf('m:CN2')>=0&&cards[1].t.includes('名前が近い案件がある')&&(await T('#ibsum')).includes('まだ選んでいないものが 1件')&&await p.$eval('#askYes',x=>x.disabled), cards[1]);
+  ok('「号室」の有る無しだけ違う物件（見本コーポ 102 と 見本コーポ102号室）：同じ物件として最初から選んである', cards[1].v==='m:CN2'&&cards[1].t.includes('同じ物件の案件がある'), cards[1]);
   await p.selectOption('.ibx[data-i="1"] .ibsel','m:CN2'); await w();
-  ok('選ぶと、受注額が変わることを知らせる（台帳 ¥70,000 → 発注書 ¥80,000）', (await T('.ibx[data-i="1"] .ibw')).includes('¥70,000')&&(await T('.ibx[data-i="1"] .ibw')).includes('¥80,000')&&!(await p.$eval('#askYes',x=>x.disabled)));
-  ok('見つからない物件：「新しい案件として作る」を選んであり、赤い印。ほかの案件からも選べる', cards[2].v==='new'&&cards[2].t.includes('台帳に同じ物件が見つからない')&&cards[2].opts.indexOf('m:CN1')>=0, cards[2]);
+  ok('選ぶと、受注額が変わることを知らせる（台帳 ¥70,000 → 発注書 ¥80,000）', (await T('.ibx[data-i="1"] .ibw')).includes('¥70,000')&&(await T('.ibx[data-i="1"] .ibw')).includes('¥80,000'));
+  ok('見つからない物件：最初からは何も選ばない（「新しい案件として作る」も人が選ぶ）。赤い印。ほかの案件からも選べる', cards[2].v===''&&cards[2].opts.indexOf('new')>=0&&cards[2].t.includes('台帳に同じ物件が見つからない')&&cards[2].opts.indexOf('m:CN1')>=0, cards[2]);
   await p.screenshot({path:__dirname+'/nyuko1.png'});
   // 同じ案件を2回選ぶと取り込めない
   await p.selectOption('.ibx[data-i="2"] .ibsel','m:CN1'); await w();
