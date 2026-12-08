@@ -59,6 +59,20 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.evaluate(()=>{ DB.skip=DB.skip||{}; }); 
   const lk=await p.evaluate(()=>[lkey('見本タワー MASTER\'S VILLA 1203')===lkey('見本タワー ＭＡＳＴＥＲ’Ｓ ＶＩＬＬＡ 1203'), lkey('見本コート 302号室')===lkey('見本コート 302'), propNear('見本ガーデン 507','見本ガーデン ＥＡＳＴ 507'), propNear('見本ガーデン 507','見本パーク 507'), propNear('見本ガーデン 507','見本ガーデン 508')]);
   ok('見分け方：記号・号室は同じ扱い／略しは近い／部屋番号や名前の違うものは別', lk[0]&&lk[1]&&lk[2]===2&&lk[3]===0&&lk[4]===0, lk);
+  // 使い始めの日より前の案件を隠していても、それに付いている発注書は「届いている」に数えない
+  await q(`insert into settings(org,key,value) values ('hq','vendor_from',to_jsonb(to_char(current_date+1,'YYYY-MM-DD'))) on conflict (org,key) do update set value=excluded.value`);
+  await p.reload(); await p.waitForTimeout(2500);
+  const bar=await T('.selbar');
+  ok('使い始めの日より前の案件を隠していても、くっつけ済みの発注書は数えない（残りの「あとで」1件だけ）', bar.includes('依頼元の発注書が 1件 届いている'), bar);
+  // 使い始めの日より前に届いた依頼は、帯と確かめの窓に出さない（消さない）。使い始めの日を変えれば戻る
+  await q("update inbox set recv_date=current_date-1");
+  await q(`update settings set value=to_jsonb(to_char(current_date,'YYYY-MM-DD')) where key='vendor_from'`);
+  await p.reload(); await p.waitForTimeout(2500);
+  const bar2=await T('.selbar');
+  ok('使い始めの日より前に届いた依頼は「届いている」に出さず、出していない数だけ灰色で知らせる', !(await p.$('#impInbox'))&&bar2.includes('未取り込みなし')&&bar2.includes('より前に届いた 1件は出していません'), bar2);
+  ok('データは消えていない', (await one("select count(*)::int n from inbox where key='IK6'")).n===1);
+  await q("delete from settings where key='vendor_from'"); await p.reload(); await p.waitForTimeout(2500);
+  ok('使い始めの日を外すと、また出る', (await T('.selbar')).includes('依頼元の発注書が 1件 届いている'));
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();

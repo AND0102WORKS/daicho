@@ -31,7 +31,7 @@ const VT='aa11bb22cc33dd44ee55ff66', VT2='bb22cc33dd44ee55ff66aa11';
   await v.click('.bnav [data-m="home"]'); await v.waitForTimeout(500);
   ok('ホームの「予定を出す」は消える', !(await v.$('#planTodo')));
   // 今月：休みの希望（そのまま休みにはならない）
-  await v.click('.bnav [data-m="sched"]'); await v.waitForTimeout(400); await v.click(`#planBox [data-pm="${M0}"]`); await v.waitForTimeout(300);
+  await v.click('.bnav [data-m="sched"]'); await v.waitForTimeout(400); if(await v.$('#plOpen'))await v.click('#plOpen'); await v.click(`#planBox [data-pm="${M0}"]`); await v.waitForTimeout(300);
   ok('今月は「希望を出す」。過ぎた日は押せない', (await TV('#pSend')).includes('希望を出す')&&(DAY<2||await v.$eval('#planBox [data-pd="1"]',x=>x.disabled)));
   await v.click(`#planBox [data-pd="${LAST}"]`); await v.fill('#pNote','通院のため'); await v.click('#pSend'); await v.waitForTimeout(1200);
   r=await one("select days,req,req_note from days_off where who='長沼俊介' and month=$1",[M0]);
@@ -39,7 +39,7 @@ const VT='aa11bb22cc33dd44ee55ff66', VT2='bb22cc33dd44ee55ff66aa11';
   await v.screenshot({path:__dirname+'/yotei2.png'});
   // 「予定を管理する」印の無い業者には出ない・出せない
   const v2=await b.newPage({viewport:{width:390,height:844}}); v2.on('pageerror',e=>errs.push('me2:'+e.message));
-  await v2.goto('http://localhost:8787/me.html?s=1&t='+VT2); await v2.waitForTimeout(1800); await v2.click('.bnav [data-m="sched"]'); await v2.waitForTimeout(400);
+  await v2.goto('http://localhost:8787/me.html?s=1&t='+VT2); await v2.waitForTimeout(1800); await v2.click('.bnav [data-m="sched"]'); await v2.waitForTimeout(400); if(await v2.$('#plOpen'))await v2.click('#plOpen');
   const ng=await one("select submit_plan($1,$2,'{3}','x') r",[VT2,M1]), bad=await one("select submit_plan($1,'2030-01','{3}','x') r",[VT,]), nol=await one("select submit_plan('nolink',$1,'{3}','x') r",[M1]);
   ok('印の無い業者には出ない。DB も断る（印なし・月が違う・リンクが違う）', !(await v2.$('#planTodo'))&&!(await v2.$('#planBox .pd'))&&ng.r.ok===false&&bad.r.ok===false&&nol.r.ok===false, {ng:ng.r,bad:bad.r,nol:nol.r});
   // 台帳：手配ボード
@@ -56,7 +56,7 @@ const VT='aa11bb22cc33dd44ee55ff66', VT2='bb22cc33dd44ee55ff66aa11';
   r=await one("select days,req from days_off where who='長沼俊介' and month=$1",[M0]);
   ok('「認める」を押すと、その日が休みになり、希望は消える', JSON.stringify(r.days)===`[${LAST}]`&&r.req.length===0&&(await T('#toast')).includes('認めた')&&!(await T('#main')).includes('休みの希望（'), r);
   // 業者ページ側：休みになっている
-  await v.click('#reload').catch(()=>{}); await v.reload(); await v.waitForTimeout(1800); await v.click('.bnav [data-m="sched"]'); await v.waitForTimeout(400); await v.click(`#planBox [data-pm="${M0}"]`); await v.waitForTimeout(300);
+  await v.click('#reload').catch(()=>{}); await v.reload(); await v.waitForTimeout(1800); await v.click('.bnav [data-m="sched"]'); await v.waitForTimeout(400); if(await v.$('#plOpen'))await v.click('#plOpen'); await v.click(`#planBox [data-pm="${M0}"]`); await v.waitForTimeout(300);
   ok('業者ページ：認められた日は「休み」と出る', (await TV(`#planBox [data-pd="${LAST}"]`)).includes('休み')&&await v.$eval(`#planBox [data-pd="${LAST}"]`,x=>x.classList.contains('fx')));
   // もう一度 希望を出して、「認めない」
   const d2=LAST-1>=DAY?LAST-1:LAST;
