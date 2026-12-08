@@ -4503,12 +4503,42 @@ function vNotify(){
     <p class="note">携帯の通知とメールの両方を設定している業者には、両方で知らせる。どちらも無い業者には、「リンクをコピー」で知らせる。<button class="btn small" id="ntReload" style="margin-left:8px">もう一度確かめる</button></p>`;
 }
 /* ---- 設定：利用者（誰が台帳を使えるか・役割・振込先を見られるか）。管理者だけ。DB の関数 staff_users / staff_user_save を使う ---- */
-let uList=null, uErr='';
+let uList=null, uErr='', uAfter='';   /* uAfter：足した直後に招待の窓を開く人 */
 const UROLE={hq:'管理者（全部できる）',staff:'スタッフ（入力できる）',viewer:'閲覧だけ',none:'停止（入れない）'};
 function usersLoad(){ if(!sb)return; STAFFN=null;   /* 利用者を直したら、選べる名前も読み直す */
-  sb.rpc('staff_users',{}).then(({data,error})=>{ uErr=error?(error.message||'読めなかった'):''; uList=Array.isArray(data)?data:[]; if(tab==='master'&&mTab==='利用者')render(); }); }
-function userSave(email,name,role,fin,msg){
-  sb.rpc('staff_user_save',{p_email:email,p_name:name,p_role:role,p_fin:!!fin}).then(({error})=>{ if(error){ toast('保存できなかった（'+(error.message||error)+'）'); } else toast(msg||'保存した'); usersLoad(); });
+  sb.rpc('staff_users',{}).then(({data,error})=>{ uErr=error?(error.message||'読めなかった'):''; uList=Array.isArray(data)?data:[]; if(tab==='master'&&mTab==='利用者')render();
+    if(uAfter){ const em=uAfter; uAfter=''; if(uList.some(x=>x.email===em))uInvite(em); } }); }
+function userSave(email,name,role,fin,msg,then){
+  sb.rpc('staff_user_save',{p_email:email,p_name:name,p_role:role,p_fin:!!fin}).then(({error})=>{ if(error){ toast('保存できなかった（'+(error.message||error)+'）'); } else { toast(msg||'保存した'); if(then)then(); } usersLoad(); });
+}
+/* 招待：台帳のアドレスと、はじめての入り方（自分のメールアドレスを入れる → 届いたメールのリンクを開く）を送る。
+   リンクには本人のメールアドレスを付けて、ログインの欄に最初から入るようにする。送ったら「招待済み」（role_presets.invited_at） */
+const uState=u=>u.role==='none'?'stop':u.in?'use':u.invited?'inv':'non';
+const uLink=u=>location.origin+location.pathname+'?u='+encodeURIComponent(u.email);
+function uInviteMsg(u){
+  const co=(DB.co&&DB.co.name)||(DB.cfg&&DB.cfg.company)||'';
+  return [`${u.name||u.email} さん`,'',`${co?co+'の':''}台帳（案件・工程・発注の管理）を使えるようにしました。`,`役割：${UROLE[u.role]||u.role}`,'',
+    '▼ はじめての入り方','1. 下のリンクを開く',`2. メールアドレスの欄に「${u.email}」が入っているので、「ログイン用リンクを送る」を押す`,
+    '3. このアドレスに届いたメールのリンクを開くと、台帳に入れます（見当たらないときは迷惑メールも見てください）','',uLink(u),'',
+    '次からは、このリンクをブックマーク（ホーム画面に追加）しておくと便利です。','届いたログインのメールは、ほかの人に転送しないでください。'].join('\n');
+}
+function uInvite(email){
+  const u=(uList||[]).find(x=>x.email===String(email).toLowerCase()); if(!u)return;
+  const el=document.createElement('div'); el.className='ask';
+  el.innerHTML=`<div class="dlg" style="max-width:580px;width:94vw"><h4>${esc(u.name||u.email)} さんを台帳に招待する</h4>
+    <p class="note" style="margin:0 0 10px">台帳のアドレスと、はじめての入り方を送る。相手はリンクを開き、自分のメールアドレスに届くリンクから入る（パスワードは無い）。</p>
+    <label class="fl">送る文面（直せる）</label><textarea id="uMsg" style="width:100%;height:250px;font-family:inherit;font-size:13px;line-height:1.7">${esc(uInviteMsg(u))}</textarea>
+    <div class="askbtn" style="margin-top:12px;gap:6px"><button class="btn small" id="askNo">やめる</button><span class="grow"></span>
+      <button class="btn small" data-ugo="copy">文面をコピー</button><button class="btn small" data-ugo="line">LINEで送る</button><button class="btn small primary" data-ugo="mail">メールで送る</button></div>
+    <p class="note" style="margin:8px 0 0">押すと「招待済み」になり、相手が台帳に入ると「利用中」に変わる。${u.invited?`前回 ${md(String(u.invited).slice(0,10))} に送っている。`:''}</p></div>`;
+  el.addEventListener('click',e=>{ const t=e.target; if(t.id==='askNo'){ el.remove(); return; } const go=t.dataset.ugo; if(!go)return;
+    const msg=el.querySelector('#uMsg').value;
+    if(go==='copy')copyText(msg,'案内の文面をコピーした。LINE やメールに貼って送る');
+    else if(go==='mail')window.open(`mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent('【ご案内】台帳を使えるようにしました')}&body=${encodeURIComponent(msg)}`);
+    else window.open('https://line.me/R/share?text='+encodeURIComponent(msg),'_blank','noopener');
+    el.remove();
+    if(sb)sb.rpc('staff_user_invited',{p_email:u.email}).then(({error})=>{ if(error)alog('staff_user_invited',error.message||error); else { u.invited=new Date().toISOString(); if(tab==='master'&&mTab==='利用者')render(); } }); });
+  document.body.appendChild(el);
 }
 /* 担当者の名前の一覧（案件の 営業担当・施工管理 に出す）。台帳にログインしない人も入れられる */
 function vReps(){
@@ -4523,13 +4553,14 @@ function vUsers(){
   if(!(ME&&ME.role==='hq'))return '<p class="note">利用者の設定は、管理者だけが見られる。</p>';
   if(uList===null){ usersLoad(); return '<p class="note">読み込み中…</p>'; }
   const ro=(v,at)=>`<select ${at}>${Object.keys(UROLE).map(k=>`<option value="${k}"${v===k?' selected':''}>${UROLE[k]}</option>`).join('')}</select>`;
-  return `${uErr?`<p class="note" style="color:var(--warn)">${esc(uErr)}</p>`:''}<div class="tw" style="max-height:none"><table><thead><tr><th>名前</th><th>メールアドレス</th><th>役割</th><th>振込先を見られる（経理）</th><th>状態</th></tr></thead><tbody>
+  return `${uErr?`<p class="note" style="color:var(--warn)">${esc(uErr)}</p>`:''}<div class="tw" style="max-height:none"><table><thead><tr><th>名前</th><th>メールアドレス</th><th>役割</th><th>振込先を見られる（経理）</th><th>状態</th><th></th></tr></thead><tbody>
     ${uList.map(u=>`<tr class="vrow" data-uem="${esc(u.email)}"><td><input type="text" data-uf="name" value="${esc(u.name||'')}" style="width:150px"></td><td>${esc(u.email)}${u.me?' <span class="st">自分</span>':''}</td>
       <td>${u.me?esc(UROLE[u.role]||u.role):ro(u.role,'data-uf="role"')}</td><td><label class="chk"><input type="checkbox" data-uf="fin"${u.fin?' checked':''}${u.role==='none'?' disabled':''}> 見られる</label></td>
-      <td>${u.role==='none'?'<span class="vst non"><i></i>停止</span>':u.in?'<span class="vst use"><i></i>利用中</span>':'<span class="vst wait"><i></i>登録済み・まだ入っていない</span>'}</td></tr>`).join('')}
+      <td>${(k=>k==='stop'?'<span class="vst non"><i></i>停止</span>':k==='use'?'<span class="vst use"><i></i>利用中</span>':k==='inv'?`<span class="vst inv"><i></i>招待済み</span><br><small class="note">${md(String(u.invited).slice(0,10))} に送った・まだ入っていない</small>`:'<span class="vst non"><i></i>未招待</span><br><small class="note">登録済み・まだ案内を送っていない</small>')(uState(u))}</td>
+      <td>${(k=>k==='non'?`<button class="btn small primary" data-uinvite="${esc(u.email)}">招待する</button>`:k==='inv'?`<button class="btn small" data-uinvite="${esc(u.email)}">もう一度送る</button>`:'')(uState(u))}</td></tr>`).join('')}
     <tr><td><input type="text" id="uName" placeholder="名前" style="width:150px"></td><td><input type="text" id="uEmail" placeholder="メールアドレス" style="width:240px"></td><td>${ro('staff','id="uRole"')}</td>
-      <td><label class="chk"><input type="checkbox" id="uFin"> 見られる</label></td><td><button class="btn small primary" id="uAdd">＋ 利用者を足す</button></td></tr></tbody></table></div>
-    <p class="note">ここに登録したメールアドレスの人だけが、台帳に入れる（メールに届くリンクでログイン）。やめた人は「停止」にする（記録は残る）。振込先（協力業者の口座）は、「見られる」に印の付いた人にだけ出る。</p>`;
+      <td><label class="chk"><input type="checkbox" id="uFin"> 見られる</label></td><td colspan="2"><button class="btn small primary" id="uAdd">＋ 足して招待する</button></td></tr></tbody></table></div>
+    <p class="note">ここに登録したメールアドレスの人だけが、台帳に入れる（メールに届くリンクでログイン）。足したら「招待する」で、台帳のアドレスと入り方を送る。やめた人は「停止」にする（記録は残る）。振込先（協力業者の口座）は、「見られる」に印の付いた人にだけ出る。</p>`;
 }
 /* ---- 発注単価マスタ ---- */
 /* 表記ゆれを吸収してから照合する。貼替／張替／貼り替え／張り替え は同じ扱い */
@@ -6880,7 +6911,9 @@ document.addEventListener('click',e=>{
     sb.functions.invoke('notify-order',{body:{test_mail:to}}).then(x=>{ const r=(x&&x.data)||{}; toast(r.ok?`${to} にテストのメールを送った。届いているか確かめてください`:`送れなかった（${r.reason==='bad_address'?'メールアドレスの形が正しくない':r.detail||r.reason||'原因不明'}）`); if(tab==='master'&&mTab==='通知')render(); },()=>{ toast('送れなかった（通信の失敗）'); render(); }); return; }
   if(e.target.id==='coSave'){ const o={}; CO_F.forEach(([k])=>{ o[k]=document.getElementById('co_'+k).value.trim(); }); DB.co=o; save(); render(); toast('事業者情報を保存した'); return; }
   if(e.target.id==='uAdd'){ const em=document.getElementById('uEmail').value.trim(); if(!em||em.indexOf('@')<0){ toast('メールアドレスを入れてください'); return; }
-    userSave(em,document.getElementById('uName').value.trim(),document.getElementById('uRole').value,document.getElementById('uFin').checked,em+' を登録した'); return; }
+    const rl=document.getElementById('uRole').value;
+    userSave(em,document.getElementById('uName').value.trim(),rl,document.getElementById('uFin').checked,em+' を登録した',rl==='none'?null:()=>{ uAfter=em.toLowerCase(); }); return; }
+  { const ui=e.target.closest&&e.target.closest('[data-uinvite]'); if(ui){ uInvite(ui.dataset.uinvite); return; } }
   { const mt=e.target.closest&&e.target.closest('[data-mtab2]'); if(mt){ mTab=mt.dataset.mtab2; mQ=''; if(mTab!=='事業者情報')coBack=''; if(mTab==='利用者')uList=null; if(mTab==='通知')ntSt=null; stEd=null; kEd=null; render(); return; } }
   if(e.target.id==='bBack'){ bOpen=''; render(); return; }
   if(tab==='bill'){ const t=e.target, c=q=>t.closest&&t.closest(q); let x;
@@ -7439,11 +7472,12 @@ function adminCards(){
 function vMaster(){ return vMaster0()+adminCards(); }
 function paintLogin(){
   const main=document.getElementById('main')||document.body;
-  const email=(()=>{try{return localStorage.getItem('aw-email')||'';}catch(e){return '';}})();
+  /* 招待のリンク（?u=メールアドレス）から来たら、その人のアドレスを最初から入れる */
+  const email=(()=>{try{const u=new URLSearchParams(location.search).get('u'); if(u&&u.indexOf('@')>0)return u; return localStorage.getItem('aw-email')||'';}catch(e){return '';}})();
   main.innerHTML=`<div class="card" style="max-width:420px;margin:60px auto;padding:24px">
     <h2 style="margin:0 0 6px">ワークス台帳</h2>
     <p class="note" style="margin:0 0 14px">会社のメールアドレスを入れると、ログイン用のリンクが届きます。</p>
-    <input type="email" id="lgEmail" placeholder="name@and-w.co.jp" value="${esc(email)}" style="width:100%;margin-bottom:10px">
+    <input type="email" id="lgEmail" placeholder="メールアドレス" value="${esc(email)}" style="width:100%;margin-bottom:10px">
     <button class="btn primary" id="lgSend" style="width:100%">ログイン用リンクを送る</button>
     <p class="note" id="lgMsg" style="margin-top:10px">${esc(dbState)}</p></div>`;
   const btn=document.getElementById('lgSend');

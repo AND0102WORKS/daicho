@@ -24,7 +24,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('利用者：今の利用者が出て、自分の役割は変えられない', t.includes('hq@example.com')&&t.includes('自分')&&!(await p.$('tr[data-uem="hq@example.com"] [data-uf="role"]')), t.slice(0,260));
   await p.fill('#uName','見本 花子'); await p.fill('#uEmail','Hanako@Example.com'); await p.selectOption('#uRole','staff'); await p.check('#uFin'); await p.click('#uAdd'); await saved();
   let pr=await one("select email,name,role,fin from role_presets where email='hanako@example.com'");
-  ok('利用者を足せる（メールは小文字でそろう・役割・経理の印）', !!pr&&pr.name==='見本 花子'&&pr.role==='staff'&&pr.fin===true&&(await T('tr[data-uem="hanako@example.com"]')).includes('まだ入っていない'), pr);
+  ok('利用者を足せる（メールは小文字でそろう・役割・経理の印）', !!pr&&pr.name==='見本 花子'&&pr.role==='staff'&&pr.fin===true&&(await T('tr[data-uem="hanako@example.com"]')).includes('未招待'), pr);
+  if(await p.$('#askNo')){ await p.click('#askNo'); await w(); }   // 足すと招待の窓が開く（招待は shotai.js で確かめる）
   await p.screenshot({path:__dirname+'/settei2.png'});
   await p.selectOption('tr[data-uem="hanako@example.com"] [data-uf="role"]','viewer'); await saved();
   await p.uncheck('tr[data-uem="hanako@example.com"] [data-uf="fin"]'); await saved();
