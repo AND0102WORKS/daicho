@@ -64,7 +64,15 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.reload(); await p.waitForTimeout(2500);
   const bar=await T('.selbar');
   ok('使い始めの日より前の案件を隠していても、くっつけ済みの発注書は数えない（残りの「あとで」1件だけ）', bar.includes('依頼元の発注書が 1件 届いている'), bar);
-  await q("delete from settings where key='vendor_from'");
+  // 使い始めの日より前に届いた依頼は、帯と確かめの窓に出さない（消さない）。使い始めの日を変えれば戻る
+  await q("update inbox set recv_date=current_date-1");
+  await q(`update settings set value=to_jsonb(to_char(current_date,'YYYY-MM-DD')) where key='vendor_from'`);
+  await p.reload(); await p.waitForTimeout(2500);
+  const bar2=await T('.selbar');
+  ok('使い始めの日より前に届いた依頼は「届いている」に出さず、出していない数だけ灰色で知らせる', !(await p.$('#impInbox'))&&bar2.includes('未取り込みなし')&&bar2.includes('より前に届いた 1件は出していません'), bar2);
+  ok('データは消えていない', (await one("select count(*)::int n from inbox where key='IK6'")).n===1);
+  await q("delete from settings where key='vendor_from'"); await p.reload(); await p.waitForTimeout(2500);
+  ok('使い始めの日を外すと、また出る', (await T('.selbar')).includes('依頼元の発注書が 1件 届いている'));
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();
