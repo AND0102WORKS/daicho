@@ -714,6 +714,7 @@ const REV={}; Object.keys(TABLES).forEach(t=>{ REV[t]={}; Object.entries(TABLES[
 /* 行（DBの列）→ JS のレコード */
 function rowToRec(t,row){
   const T=TABLES[t], r={};
+  if(t==='cases'&&row.created_at){ const d=new Date(row.created_at); if(!isNaN(d))r.made=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }   /* 案件を作った日（読むだけ。使い始めの日より前の案件を隠す） */
   if(t==='orders'&&row.created_at){ const d=new Date(row.created_at); if(!isNaN(d))r.made=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }   /* 作った日（読むだけ。アフター対応の発注かどうかを見る） */
   Object.keys(row).forEach(c=>{ if(c==='updated_at'||c==='created_at')return;   /* token は読むだけ（職人・業者のリンク用。書き戻さない） */
     let v=row[c]; const j=REV[t][c]||c;
@@ -805,6 +806,7 @@ async function dbLoad(){
   off.forEach(r=>{ if((r.days||[]).length)(DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).slice(); });
   DB.offx={}; off.forEach(offxSet);
   settings.forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
+    else if(r.key==='vendor_from')DB.startFrom=typeof r.value==='string'?r.value:'';   /* 使い始めの日：これより前に作った案件は台帳の画面から隠し、業者ページにも出さない（データは消さない） */
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
     else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;
     else if(r.key==='kinds'&&Array.isArray(r.value)&&r.value.length)DB.kinds=r.value;   /* 職種（工程の区分）の一覧（会社ごと）。無ければ画面の既定 */   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
@@ -6422,15 +6424,19 @@ function setHideOld(on){
   else { HIDE=null; try{ localStorage.removeItem('aw-hideold'); }catch(e){} }
   selCase=null; pCase=null; oCase=null; render();
 }
+/* 使い始めの日（会社の設定・全員共通）より前に作った案件。データは消さず、画面を描くあいだだけ外す */
+const startHidden=()=>{ const f=DB.startFrom; if(!f)return null; const ids=DB.cases.filter(c=>c.made&&c.made<f).map(c=>c.id); return ids.length?ids:null; };
+let startHidN=0;   /* 描く前に数えた、使い始めの日より前の案件の数（描くあいだは DB が絞られているので） */
+function hideIds(){ const a=startHidden(); startHidN=a?a.length:0; if(!a&&!HIDE)return null; const H=new Set(a||[]); if(HIDE)HIDE.ids.forEach(x=>H.add(x)); return H; }
 function hideBar(){
+  if(startHidN&&!HIDE)return `<div class="hidebar on"><b>使い始めの日（${md(DB.startFrom)}）より前の案件 ${startHidN.toLocaleString()} 件を隠しています</b>（全員共通。データは消えていません。業者ページにも出ません）</div>`;
   if(!HIDE)return '';   /* 隠していないとき：ボタンはメニューの下に置く（renderTabs） */
   return `<div class="hidebar on"><b>今までの案件 ${HIDE.ids.size.toLocaleString()} 件を隠しています</b>（${md(HIDE.at.slice(0,10))} に隠した。データは消えていません。このブラウザだけ）
     <button class="btn small" id="hideOff">全部表示に戻す</button></div>`;
 }
 function withHidden(fn){
-  if(!HIDE)return fn();
+  const H=hideIds(); if(!H)return fn();
   const keep={cases:DB.cases,procs:DB.procs,orders:DB.orders,lines:DB.lines,reports:DB.reports};
-  const H=HIDE.ids;
   DB.cases=keep.cases.filter(c=>!H.has(c.id)); DB.procs=keep.procs.filter(p=>!H.has(p.case));
   DB.orders=keep.orders.filter(o=>!H.has(o.case)); DB.lines=keep.lines.filter(l=>!H.has(l.case));
   if(keep.reports)DB.reports=keep.reports.filter(r=>!H.has(r.case));

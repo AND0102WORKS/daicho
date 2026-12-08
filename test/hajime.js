@@ -31,5 +31,24 @@ const VT='aa11bb22cc33dd44ee55ff66';
   ok('今日からの打診は出る', (await q("select * from my_asks($1)",[VT])).length===1);
   await q("delete from settings where key='vendor_from'");
   x=await cnt(); ok('設定を消すと元どおり', x.sch.includes('PA')&&x.sch.includes('PB')&&x.ord===1&&x.inv===1, x);
+  // ---- 台帳：使い始めの日より前に作った案件を、全員の画面から隠す ----
+  {
+    const {chromium}=require('playwright');const {spawn}=require('child_process');
+    await q("update cases set created_at=now()-interval '3 days'");
+    await q(`insert into settings(org,key,value) values ('hq','vendor_from',to_jsonb(to_char(current_date,'YYYY-MM-DD'))) on conflict (org,key) do update set value=excluded.value`);
+    await q("insert into cases(id,org,client,prop,kind,st,live) values ('CNEW','hq',(select name from clients limit 1),'新しい物件 301','原状回復','受注',true)");
+    const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
+    const b=await chromium.launch({args:['--no-proxy-server']}); const p=await b.newPage({viewport:{width:1300,height:900}});
+    const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+    await p.goto('http://localhost:8787/'); await p.waitForTimeout(1800);
+    await p.evaluate(()=>{ tab='ledger'; render(); }); await p.waitForTimeout(400);
+    const ids=await p.$$eval('[data-cpage]',a=>[...new Set(a.map(x=>x.dataset.cpage))]);
+    ok('台帳：使い始めの日より前に作った案件は出ない。後に作った案件は出る', ids.length===1&&ids[0]==='CNEW', ids);
+    ok('台帳：「隠しています（全員共通）」の帯が出る', (await p.textContent('.hidebar.on')||'').includes('全員共通'));
+    ok('台帳：データは消えていない', (await one("select count(*)::int n from cases")).n>1);
+    await p.screenshot({path:'/tmp/w/hajime-daicho.png',clip:{x:0,y:0,width:1300,height:420}});
+    ok('ページのエラーなし', errs.length===0, errs);
+    await b.close(); srv.kill();
+  }
   console.log(res.every(Boolean)?'ALL OK':'NG あり'); await c.end(); process.exit(res.every(Boolean)?0:1);
 })().catch(e=>{ console.error(e); process.exit(1); });

@@ -6288,15 +6288,19 @@ function setHideOld(on){
   else { HIDE=null; try{ localStorage.removeItem('aw-hideold'); }catch(e){} }
   selCase=null; pCase=null; oCase=null; render();
 }
+/* 使い始めの日（会社の設定・全員共通）より前に作った案件。データは消さず、画面を描くあいだだけ外す */
+const startHidden=()=>{ const f=DB.startFrom; if(!f)return null; const ids=DB.cases.filter(c=>c.made&&c.made<f).map(c=>c.id); return ids.length?ids:null; };
+let startHidN=0;   /* 描く前に数えた、使い始めの日より前の案件の数（描くあいだは DB が絞られているので） */
+function hideIds(){ const a=startHidden(); startHidN=a?a.length:0; if(!a&&!HIDE)return null; const H=new Set(a||[]); if(HIDE)HIDE.ids.forEach(x=>H.add(x)); return H; }
 function hideBar(){
+  if(startHidN&&!HIDE)return `<div class="hidebar on"><b>使い始めの日（${md(DB.startFrom)}）より前の案件 ${startHidN.toLocaleString()} 件を隠しています</b>（全員共通。データは消えていません。業者ページにも出ません）</div>`;
   if(!HIDE)return '';   /* 隠していないとき：ボタンはメニューの下に置く（renderTabs） */
   return `<div class="hidebar on"><b>今までの案件 ${HIDE.ids.size.toLocaleString()} 件を隠しています</b>（${md(HIDE.at.slice(0,10))} に隠した。データは消えていません。このブラウザだけ）
     <button class="btn small" id="hideOff">全部表示に戻す</button></div>`;
 }
 function withHidden(fn){
-  if(!HIDE)return fn();
+  const H=hideIds(); if(!H)return fn();
   const keep={cases:DB.cases,procs:DB.procs,orders:DB.orders,lines:DB.lines,reports:DB.reports};
-  const H=HIDE.ids;
   DB.cases=keep.cases.filter(c=>!H.has(c.id)); DB.procs=keep.procs.filter(p=>!H.has(p.case));
   DB.orders=keep.orders.filter(o=>!H.has(o.case)); DB.lines=keep.lines.filter(l=>!H.has(l.case));
   if(keep.reports)DB.reports=keep.reports.filter(r=>!H.has(r.case));
