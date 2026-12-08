@@ -1616,11 +1616,15 @@ function inboxKind(t){
 /* 案件に付いている依頼元の発注書：最初の1枚（recv＝受注額を決める）と、追加の発注書（recvAdd＝, 区切り。金額は追加受注に足す） */
 const recvAdds=c=>String((c&&c.recvAdd)||'').split(',').filter(Boolean);
 const recvKeys=c=>[c&&c.recv,...recvAdds(c)].filter(Boolean);
-const caseOfRecv=key=>DB.cases.find(c=>recvKeys(c).indexOf(key)>=0);
+const caseOfRecv=key=>(DB._all||DB.cases).find(c=>recvKeys(c).indexOf(key)>=0);   /* 隠している案件（使い始めの日より前など）に付いた発注書も「くっつけ済み」と数える */
+/* 使い始めの日（設定）より前に届いた依頼：台帳では回さない（今までのやり方で終わらせる）。消さずに、帯と確かめの窓に出さないだけ。使い始めの日を変えれば戻る */
+const inboxBefore=r=>!!(DB.startFrom&&r&&r.recvDate&&String(r.recvDate).slice(0,10)<DB.startFrom);
 function pendingInbox(){
   if(!INBOX)return [];
-  return INBOX.filter(r=>r.key&&!(DB.skip&&DB.skip[r.key])&&!caseOfRecv(r.key));
+  return INBOX.filter(r=>r.key&&!(DB.skip&&DB.skip[r.key])&&!caseOfRecv(r.key)&&!inboxBefore(r));
 }
+/* 出していない（使い始めの日より前に届いて、まだ取り込んでいない）依頼の数 */
+const beforeInbox=()=>INBOX?INBOX.filter(r=>r.key&&!(DB.skip&&DB.skip[r.key])&&!caseOfRecv(r.key)&&inboxBefore(r)).length:0;
 /* 依頼元から発注メールだけ届いている（発注書はまだ）：定期タスクがメールから行を作る（mail_only）。人が先方の画面で発注書を保存して、確かめの窓に落とす */
 const INBOX_LATE=3;   /* 届いてからこの日数で黄色にする */
 const inboxWait=r=>!!(r&&r.mailOnly)&&!(+r.net)&&!((r.poLines||[]).length);
@@ -1862,7 +1866,7 @@ function inboxBanner(){
   if(inboxMsg){ msg=inboxMsg; sty+=';background:var(--warn-bg);border-color:var(--warn)'; }
   else if(INBOX===null){ if(tab==='order')return ''; msg='受注受付を確認中…'; sty+=';background:var(--card2);border-color:var(--line)'; }
   else if(!p.length){ if(tab==='order'&&!skippedInbox().length)return '';   /* 発注画面では、取り込むものが無ければ帯ごと出さない（明細を広く見せる） */
-    msg=`受注受付 ${INBOX.length}件：未取り込みなし`; sty+=';background:var(--card2);border-color:var(--line)'; }
+    const bf=beforeInbox(); msg=`受注受付 ${INBOX.length}件：未取り込みなし${bf?`（使い始めの日 ${md(DB.startFrom)} より前に届いた ${bf}件は出していません）`:''}`; sty+=';background:var(--card2);border-color:var(--line)'; }
   else{
     const w=p.filter(inboxWait), g=p.filter(r=>!inboxWait(r));
     const late=w.filter(r=>(inboxDays(r)||0)>=INBOX_LATE).length, byCl={}; w.forEach(r=>{ const k=r.client||'顧客なし'; byCl[k]=(byCl[k]||0)+1; });
@@ -6391,7 +6395,8 @@ function withHidden(fn){
   DB.cases=keep.cases.filter(c=>!H.has(c.id)); DB.procs=keep.procs.filter(p=>!H.has(p.case));
   DB.orders=keep.orders.filter(o=>!H.has(o.case)); DB.lines=keep.lines.filter(l=>!H.has(l.case));
   if(keep.reports)DB.reports=keep.reports.filter(r=>!H.has(r.case));
-  try{ return fn(); } finally { Object.assign(DB,keep); }
+  DB._all=keep.cases;
+  try{ return fn(); } finally { Object.assign(DB,keep); DB._all=null; }
 }
 function paint(){
   document.getElementById('main').innerHTML=(tab==='case'||tab==='order'?'':hideBar()+inboxBanner())+(
