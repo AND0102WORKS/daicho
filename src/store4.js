@@ -53,6 +53,7 @@ const REV={}; Object.keys(TABLES).forEach(t=>{ REV[t]={}; Object.entries(TABLES[
 /* 行（DBの列）→ JS のレコード */
 function rowToRec(t,row){
   const T=TABLES[t], r={};
+  if(t==='cases'&&row.created_at){ const d=new Date(row.created_at); if(!isNaN(d))r.made=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }   /* 案件を作った日（読むだけ。使い始めの日より前の案件を隠す） */
   if(t==='orders'&&row.created_at){ const d=new Date(row.created_at); if(!isNaN(d))r.made=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }   /* 作った日（読むだけ。アフター対応の発注かどうかを見る） */
   Object.keys(row).forEach(c=>{ if(c==='updated_at'||c==='created_at')return;   /* token は読むだけ（職人・業者のリンク用。書き戻さない） */
     let v=row[c]; const j=REV[t][c]||c;
@@ -144,6 +145,7 @@ async function dbLoad(){
   off.forEach(r=>{ if((r.days||[]).length)(DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).slice(); });
   DB.offx={}; off.forEach(offxSet);
   settings.forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
+    else if(r.key==='vendor_from')DB.startFrom=typeof r.value==='string'?r.value:'';   /* 使い始めの日：これより前に作った案件は台帳の画面から隠し、業者ページにも出さない（データは消さない） */
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
     else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;
     else if(r.key==='kinds'&&Array.isArray(r.value)&&r.value.length)DB.kinds=r.value;   /* 職種（工程の区分）の一覧（会社ごと）。無ければ画面の既定 */   /* 案件のステータスの一覧（会社ごと）。無ければ画面の既定 */
