@@ -194,8 +194,6 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .st{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11.5px;font-weight:700;
   background:var(--line2);white-space:nowrap}
 .st.done{background:var(--ok-bg);color:var(--ok)}
-.st.trialtag{background:#EEECE8;color:#7A756C;font-weight:600;margin-left:4px;border:1px dashed #BDB7AC}
-tr.trialrow td{color:#9A958C}
 button.wontag{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700;white-space:nowrap}button.wontag small{font-weight:400;margin-left:6px}button.wontag:hover{filter:brightness(.96)}
 .st.wip{background:#FFF1D6}
 .st.new{background:var(--warn-bg);color:var(--warn)}
@@ -645,12 +643,12 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 const TABLES={
   cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles'],
           map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
-  procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at','trial'],
-          map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto','trial'], ts:['ask_at']},
+  procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at'],
+          map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
   lines: {cols:['id','org','case_id','no','name','spec','qty','unit','sell','price','kind','who','memo','cut','src','order_id','cost_qty','cost_unit','budget'],
           map:{case:'case_id',order:'order_id',cqty:'cost_qty',cunit:'cost_unit'}, dates:[], bools:['cut']},
-  orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token','trial'],
-          map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id'}, dates:['start_date','end_date','due','sent'], bools:['taxable','trial']},
+  orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token'],
+          map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
   vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole'],
           map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
@@ -1916,15 +1914,6 @@ function inboxBanner(){
 const OSTS=['下書き','送付済','承諾','完了','請求済'];
 const OLSORTS=['工期が近い順','起算日が近い順','完了希望日が近い順','発注日が早い順','発注No順'];
 const OSTC={'下書き':'','送付済':'wip','承諾':'wip','完了':'done','請求済':'done'};
-/* 試しの発注（テスト運用の前に試しで出したもの）：業者ページから外れる。台帳では灰色の「試し」で残す。お金の計算は変えない */
-const trialProc=pid=>{ const p=DB.procs.find(x=>x.id===pid); return !!(p&&p.trial)||(DB.orders||[]).some(o=>o.trial&&((p&&p.order&&o.id===p.order)||o.proc===pid)); };
-const trialTag=o=>o&&o.trial?'<span class="st trialtag" title="試しで出した発注。業者ページには出ない（発注書・工程・完了報告・請求とも）">試し</span>':'';
-function toggleTrial(oid){
-  const o=DB.orders.find(x=>x.id===oid); if(!o)return;
-  if(!o.trial&&!confirm(`${o.no}（${o.who||'業者未定'}）を「試し」にしますか？\n\n業者ページから、この発注書・工程・完了報告・請求が見えなくなります。\n発注書のリンクも開けなくなります。\n消しはしません。あとで「試しを外す」で元に戻せます。`))return;
-  snap(); o.trial=!o.trial; save(); render();
-  toast(o.trial?`${o.no} を試しにした（業者ページから外した）`:`${o.no} の試しを外した（業者ページにまた出る）`, undo);
-}
 const UNITS=['式','m','㎡','枚','個','箇所','台','本','日','人工'];
 const costQty=l=>(l.cqty===''||l.cqty==null)?(+l.qty||0):(+l.cqty||0);   /* 原価の数量。空なら販売の数量と同じ */
 const costUnit=l=>l.cunit||l.unit||'式';
@@ -2727,15 +2716,14 @@ function orderPanel(c){
     <div class="tw"><table><thead><tr><th>発注No</th><th>職種</th><th>発注先</th><th>工期</th>
       <th class="r">税抜</th><th class="r">税込</th><th>状態</th><th></th></tr></thead><tbody>
       ${ods.map(o=>{const a=orderAmt(o);
-        return `<tr${o.trial?' class="trialrow"':''}><td>${esc(o.no)}</td>
+        return `<tr><td>${esc(o.no)}</td>
         <td><span class="cl" style="background:${kcol(o.kind)}">${esc(o.kind)}</span></td>
         <td>${esc(o.who||'業者未定')}</td><td>${o.start?spanLabel({date:o.start,end:o.end}):'—'}</td>
         <td class="r">${yen(a)}</td><td class="r">${orderTaxable(o)?yen(inc(a)):`${yen(a)}<small class="tx">免税・消費税なし</small>`}</td>
-        <td><span class="st ${OSTC[o.st]}">${esc(o.st)}</span>${trialTag(o)}</td>
+        <td><span class="st ${OSTC[o.st]}">${esc(o.st)}</span></td>
         <td><button class="btn small" data-osheet="${o.id}">発注書</button>
-          ${!o.trial&&OSTS.indexOf(o.st)<OSTS.length-1?`<button class="btn small" data-onext="${o.id}" data-ost="${esc(o.st)}">${
+          ${OSTS.indexOf(o.st)<OSTS.length-1?`<button class="btn small" data-onext="${o.id}" data-ost="${esc(o.st)}">${
             o.st==='下書き'?'発注':o.st==='送付済'?'承諾':o.st==='承諾'?'完了':'請求済'}</button>`:''}
-          <button class="btn small" data-otrial="${o.id}" title="${o.trial?'試しの印を外す。業者ページにまた出る':'テスト運用の前に試しで出した発注。業者ページから外す（消さない。あとで戻せる）'}">${o.trial?'試しを外す':'試しにする'}</button>
           <button class="btn small danger" data-odel="${o.id}">取消</button></td></tr>`;}).join('')}
     </tbody></table></div>`:'';
   /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
@@ -2757,9 +2745,8 @@ function orderPanel(c){
 function vOrderList(){
   const FIN=OFIN;
   let list=DB.orders.slice();
-  if(oSt==='未完了')list=list.filter(o=>FIN.indexOf(o.st)<0&&!o.trial);
-  else if(oSt==='試し')list=list.filter(o=>o.trial);
-  else if(oSt!=='すべて')list=list.filter(o=>o.st===oSt&&!o.trial);
+  if(oSt==='未完了')list=list.filter(o=>FIN.indexOf(o.st)<0);
+  else if(oSt!=='すべて')list=list.filter(o=>o.st===oSt);
   if(oMonth!=='すべて')list=list.filter(o=>!o.start||spanInMonth({date:o.start,end:o.end},oMonth));
   const B0=byId();
   const ok=o=>oLSort==='工期が近い順'?(o.start||'')
@@ -2775,22 +2762,22 @@ function vOrderList(){
   return `<div class="bar" style="margin-top:0">
       <select id="oMonth" title="工期の月で絞る">${optsL(['すべて'],oMonth,{'すべて':'工期：すべての月'})}${
         MONTHS.map(m=>`<option value="${m}"${m===oMonth?' selected':''}>工期 ${mlab(m)}</option>`).join('')}</select>
-      <select id="oSt" title="発注の状態で絞る">${optsL(['未完了','すべて',...OSTS,...((DB.orders||[]).some(o=>o.trial)?['試し']:[])],oSt,
-        {'未完了':'状態：未完了だけ','すべて':'状態：すべて','試し':'試しの発注'})}</select>
+      <select id="oSt" title="発注の状態で絞る">${optsL(['未完了','すべて',...OSTS],oSt,
+        {'未完了':'状態：未完了だけ','すべて':'状態：すべて'})}</select>
       <select id="oLSort" title="並び替え">${optsL(OLSORTS,oLSort,{})}</select>
       <span class="note" style="margin:0">${list.length}件　合計 ${yen(tot)}（税抜）
         <br>開いたときは必ず「今月・未完了」。支払済みの列は、支払いを使い始めるまで出さない</span></div>
     <div class="tw"><table><thead><tr><th>発注No</th><th>発注名</th><th>発注先</th><th>職種</th>
       <th>工期</th><th class="r">税抜</th><th>状態</th><th></th></tr></thead><tbody>
     ${list.map(o=>{const c=B[o.case]||{};
-      return `<tr${o.trial?' class="trialrow"':''}><td>${esc(o.no)}</td>
+      return `<tr><td>${esc(o.no)}</td>
       <td><button class="btn small" data-ocopen="${o.case}"
         style="border:none;padding:0;background:none;text-decoration:underline;height:auto">${esc(o.name||c.prop||'—')}</button></td>
       <td>${esc(o.who||'業者未定')}</td>
       <td><span class="cl" style="background:${kcol(o.kind)}">${esc(o.kind)}</span></td>
       <td>${o.start?spanLabel({date:o.start,end:o.end}):'—'}</td>
       <td class="r">${yen(orderAmt(o))}</td>
-      <td><span class="st ${OSTC[o.st]}">${esc(o.st)}</span>${trialTag(o)}</td>
+      <td><span class="st ${OSTC[o.st]}">${esc(o.st)}</span></td>
       <td><button class="btn small" data-osheet="${o.id}">発注書</button></td></tr>`;}).join('')
       ||'<tr><td colspan="8" class="note" style="padding:20px">該当なし。発注をつくるとここに並ぶ。</td></tr>'}
     </tbody></table></div>`;
@@ -2948,7 +2935,6 @@ function markOrdered(o){
 function nextOrderSt(oid,seen){
   const o=DB.orders.find(x=>x.id===oid); if(!o)return;
   if(seen&&o.st!==seen){ render(); toast(`${o.no} は「${o.st}」に変わっていた。画面を更新したので、もう一度確かめてから押してください`); return; }
-  if(o.trial){ toast(`${o.no} は試しの発注。進めるときは、先に「試しを外す」`); return; }
   const i=OSTS.indexOf(o.st); if(i<0||i>=OSTS.length-1)return;
   snap(); o.st=OSTS[i+1];
   if(o.st==='送付済') o.sent=fmtD(new Date());
@@ -5363,17 +5349,16 @@ function caseTodos(c){
     if(stIdx(c.st)>=stIdx(SK.won)){
       if(!ps.length)add('工程','todo','工程がまだ無い。区分のボタンで工程を足す');
       ps.forEach(p=>{
-        if(p.trial)return;
         if(p.ask==='打診中')add('工程','wait',`${p.kind}：${p.who} さんに ${p.date?md(p.date):''} を打診中。返事待ち`);
         else if(String(p.ask||'').startsWith('辞退'))add('工程','warn',`${p.kind}：${p.ask.slice(3)} さんは都合が悪い。別の業者に打診する`);
         else if(!p.who)add('工程','todo',`${p.kind}の業者が決まっていない`);
         else if(!p.date)add('工程','todo',`${p.kind}（${p.who}）の日程が決まっていない`);
         else if(!p.order&&!isStaffJob(p.kind)&&p.prog!=='完了')add('見積・発注','todo',`${p.kind}（${p.who}）の発注書を作る`);
       });
-      ods.forEach(o=>{ if(o.trial)return; if(o.st==='下書き')add('見積・発注','warn',`発注書 ${o.no}（${o.who||'業者未定'}）がまだ下書き。内容を確かめて「発注」を押す`);
+      ods.forEach(o=>{ if(o.st==='下書き')add('見積・発注','warn',`発注書 ${o.no}（${o.who||'業者未定'}）がまだ下書き。内容を確かめて「発注」を押す`);
         else if(o.st==='送付済')add('見積・発注','wait',`発注書 ${o.no}：${o.who} さんの承諾待ち`); });
     }
-    reps.filter(r=>r.st==='報告済'&&!trialProc(r.proc)).forEach(r=>add('完了報告・請求','warn',`${r.who} さんの完了報告が届いている。確かめて承認する`));
+    reps.filter(r=>r.st==='報告済').forEach(r=>add('完了報告・請求','warn',`${r.who} さんの完了報告が届いている。確かめて承認する`));
     if(ps.length&&ps.every(p=>p.prog==='完了'))add('案件情報','todo','全部の工程が終わっている。完了日を入れる');
   } else if(!c.bill)add('案件情報','todo','完了している。請求月を入れる');
   return out;
@@ -5894,7 +5879,7 @@ function vPay(){
     const l=its.filter(x=>!pSt||x.st===pSt).sort((a,b)=>a.d.localeCompare(b.d)||a.p.who.localeCompare(b.p.who,'ja'));
     body=l.length?`<div class="tw" style="max-height:none"><table><thead><tr><th>完了日</th><th>物件</th><th>区分</th><th>協力業者</th><th>発注番号</th><th class="r">金額（税抜）</th><th class="r">金額（税込）</th><th>支払予定日</th><th>状態</th></tr></thead><tbody>
       ${l.map(x=>`<tr class="vrow"><td>${md(x.d)}${x.r?'':'<small class="sub2">予定</small>'}</td><td><a class="cplink" data-cpage="${x.p.case}" title="案件ページを開く">${esc(x.c.prop||'（物件未入力）')}</a></td>
-        <td>${esc(x.p.kind||'')}</td><td>${esc(x.p.who)}</td><td style="font-size:12px;color:var(--sub)">${x.o?esc(x.o.no)+trialTag(x.o):'—'}</td>
+        <td>${esc(x.p.kind||'')}</td><td>${esc(x.p.who)}</td><td style="font-size:12px;color:var(--sub)">${x.o?esc(x.o.no):'—'}</td>
         <td class="r">${yen(x.amt)}${x.r&&+x.r.extra?`<small class="sub2">うち追加 ${yen(x.r.extra)}${x.r.st==='承認'?'':'（未承認）'}</small>`:''}</td><td class="r">${yen(x.inc)}${vendorTaxable(x.p.who)?'':'<small class="sub2">免税</small>'}</td>
         <td>${md(x.due)}</td><td>${stc(x.st)}${x.iv?`<small class="sub2">${esc(x.iv.kind)}${x.iv.paidDate?' '+md(x.iv.paidDate)+' 支払':''}</small>`:''}</td></tr>`).join('')}
       <tr class="sumrow"><td colspan="5"><b>合計（${l.length}件）</b></td><td class="r"><b>${yen(l.reduce((a,x)=>a+x.amt,0))}</b></td><td class="r"><b>${yen(l.reduce((a,x)=>a+x.inc,0))}</b></td><td colspan="2"></td></tr></tbody></table></div>`
@@ -6918,7 +6903,6 @@ document.addEventListener('click',e=>{
   if(e.target.closest('.omemo')){oMemoOpen=!oMemoOpen; render(); return;}
   const onx=e.target.closest('[data-onext]'); if(onx){nextOrderSt(onx.dataset.onext,onx.dataset.ost);return;}
   const odl=e.target.closest('[data-odel]'); if(odl){delOrder(odl.dataset.odel);return;}
-  const otr=e.target.closest('[data-otrial]'); if(otr){toggleTrial(otr.dataset.otrial);return;}
   const pc=e.target.closest('[data-pc]'); if(pc){pCase=pc.dataset.pc;pShift=0;selProc=null;pendStart=null;render();return;}
   if(e.target.id==='pHide'){pHide=!pHide;render();return;}
   if(e.target.id==='pPrevCase'||e.target.id==='pNextCase'){
