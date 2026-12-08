@@ -11,7 +11,8 @@ const VT='aa11bb22cc33dd44ee55ff66';
   await mk('G1','見本きょう 101'); await mk('G2','見本これから 202'); await mk('G3','見本しょうだく 303'); await mk('G4','見本かくにん 404'); await mk('G5','見本さしもどし 505'); await mk('G6','見本しょうにん 606'); await mk('G7','見本しはらい 707');
   await q("update cases set addr='東京都見本区1-2-3', key_info='キーボックス 0000' where id='G1'");
   const pr=(id,cs,d,amt,extra)=>q(`insert into procs(id,case_id,kind,who,start_date,amt${extra?',order_id':''}) values ($1,$2,'清掃','長沼俊介',current_date+$3::int,$4${extra?",'"+extra+"'":''})`,[id,cs,d,amt]);
-  await pr('PG1','G1',0,30000); await pr('PG2','G2',5,31000); await pr('PG3','G3',8,32000,'OG3'); await pr('PG4','G4',-3,33000); await pr('PG5','G5',-4,34000); await pr('PG6','G6',-6,35000); await pr('PG7','G7',-40,36000);
+  await pr('PG1','G1',0,30000,'OG1'); await pr('PG2','G2',5,31000,'OG2');
+  for(const [o,n,cs,pid,d] of [['OG1','AW-H0902','G1','PG1',0],['OG2','AW-H0903','G2','PG2',5]]) await q("insert into orders(id,no,case_id,who,kind,st,token,proc_id,start_date) values ($1,$2,$3,'長沼俊介','清掃','承諾',$4,$5,current_date+$6::int)",[o,n,cs,'ordtok'+o+'00000000000000',pid,d]); await pr('PG3','G3',8,32000,'OG3'); await pr('PG4','G4',-3,33000); await pr('PG5','G5',-4,34000); await pr('PG6','G6',-6,35000); await pr('PG7','G7',-40,36000);
   await pr('PGN','G2',-7,1000);   // 発注書の無い、日の過ぎた工程（発注を取り消したものなど）
   await q("insert into orders(id,no,case_id,who,kind,st,token,proc_id,start_date) values ('OG3','AW-H0901','G3','長沼俊介','清掃','送付済','ordtokeng3000000000001','PG3',current_date+8)");
   const rp=(id,pid,cs,st,d,base,extra,inv,reply)=>q("insert into reports(id,org,proc_id,case_id,who,done_date,base,extra,st,invoice_id,reply) values ($1,'hq',$2,$3,'長沼俊介',current_date+$4::int,$5,$6,$7,$8,$9)",[id,pid,cs,d,base,extra,st,inv||'',reply||'']);
@@ -70,7 +71,7 @@ const VT='aa11bb22cc33dd44ee55ff66';
   ok('出した請求書に、会社が決めた支払日（翌々月10日）で「支払予定」が出る', /支払予定 \d+\/10/.test(await T('#blist .bst.wait')), await T('#blist .bst.wait'));
   await v.click('.bnav [data-m="home"]'); await w(); await v.click('[data-m="orders"]'); await w();
   ok('ホームの下から「発注書の一覧」も見られる', (await T('#olist')).includes('AW-H0901'));
-  ok('発注書の出ていない、日の過ぎた工程は、完了報告に出ない（一覧にも出ない）', await v.evaluate(()=>!ALL.some(x=>x.p.proc_id==='PGN')&&ALL.some(x=>x.p.proc_id==='P1'&&x.k!=='soon')));
+  ok('発注書の出ていない、日の過ぎた工程は、完了報告に出ない（「発注待ち」に出る）', await v.evaluate(()=>ALL.some(x=>x.p.proc_id==='PGN'&&x.k==='pend')&&ALL.some(x=>x.p.proc_id==='P1'&&x.k!=='soon')));
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();

@@ -38,6 +38,16 @@ header button.who i{font-style:normal;font-size:15px;line-height:1;margin-left:1
 .pushbar.on button{background:var(--card);color:var(--sub);border-color:var(--line);font-weight:400;padding:4px 10px;font-size:12.5px}
 header button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px;font-size:13px;color:var(--ink)}
 main{padding:12px 16px 48px;max-width:640px;margin:0 auto}
+.cal{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 8px 10px;margin:0 0 12px}
+.cal .ch{display:flex;align-items:center;justify-content:space-between;margin:0 4px 6px}.cal .ch b{font-size:16px}.cal .ch button{border:1px solid var(--line);background:var(--card);border-radius:8px;width:40px;height:34px;font-size:18px;color:var(--ink)}
+.cal .cw,.cal .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.cal .cw span{text-align:center;font-size:11.5px;color:var(--sub)}.cal .sun{color:#B4412F}.cal .sat{color:#2F62B4}
+.cal .cd{border:1px solid #ECEAE3;background:var(--card);border-radius:7px;min-height:64px;padding:3px 2px;font-family:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:stretch;gap:2px;overflow:hidden;text-align:left}
+.cal .cd b{font-size:12.5px;text-align:center;font-weight:600}.cal .cd.sun b{color:#B4412F}.cal .cd.sat b{color:#2F62B4}
+.cal .cd.tdy b{background:var(--acc);color:#fff;border-radius:999px;margin:0 auto;padding:0 6px}.cal .cd.sel{border:2px solid var(--acc);padding:2px 1px}.cal .cd.hol{background:#F1EFE9}
+.cal .cd i{font-style:normal;font-size:10px;line-height:1.25;padding:1px 2px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.cal .ck-f{background:#E1EEEE;color:var(--acc);border:1px solid #BFD8D8}.cal .ck-w{background:#E1EEEE;color:var(--acc);border:1px solid var(--acc);font-weight:700}.cal .ck-p{background:#fff;color:var(--sub);border:1px dashed #8A949B}.cal .ck-k{background:#fff;color:#8A949B;border:1px dotted #B9BEC2}.cal .ck-d{background:#F1EFE9;color:#8A949B;border:1px solid #F1EFE9}
+.cal .cmore{color:var(--sub);text-align:center}.cal .chol{color:var(--sub);text-align:center}
+.cal .clg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 4px 0;font-size:11.5px;color:var(--sub)}.cal .clg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .plan{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 14px;margin:0 0 14px}
 .plan .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15.5px}.plan .pt{display:flex;gap:4px}.plan .pt button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 9px;font-size:13px;color:var(--ink);font-family:inherit}.plan .pt button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .plan .pn{font-size:13.5px;line-height:1.6;margin:8px 0;color:var(--sub)}.plan .okc{color:var(--ok)}.plan .ngc{color:var(--warn)}
@@ -91,12 +101,12 @@ main{padding-bottom:96px}
 .c-red{background:var(--warn)}.c-amb{background:#C98A00}.c-grn{background:var(--ok)}.c-blu{background:#3D6DB5}.c-acc{background:var(--acc)}.c-gry{background:#8A949B}
 .linkb{display:block;width:100%;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:10px;padding:10px;font-size:13.5px;margin:14px 0 0;font-family:inherit}
 /* 案件：状態ごと */
-.chips{display:flex;gap:6px;margin:0 0 10px}.chips button{flex:1;white-space:nowrap;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 4px;font-size:14px;font-weight:700;color:var(--sub);font-family:inherit}
+.chips{display:flex;gap:5px;margin:0 0 10px}.chips button{flex:1 1 auto;white-space:nowrap;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 2px;font-size:13.5px;font-weight:700;color:var(--sub);font-family:inherit}
 .chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}.chips em{font-style:normal;background:var(--warn);color:#fff;border-radius:9px;font-size:11px;padding:0 5px;margin-left:4px}.chips button.on em{background:#fff;color:var(--acc)}
 .job.jc{border-left-width:6px}.jc .jtop{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);margin-bottom:3px;flex-wrap:wrap}
 .jc .jst{font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;color:#fff}.jc .jamt{float:right;color:var(--ink);font-size:15px}
 .jc.k-ask,.jc.k-wait,.jc.k-back{border-left-color:var(--warn)}.jc.k-due,.jc.k-chk{border-left-color:#C98A00}.jc.k-now{border-left-color:#3D6DB5}
-.jc.k-soon,.jc.k-tent{border-left-color:var(--acc)}.jc.k-okd{border-left-color:var(--ok)}.jc.k-billed,.jc.k-paid,.jc.k-done{border-left-color:#8A949B}
+.jc.k-pend{border-left-color:#8A949B;border-left-style:dashed}.jc.k-soon,.jc.k-tent{border-left-color:var(--acc)}.jc.k-okd{border-left-color:var(--ok)}.jc.k-billed,.jc.k-paid,.jc.k-done{border-left-color:#8A949B}
 .jc .row{margin-top:9px}.jc .row .sub,.jc .row a.map{flex:1;text-align:center;white-space:nowrap;padding-left:6px;padding-right:6px}.jc .row button.done{flex-basis:100%}
 .cmon{display:flex;font-size:13px;font-weight:800;color:var(--sub);margin:14px 0 6px}.cmon span{margin-left:auto;font-weight:400}
 #cq{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 6px;font-family:inherit}
@@ -275,9 +285,9 @@ body.ctaon main{padding-bottom:170px}
   <div id="helpView" hidden></div>
   <div id="profView" hidden></div>
   <div id="schedView">
-  <div id="planBox"></div>
-  <div class="tabs"><button data-r="prev">先週</button><button data-r="week" class="on">今週</button><button data-r="next">来週</button><button data-r="month">今月</button></div>
+  <div class="tabs"><button data-r="cal" class="on">カレンダー</button><button data-r="week">今週の一覧</button><button data-r="next">来週の一覧</button></div>
   <div id="list"><div class="empty">読み込み中…</div></div>
+  <div id="planBox" style="margin-top:14px"></div>
   </div>
 </main>
 <nav class="bnav">
@@ -323,7 +333,7 @@ const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 const md=s=>{ if(!s)return ''; s=String(s).slice(0,10); return `${+s.slice(5,7)}/${+s.slice(8,10)}（${WD[new Date(s+'T00:00:00').getDay()]}）`; };
 const days=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000)+1;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let range='week', ME=null, busy=false, mode='', ROWS={}, ASKS=[], JO={};
+let range='cal', CALM='', SELD='', ME=null, busy=false, mode='', ROWS={}, ASKS=[], JO={};
 const yen=n=>'¥'+Math.round(+n||0).toLocaleString('ja-JP');
 const SLABEL={'送付済':['承諾待ち','wait'],'承諾':['承諾済み','ok'],'完了':['完了',''],'請求済':['請求済み','']};
 /* 発注の一覧（送付済み以降）。承諾待ちを上に。押すと発注書（承諾ボタンのあるページ）を開く */
@@ -379,9 +389,9 @@ function setMode(m){ mode=m;
    due＝作業日を過ぎたのに完了報告がまだ／back＝差し戻し／chk＝報告済み（会社の確認待ち）／okd＝承認済み（請求できる）
    billed＝請求書・支払明細書に載った／paid＝支払済み／done＝報告なしで完了になった／tent＝仮の予定 */
 let ALL=[], CTAB='', CQ='', AIT={};
-const JST={ask:['日程の相談','c-red'],wait:['承諾待ち','c-red'],soon:['これから','c-acc'],now:['作業中','c-blu'],due:['報告待ち','c-amb'],back:['差し戻し','c-red'],
+const JST={pend:['発注待ち','c-gry'],ask:['日程の相談','c-red'],wait:['承諾待ち','c-red'],soon:['これから','c-acc'],now:['作業中','c-blu'],due:['報告待ち','c-amb'],back:['差し戻し','c-red'],
   chk:['確認待ち','c-amb'],okd:['承認済み','c-grn'],billed:['請求済み','c-gry'],paid:['支払済み','c-gry'],done:['完了','c-gry'],tent:['仮の予定','c-acc']};
-const CTABS=[['ans','返事する',['ask','wait']],['go','進行中',['now','soon','tent']],['rep','報告',['back','due','chk','okd']],['past','過去',['billed','paid','done']]];
+const CTABS=[['ans','返事する',['ask','wait']],['pend','発注待ち',['pend']],['go','進行中',['now','soon','tent']],['rep','報告',['back','due','chk','okd']],['past','過去',['billed','paid','done']]];
 const tabOf=k=>CTABS.find(t=>t[2].indexOf(k)>=0)[0];
 async function loadAll(){
   if(!token||!ME)return;
@@ -391,7 +401,7 @@ async function loadAll(){
   JO={}; (ro.data||[]).forEach(x=>{ JO[x.proc_id]=x; }); ASKS=ra.data||[];
   AIT={}; if(ASKS.length){ const ri=await sb.rpc('my_ask_items',{p_token:token}); (ri.data||[]).forEach(x=>{ AIT[x.proc_id]=x.items||[]; }); }
   const paidOf={}; ((rb.data&&rb.data.invoices)||[]).forEach(v=>(v.items||[]).forEach(i=>{ if(i.proc_id)paidOf[i.proc_id]=v; }));
-  const today=fmt(new Date()), asked={}; ASKS.forEach(x=>{ asked[x.proc_id]=1; });
+  const today=fmt(new Date()), old14=(d=>{ d.setDate(d.getDate()-14); return fmt(d); })(new Date()), asked={}; ASKS.forEach(x=>{ asked[x.proc_id]=1; });
   const out=ASKS.map(x=>{ const s=String(x.start_date||'').slice(0,10), e=String(x.end_date||'').slice(0,10)||s; return {k:'ask',p:Object.assign({},x,{s,e:e<s?s:e})}; });
   (rj.data||[]).forEach(p0=>{ if(asked[p0.proc_id])return; const o=JO[p0.proc_id]; if(o&&o.order_st==='下書き')return;
     const s=String(p0.start_date||'').slice(0,10), e0=String(p0.end_date||'').slice(0,10)||s, p=Object.assign({},p0,{s,e:e0<s?s:e0}), r=p.rep, iv=paidOf[p.proc_id];
@@ -402,6 +412,7 @@ async function loadAll(){
     else if(r&&r.st==='報告済')k='chk';
     else if(r&&r.st==='承認')k=(r.billed||iv)?(iv&&iv.st==='支払済'?'paid':'billed'):'okd';
     else if(p.prog==='完了')k='done';
+    else if(!o&&!r&&ME&&ME.type==='外注'){ if(p.e&&p.e<old14)return; k='pend'; }   /* 承諾した（または会社が入れた）日程で、発注書がまだ届いていない。作業日を14日過ぎたものは出さない */
     else k=!s||today<s?'soon':today<=p.e?'now':'due';
     /* 発注書の出ていない工程（予定だけ／発注を取り消したもの）には、完了報告を求めない：日が過ぎたものは一覧に出さず、当日は現場の案内だけ出す */
     if(!o&&!r){ if(k==='due')return; p.noord=1; }
@@ -414,12 +425,13 @@ function jcard(x){
   const when=p.s?md(p.s)+(p.e&&p.e!==p.s?' 〜 '+md(p.e):''):'日程未定';
   const q=encodeURIComponent(p.addr||p.prop||''), map=q?`<a class="map" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${q}">地図</a>`:'';
   const info=`<button type="button" class="sub" data-info="${pid}">詳細</button>`;
-  const sub={ask:'返事をお願いします',wait:'発注書が届いています',soon:JO[p.proc_id]?'承諾済み':'',now:p.s===p.e?'今日の現場':'作業の期間中',due:'作業日を過ぎています。完了報告をお願いします',
+  const sub={pend:x.p.e&&x.p.e<fmt(new Date())?'作業日を過ぎています。発注書が届いていないので、会社に確認してください':'発注書が届くのを待っています',ask:'返事をお願いします',wait:'発注書が届いています',soon:JO[p.proc_id]?'承諾済み':'',now:p.s===p.e?'今日の現場':'作業の期間中',due:'作業日を過ぎています。完了報告をお願いします',
     back:'直して、もう一度報告してください',chk:'会社の確認を待っています',okd:'請求できます',billed:x.iv?(x.iv.kind||'請求書')+'に載りました':'請求書に載りました',paid:x.iv&&x.iv.paid_date?md(x.iv.paid_date)+' に支払い':'',done:'',tent:'まだ確定していない予定です'}[x.k]||'';
   let act='';
   if(x.k==='ask'){ const its=AIT[p.proc_id]||[];
     act=(its.length?`<div class="aits"><b>内容（${its.length}件）</b>${its.slice(0,6).map(i=>`<div>・${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}</div>`).join('')}${its.length>6?`<div>ほか ${its.length-6}件</div>`:''}</div>`:'')
       +`<div class="row">${info}</div><div class="askb"><button type="button" class="ok" data-ans="${pid}|1">受けられる</button><button type="button" class="ng" data-ans="${pid}|0">都合が悪い</button></div>`; }
+  else if(x.k==='pend') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+`<div class="onote">日程は入っていますが、まだ確定ではありません。会社から発注書が届くと「返事する」に移り、承諾すると確定します。</div><div class="row">${info}${map}</div>`;
   else if(x.k==='wait') act=ordLink(p)+`<div class="row">${info}${map}</div>`;
   else if(x.k==='soon'||x.k==='tent') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+ordLink(p)+`<div class="row">${info}${map}</div>`;
   else if(x.k==='now'||x.k==='due'||x.k==='back'||x.k==='chk'||x.k==='okd')
@@ -439,6 +451,7 @@ function drawPlan(){
   if(!PLAN||!PLAN.sched){ box.innerHTML=''; return; }
   const day=+String(PLAN.today).slice(8,10), m0=PLAN.months[0], m1=PLAN.months[1];
   if(!PMON)PMON=m1.month;
+  if(!window.PLOPEN){ const pn=planNeed(); box.innerHTML=`<button type="button" class="todo" id="plOpen"><span class="n ${pn?(pn.late?'c-red':'c-amb'):'c-gry'}">休</span><span class="t">${+m1.month.slice(5,7)}月の休みの予定${pn?'を出す':'（提出済み）'}<small>${pn?'15日までに出してください':'押すと、見る・直すができます'}</small></span><span class="go">›</span></button>`; return; }
   const M=PMON===m0.month?m0:m1, isNext=M===m1, direct=isNext&&(day<=15||!M.submitted_at);
   const fixed=new Set((M.days||[]).map(Number)), req=new Set((M.req||[]).map(Number));
   if(!PSEL)PSEL=new Set(direct?[...fixed]:[...req]);
@@ -458,6 +471,7 @@ function drawPlan(){
     ${PMSG?`<p class="pmsg">${esc(PMSG)}</p>`:''}</div>`;
 }
 document.addEventListener('click',async e=>{
+  if(e.target.closest&&e.target.closest('#plOpen')){ window.PLOPEN=1; drawPlan(); return; }
   const pm=e.target.closest&&e.target.closest('[data-pm]'); if(pm){ PMON=pm.dataset.pm; PSEL=null; PMSG=''; drawPlan(); return; }
   const pd=e.target.closest&&e.target.closest('[data-pd]'); if(pd&&PSEL){ const d=+pd.dataset.pd; if(PSEL.has(d))PSEL.delete(d); else PSEL.add(d); PMSG=''; const nt=document.getElementById('pNote'), keep=nt?nt.value:''; drawPlan(); const n2=document.getElementById('pNote'); if(n2)n2.value=keep; return; }
   if(e.target.id==='pSend'&&PLAN&&PSEL){ e.target.disabled=true; const note=document.getElementById('pNote').value.trim();
@@ -484,8 +498,8 @@ function drawAll(){
       +todo(n('back'),'c-red','差し戻された報告を直す',esc(first('back').prop||'')+more('back',n('back')),'data-ctab="rep"')
       +todo(n('due'),'c-amb','完了報告を出す',esc(first('due').prop||'')+(first('due').e?'（'+md(first('due').e)+' に作業）':'')+more('due',n('due')),'data-ctab="rep"')
       +(okd.length?`<button type="button" class="todo" data-m="bill"><span class="n c-grn">¥</span><span class="t">請求できます<small>${okd.length}件　${yen(okSum)}（税抜）</small></span><span class="go">›</span></button>`:'');
-    const near=ALL.filter(x=>['now','soon','wait','tent'].indexOf(x.k)>=0&&x.p.s&&x.p.s<=tmr&&x.p.e>=today).sort((a,b)=>a.p.s.localeCompare(b.p.s));
-    const next=near.length?[]:ALL.filter(x=>['soon','wait'].indexOf(x.k)>=0&&x.p.s&&x.p.s>tmr).sort((a,b)=>a.p.s.localeCompare(b.p.s)).slice(0,2);
+    const near=ALL.filter(x=>['now','soon','wait','tent','pend'].indexOf(x.k)>=0&&x.p.s&&x.p.s<=tmr&&x.p.e>=today).sort((a,b)=>a.p.s.localeCompare(b.p.s));
+    const next=near.length?[]:ALL.filter(x=>['soon','wait','pend'].indexOf(x.k)>=0&&x.p.s&&x.p.s>tmr).sort((a,b)=>a.p.s.localeCompare(b.p.s)).slice(0,2);
     hv.innerHTML=`<div class="hh">いま、やること</div>${asks.length?`<div class="sec" style="margin-top:0">日程の相談（${asks.length}件）　お返事ください</div>`+asks.slice(0,3).map(jcard).join(''):''}${tds||(asks.length?'':'<div class="job" style="text-align:center;color:var(--sub);font-size:14.5px">いま、やることはありません</div>')}
       <div class="hh">今日・明日の現場</div>${near.map(jcard).join('')||'<div class="empty" style="padding:14px 0">今日・明日の現場はありません</div>'}
       ${next.length?`<div class="hh">次の現場</div>`+next.map(jcard).join(''):''}
@@ -508,16 +522,34 @@ function drawAll(){
       if(!l.length)html+='<div class="empty">終わった現場はまだありません</div>'; if(l.length>80)html+='<p class="hint">古いものは、物件名で探してください。</p>';
     } else {
       l.sort((a,b)=>ord(a.k)-ord(b.k)||String(a.p.s||'9').localeCompare(String(b.p.s||'9')));
-      html=l.map(jcard).join('')||`<div class="empty">${{ans:'返事の要るものはありません',go:'進行中の現場はありません',rep:'報告の要る現場・報告した現場はありません'}[CTAB]}</div>`;
-      html+=`<p class="hint">${{ans:'日程の相談（受けられる・都合が悪い）と、届いた発注書の承諾。',go:'承諾した現場。作業日になると「作業中」になり、作業日を過ぎると「報告」に移ります。',rep:'作業日を過ぎた現場の完了報告と、出した報告の状況。承認されると請求できます。'}[CTAB]}</p>`;
+      html=l.map(jcard).join('')||`<div class="empty">${{pend:'発注書を待っている日程はありません',ans:'返事の要るものはありません',go:'進行中の現場はありません',rep:'報告の要る現場・報告した現場はありません'}[CTAB]}</div>`;
+      html+=`<p class="hint">${{pend:'受けると返事した日程など、発注書がまだ届いていない現場。発注書が届くまでは確定ではありません。',ans:'日程の相談（受けられる・都合が悪い）と、届いた発注書の承諾。',go:'承諾した現場。作業日になると「作業中」になり、作業日を過ぎると「報告」に移ります。',rep:'作業日を過ぎた現場の完了報告と、出した報告の状況。承認されると請求できます。'}[CTAB]}</p>`;
     }
     const keep=document.activeElement&&document.activeElement.id==='cq';
     document.getElementById('clist').innerHTML=html;
     if(keep){ const i=document.getElementById('cq'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }
   }
 }
+/* 予定のカレンダー：1か月の表。日ごとに入っている現場（物件名の頭）を出す。押した日の現場を下に並べる */
+function calKind(p){ const o=JO[p.proc_id]; return p.prog==='仮'?'k':p.prog==='完了'?'d':o&&o.order_st==='送付済'?'w':o?'f':ME&&ME.type==='外注'?'p':'f'; }
+function calGrid(rows,a,b,today){
+  const y=+a.slice(0,4), m=+a.slice(5,7), last=+b.slice(8,10), lead=new Date(y,m-1,1).getDay();
+  const hol=new Set(); if(PLAN&&PLAN.sched){ (PLAN.months||[]).filter(M=>M.month===a.slice(0,7)).forEach(M=>(M.days||[]).forEach(d=>hol.add(+d))); }
+  const short=s=>String(s||'').replace(/\s+/g,'').slice(0,5);
+  const cells=[]; for(let i=0;i<lead;i++)cells.push('<span></span>');
+  for(let d=1;d<=last;d++){ const ds=a.slice(0,8)+String(d).padStart(2,'0'), w=new Date(y,m-1,d).getDay();
+    const js=rows.filter(p=>p.s<=ds&&ds<=p.e);
+    const it=js.slice(0,2).map(p=>`<i class="ck-${calKind(p)}">${esc(short(p.prop))}</i>`).join('')+(js.length>2?`<i class="cmore">ほか${js.length-2}</i>`:'');
+    cells.push(`<button type="button" class="cd${w===0?' sun':w===6?' sat':''}${ds===today?' tdy':''}${ds===SELD?' sel':''}${hol.has(d)?' hol':''}" data-cd="${ds}"><b>${d}</b>${hol.has(d)?'<i class="chol">休み</i>':''}${it}</button>`); }
+  const n=rows.length;
+  return `<div class="cal"><div class="ch"><button type="button" data-cm="-1">‹</button><b>${y}年 ${m}月</b><button type="button" data-cm="1">›</button></div>
+    <div class="cw">${['日','月','火','水','木','金','土'].map((x,i)=>`<span class="${i===0?'sun':i===6?'sat':''}">${x}</span>`).join('')}</div>
+    <div class="cg">${cells.join('')}</div>
+    <div class="clg"><span><i class="ck-f"></i>確定</span><span><i class="ck-w"></i>発注書の承諾待ち</span><span><i class="ck-p"></i>発注待ち</span><span><i class="ck-k"></i>仮の予定</span><span><i class="ck-d"></i>完了</span></div></div>`;
+}
 function span(){
   const t=new Date(); t.setHours(0,0,0,0);
+  if(range==='cal'){ if(!CALM)CALM=fmt(t).slice(0,7); const y=+CALM.slice(0,4), m=+CALM.slice(5,7); return [fmt(new Date(y,m-1,1)),fmt(new Date(y,m,0))]; }
   if(range==='month'){ const a=new Date(t.getFullYear(),t.getMonth(),1), b=new Date(t.getFullYear(),t.getMonth()+1,0); return [fmt(a),fmt(b)]; }
   const dow=(t.getDay()+6)%7; const mon=new Date(t); mon.setDate(t.getDate()-dow+(range==='next'?7:range==='prev'?-7:0));
   const sun=new Date(mon); sun.setDate(mon.getDate()+6);
@@ -534,20 +566,22 @@ async function load(){
   await loadKinds(); await loadPhotoCats();
   loadAll();   /* ホーム・案件も同じ中身に合わせる（この期間に工程が無いときも） */
   if(!PLAN)loadPlan();
-  const [a,b]=span();
+  let [a,b]=span();
   const {data,error}=await sb.rpc('my_jobs',{p_token:token,p_from:a,p_to:b});
   if(error){ list.innerHTML='<div class="err">読み込めませんでした：'+esc(error.message)+'</div>'; return; }
   /* 工程に紐づいた発注。下書き（会社がまだ送っていない）の発注の工程は出さない */
   const jo=await sb.rpc('my_job_orders',{p_token:token}); JO={}; (jo.data||[]).forEach(x=>{ JO[x.proc_id]=x; });
-  const rows=(data||[]).filter(p=>!(JO[p.proc_id]&&JO[p.proc_id].order_st==='下書き')).map(p=>{ const s=String(p.start_date||'').slice(0,10); const e=String(p.end_date||'').slice(0,10)||s; return Object.assign({},p,{s,e:e<s?s:e}); })
+  let rows=(data||[]).filter(p=>!(JO[p.proc_id]&&JO[p.proc_id].order_st==='下書き')).map(p=>{ const s=String(p.start_date||'').slice(0,10); const e=String(p.end_date||'').slice(0,10)||s; return Object.assign({},p,{s,e:e<s?s:e}); })
     .sort((x,y)=>x.s<y.s?-1:x.s>y.s?1:String(x.prop).localeCompare(String(y.prop)));
+  const today=fmt(new Date()); let calHtml='';
+  if(range==='cal'){ if(!SELD||SELD.slice(0,7)!==CALM)SELD=today.slice(0,7)===CALM?today:a; calHtml=calGrid(rows,a,b,today); const all=rows; rows=rows.filter(p=>p.s<=SELD&&SELD<=p.e); a=SELD; b=SELD;
+    if(!rows.length){ list.innerHTML=calHtml+`<div class="day">${md(SELD)}${SELD===today?'　今日':''}</div><div class="empty" style="padding:14px 0">この日の現場はありません</div>`; all.forEach(p=>{ ROWS[p.proc_id]=p; }); return; } }
   if(!rows.length){ list.innerHTML='<div class="empty">この期間の工程はありません</div>'; return; }
-  const today=fmt(new Date());
   const left=rows.filter(p=>p.prog!=='完了'&&p.prog!=='仮').length;
   /* 検査の工程があれば：現場ごとのボリューム（間取り＋自社施工）と、同じ現場の他の工程の進み具合 */
   INS={};
   if(rows.some(p=>isInspK(p.kind))){ const r2=await sb.rpc('my_inspections',{p_token:token,p_from:a,p_to:b}); (r2.data||[]).forEach(x=>{ INS[x.proc_id]=x; }); }
-  let html=`<p class="sum">${md(a)}〜${md(b)}　全 <b>${rows.length}</b> 件／未完了 <b>${left}</b> 件</p>`, last=null;
+  let html=range==='cal'?calHtml:`<p class="sum">${md(a)}〜${md(b)}　全 <b>${rows.length}</b> 件／未完了 <b>${left}</b> 件</p>`, last=null;
   html+=weekStrip(rows,a,b,today);
   rows.forEach(p=>{
     const carry=p.s<a;                              /* 表示期間より前に始まって、まだ続いている工程 */
@@ -568,7 +602,7 @@ async function load(){
       ${ordLink(p)}
       <button type="button" class="infob" data-info="${esc(p.proc_id)}">案件の詳細・写真を見る</button>
       <div class="row">${q?`<a class="map" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${q}">${p.addr?'地図':'地図（物件名で検索）'}</a>`:''}
-        ${tent?'<span class="meta">まだ確定していない予定です</span>':`<button class="sub" type="button" data-photo="1">写真</button>`+repBox(p)}</div></div>`;
+        ${tent?'<span class="meta">まだ確定していない予定です</span>':`<button class="sub" type="button" data-photo="1">写真</button>`+(!JO[p.proc_id]&&!p.rep&&ME&&ME.type==='外注'?'':repBox(p))}</div></div>`;
   });
   list.innerHTML=html;
   rows.forEach(p=>{ ROWS[p.proc_id]=p; });
@@ -949,7 +983,7 @@ function helpHtml(){
     <div class="hsec"><h2><i>1</i>発注が届いたら</h2><ol class="hlist"><li><b>「ホーム」</b>の「いま、やること」に、返事の要るものが出ます（下のメニューの赤い数字は、その件数）。押すと一覧が開きます。</li>
       <li>日程の相談（打診）が来ているときは、<b>「行ける」「行けない」</b>で返事をします。</li>
       <li><b>「発注書を見て承諾する」</b>を押し、内容・金額・伝達事項を確かめて<b>「承諾」</b>を押します。</li></ol></div>
-    <div class="hsec"><h2><i>2</i>現場を見る</h2><ol class="hlist"><li>下の<b>「案件」</b>で、現場を「返事する・進行中・報告・過去」に分けて見られます。下の<b>「予定」</b>では、日付の順に「今週」「来週」「今月」で見られます。</li>
+    <div class="hsec"><h2><i>2</i>現場を見る</h2><ol class="hlist"><li>下の<b>「案件」</b>で、現場を「返事する・発注待ち・進行中・報告・過去」に分けて見られます。日程の相談に「受けられる」と返事した現場は、発注書が届くまで<b>「発注待ち」</b>に入ります。下の<b>「予定」</b>では、月のカレンダーで何日にどの現場が入っているかが見られます。日付を押すと、その日の現場が下に出ます。「今週の一覧」「来週の一覧」に切り替えることもできます。</li>
       <li>現場を押すと、<b>住所（地図）・鍵の情報・工事の内容・写真</b>が見られます。</li></ol></div>
     <div class="hsec"><h2><i>3</i>終わったら完了報告</h2><ol class="hlist"><li>工程の現場にある<b>「写真」</b>から、施工前・施工後の写真を送ります（選ぶとすぐ送られます）。</li>
       <li><b>「完了報告」</b>を押し、完了日とコメントを入れて<b>「報告を送る」</b>を押します。</li>
@@ -1033,14 +1067,14 @@ document.addEventListener('click',async e=>{
   { const ho=e.target.closest&&e.target.closest('[data-hos]'); if(ho){ const i=ho.dataset.hos==='ios'; document.getElementById('hosIos').hidden=!i; document.getElementById('hosAnd').hidden=i; document.querySelectorAll('[data-hos]').forEach(b=>b.classList.toggle('on',b===ho)); return; } }
   if(e.target.id==='pushOff'){ pushOff(); return; }
   const ct=e.target.closest('[data-ctab]'); if(ct){ CTAB=ct.dataset.ctab; setMode('cases'); window.scrollTo(0,0); return; }
-  const mb=e.target.closest('[data-m]'); if(mb){ setMode(mb.dataset.m); window.scrollTo(0,0); return; }
+  const mb=e.target.closest('[data-m]'); if(mb){ if(mb.id==='planTodo'){ window.PLOPEN=1; drawPlan(); } setMode(mb.dataset.m); if(mb.id==='planTodo'){ const pb=document.getElementById('planBox'); if(pb)pb.scrollIntoView(); } else window.scrollTo(0,0); return; }
   const an=e.target.closest('[data-ans]'); if(an){ const [pid,ok]=an.dataset.ans.split('|');
     const a=ASKS.find(x=>x.proc_id===pid)||{};
     if(!confirm(ok==='1'?`${a.prop||''}\n${md(a.start_date)} ${a.kind||''}\nを受けます。よろしいですか？`:`${a.prop||''}\n${md(a.start_date)} ${a.kind||''}\nは都合が悪いと返事します。よろしいですか？`))return;
     an.disabled=true;
     sb.rpc('answer_ask',{p_token:token,p_proc:pid,p_ok:ok==='1'}).then(({data,error})=>{
       if(error||data==='ng'){ alert('送れませんでした。もう取り消されたか、電波が弱い可能性があります。「更新」を押してください。'); }
-      else alert(ok==='1'?'受けると返事しました。工程に入りました。':'都合が悪いと返事しました。');
+      else alert(ok==='1'?(ME&&ME.type==='外注'?'受けると返事しました。「案件」の「発注待ち」に入りました。発注書が届いたら承諾してください。':'受けると返事しました。工程に入りました。'):'都合が悪いと返事しました。');
       loadOrders(); load(); });
     return; }
   if(e.target.id==='reload'){ loadOrders(); load(); if(mode==='bill')loadBill(); if(mode==='prof')loadProf(); return; }
@@ -1102,6 +1136,8 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='docPrint'){ window.print(); return; }
   if(e.target.id==='docOk'&&DOCI&&!busy){ busy=true; const {data,error}=await sb.rpc('confirm_statement',{p_token:token,p_id:DOCI.id}); busy=false;
     if(error||data!==true)alert('記録できませんでした。会社に確認してください。'); document.getElementById('docm').hidden=true; loadBill(); return; }
+  const cdy=e.target.closest('[data-cd]'); if(cdy){ SELD=cdy.dataset.cd; load(); return; }
+  const cmv=e.target.closest('[data-cm]'); if(cmv){ const y=+CALM.slice(0,4), m=+CALM.slice(5,7)-1+(+cmv.dataset.cm); const d=new Date(y,m,1); CALM=fmt(d).slice(0,7); SELD=''; load(); return; }
   const t=e.target.closest('[data-r]'); if(t){ range=t.dataset.r; document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b===t)); load(); return; }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='cq'){ CQ=e.target.value; drawAll(); }
