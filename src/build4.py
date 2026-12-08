@@ -87,11 +87,12 @@ function adminCards(){
 function vMaster(){ return vMaster0()+adminCards(); }
 function paintLogin(){
   const main=document.getElementById('main')||document.body;
-  const email=(()=>{try{return localStorage.getItem('aw-email')||'';}catch(e){return '';}})();
+  /* 招待のリンク（?u=メールアドレス）から来たら、その人のアドレスを最初から入れる */
+  const email=(()=>{try{const u=new URLSearchParams(location.search).get('u'); if(u&&u.indexOf('@')>0)return u; return localStorage.getItem('aw-email')||'';}catch(e){return '';}})();
   main.innerHTML=`<div class="card" style="max-width:420px;margin:60px auto;padding:24px">
     <h2 style="margin:0 0 6px">ワークス台帳</h2>
     <p class="note" style="margin:0 0 14px">会社のメールアドレスを入れると、ログイン用のリンクが届きます。</p>
-    <input type="email" id="lgEmail" placeholder="name@and-w.co.jp" value="${esc(email)}" style="width:100%;margin-bottom:10px">
+    <input type="email" id="lgEmail" placeholder="メールアドレス" value="${esc(email)}" style="width:100%;margin-bottom:10px">
     <button class="btn primary" id="lgSend" style="width:100%">ログイン用リンクを送る</button>
     <p class="note" id="lgMsg" style="margin-top:10px">${esc(dbState)}</p></div>`;
   const btn=document.getElementById('lgSend');
