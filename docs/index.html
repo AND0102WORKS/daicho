@@ -659,6 +659,26 @@ table.ln.m-発注[class*="fs-"] th.nmcol,table.ln.m-発注[class*="fs-"] td.nmco
 .lnfs{display:inline-flex;align-items:center;float:left;font-weight:500;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:30px;font-size:12.5px;background:var(--card)}
 .lnfs>span{padding:0 8px;color:var(--sub)}.lnfs button{border:0;border-left:1px solid var(--line);background:none;height:100%;padding:0 10px;font:inherit;font-weight:700;color:var(--sub);cursor:pointer}
 .lnfs button.on{background:var(--acc);color:#fff}
+/* 設定 → 操作方法（図解つきの説明） */
+.hpwrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start;max-width:1180px}
+.hptoc{position:sticky;top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 8px}
+.hptoc h5{margin:10px 10px 4px;font-size:11.5px;color:var(--sub);font-weight:700;letter-spacing:.04em}.hptoc h5:first-child{margin-top:2px}
+.hptoc button{all:unset;cursor:pointer;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;padding:7px 10px;border-radius:8px;font-size:13.5px;line-height:1.4}
+.hptoc button:hover{background:var(--card2)}.hptoc button.on{background:#E7F0EF;color:var(--acc);font-weight:700}
+.hptoc button i{font-style:normal;flex:0 0 20px;height:20px;border-radius:50%;border:1px solid var(--line);font-size:11px;line-height:20px;text-align:center;color:var(--sub)}
+.hptoc button.on i{background:var(--acc);border-color:var(--acc);color:#fff}.hptoc button.soon{color:var(--sub)}.hptoc button.soon small{margin-left:auto;font-size:10px;white-space:nowrap;opacity:.7}
+.hpbody{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 24px 22px;min-width:0}
+.hpflow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 14px;font-size:12px;color:var(--sub)}
+.hpflow span{padding:3px 9px;border-radius:999px;border:1px solid var(--line2);background:var(--card2)}.hpflow span.on{border-color:var(--acc);color:var(--acc);font-weight:700;background:#fff}.hpflow em{font-style:normal;color:var(--line)}
+.hpbody h3{margin:0 0 6px;font-size:20px}.hpmeta{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);margin:0 0 8px}.hpmeta b{color:var(--ink);font-weight:700}
+.hplead{font-size:14px;line-height:1.85;margin:0 0 6px}
+.hpst{border-top:1px solid var(--line2);padding:16px 0 6px}
+.hpst .tt{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.7}.hpst .tt b.n{flex:0 0 26px;height:26px;border-radius:50%;background:#E0A21B;color:#fff;font-size:13.5px;line-height:26px;text-align:center}
+.hpst small{display:block;margin:2px 0 0 36px;color:var(--sub);font-size:13px;line-height:1.7}
+.hpst img{display:block;margin:10px 0 0 36px;max-width:calc(100% - 36px);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.hpst img.sm{max-width:min(520px,calc(100% - 36px))}
+.hptip{margin:14px 0 0;background:var(--card2);border-left:3px solid var(--acc);border-radius:6px;padding:10px 14px;font-size:13.5px;line-height:1.8}
+.hpnav{display:flex;justify-content:space-between;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line2)}
 </style>
 </head>
 <body>
@@ -4269,7 +4289,7 @@ function convertAll(){
 function mBar(oldN){
   const list=mTab==='顧客'||mTab==='単価';
   return `<div class="bar"><h2>設定</h2>
-    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['案件タイプ','案件タイプ'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
+    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['案件タイプ','案件タイプ'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表'],['操作方法','操作方法']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
     <button class="btn small" data-gotab="vendor" title="発注先（業者・職人）は、左のメニューの「協力業者」に移した">発注先は「協力業者」へ →</button><button class="btn small" data-gotab="client" title="顧客は、左のメニューの「顧客」に移した">顧客は「顧客」へ →</button>
     ${list?`<input type="search" id="mQ" placeholder="名前で探す" value="${esc(mQ)}" style="min-width:160px">
     <button class="btn small" id="addRow">＋ 行を足す</button>`:''}
@@ -4278,6 +4298,47 @@ function mBar(oldN){
     ${mTab==='顧客'&&oldN?`<span class="note" style="margin:0">旧区分のまま残っている工程 <b style="color:var(--warn)">${oldN}件</b></span>
       <button class="btn primary" id="convAll">既定の区分で一括置き換え</button>`:''}
     ${mTab==='顧客'&&!oldN?'<span class="note" style="margin:0;color:var(--ok)">旧区分の工程は残っていない</span>':''}</div>`;
+}
+/* ---- 設定 → 操作方法（図解つきの説明）。図は docs/help/ の画面の絵：見本データ（実在の会社・人は使わない）で実際の画面を撮ったもの。
+   画面が変わったら test/help-shots.js で撮り直す。会社名は決め打ちしない ---- */
+let hpCh='hajime';
+const HP_FLOW=[['tateru','案件を立てる'],['mitsumori','見積'],['juchu','受注'],['koutei','工程・打診'],['hacchu','発注'],['kanryo','完了報告'],['seikyu','完工・請求']];
+const HELP=[
+  {g:'まず読む',id:'hajime',t:'台帳の見方',who:'全員',where:'どの画面でも',lead:'',steps:[]},
+  {g:'よく使う流れ',id:'tateru',t:'案件を立てる',who:'営業担当・事務',where:'案件台帳',
+   lead:'依頼が来たら、まず案件を1件立てます。物件名・顧客・案件タイプの3つだけ入れれば作れます。ほかは後からでも入れられます。',
+   steps:[
+    ['help/1-1-tsuika.png','左のメニューの<b>「案件台帳」</b>を開き、上の<b>「＋ 案件を追加」</b>を押す','何件かまとめて立てるときは、となりの「まとめて立てる」を使います。'],
+    ['help/1-2-mado.png','①<b>物件名・号室</b>、②<b>顧客</b>、③<b>案件タイプ</b>を入れる。④<b>住所</b>と⑤<b>鍵情報</b>も、分かればここで入れる','＊の3つは必ず入れます。住所と鍵情報が無いと、業者さんに現場の場所と入り方が伝わりません（鍵情報は、発注書と、作業日が近い業者さんのページにだけ出ます）。<br>依頼書や発注書があるときは、上の「書類から読み取る」に落とすと、読んだ値が候補として出ます。確かめてから欄に入れます（書類はどこにも送られません）。'],
+    ['help/1-4-tsukuru.png','右下の<b>「案件を作る」</b>を押す','押すまでは案件はできません。やめるときは「やめる」。','sm'],
+    ['help/1-5-ichiran.png','一覧に案件が出る。<b>物件名</b>を押すと、その案件のページが開く',''],
+    ['help/1-6-anken.png','案件のページの<b>「次にやること」</b>を見て、押す','押すと、その作業をするタブに移ります。迷ったら、いつもここを見ます。']],
+   tip:'依頼元の発注書がメールで届く顧客は、案件台帳の上の帯「届いた依頼」から案件を立てます。手で先に立てた案件があれば、くっつける候補として出ます（→「届いた依頼から立てる」）。'},
+  {g:'よく使う流れ',id:'mitsumori',t:'見積を出す',who:'営業担当',where:'案件ページ → 見積・発注',steps:[]},
+  {g:'よく使う流れ',id:'juchu',t:'受注を確定する',who:'営業担当',where:'案件ページ → 見積・発注',steps:[]},
+  {g:'よく使う流れ',id:'koutei',t:'工程を組んで打診する',who:'施工管理',where:'案件ページ → 工程',steps:[]},
+  {g:'よく使う流れ',id:'hacchu',t:'発注書を送る',who:'施工管理',where:'案件ページ → 見積・発注',steps:[]},
+  {g:'よく使う流れ',id:'kanryo',t:'完了報告を承認する',who:'施工管理',where:'案件ページ → 完了報告・請求',steps:[]},
+  {g:'よく使う流れ',id:'seikyu',t:'完工・請求',who:'施工管理・経理',where:'案件ページ・請求',steps:[]},
+  {g:'決まりごと',id:'status',t:'ステータスの変え方',who:'全員',where:'案件台帳・案件ページの上',steps:[]},
+  {g:'そのほか',id:'irai',t:'届いた依頼から立てる',who:'営業担当・事務',where:'案件台帳の上の帯',steps:[]},
+  {g:'そのほか',id:'gyousha',t:'業者さんを招待する',who:'管理者',where:'協力業者',steps:[]},
+  {g:'そのほか',id:'riyousha',t:'社内の人を招待する',who:'管理者',where:'設定 → 利用者',steps:[]},
+  {g:'困ったとき',id:'komatta',t:'困ったとき',who:'全員',where:'',steps:[]}];
+function vHelp(){
+  const ch=HELP.find(x=>x.id===hpCh)||HELP[0], i=HELP.indexOf(ch), pv=HELP[i-1], nx=HELP[i+1];
+  let g='', n=0;
+  const toc=HELP.map(x=>{ const h=x.g!==g?`<h5>${x.g}</h5>`:''; g=x.g; const num=x.g==='よく使う流れ'?String(++n):x.g==='困ったとき'?'?':'・';
+    return h+`<button data-hpch="${x.id}" class="${x.id===ch.id?'on':''}${x.steps.length||x.id===ch.id?'':' soon'}"><i>${num}</i>${esc(x.t)}${x.steps.length?'':'<small>準備中</small>'}</button>`; }).join('');
+  const flow=HP_FLOW.some(([k])=>k===ch.id)?`<div class="hpflow">${HP_FLOW.map(([k,l])=>`<span class="${k===ch.id?'on':''}">${l}</span>`).join('<em>→</em>')}</div>`:'';
+  const steps=ch.steps.map(([img,t,sub,cls],k)=>`<div class="hpst"><div class="tt"><b class="n">${k+1}</b><span>${t}</span></div>${sub?`<small>${sub}</small>`:''}${img?`<img src="${img}" alt="" loading="lazy" class="${cls||''}" onload="this.style.width=Math.round(this.naturalWidth/2)+'px'">`:''}</div>`).join('');
+  return `<div class="hpwrap"><nav class="hptoc">${toc}</nav>
+    <div class="hpbody">${flow}<h3>${esc(ch.t)}</h3>
+      <div class="hpmeta">${ch.who?`<span>だれが：<b>${esc(ch.who)}</b></span>`:''}${ch.where?`<span>どこで：<b>${esc(ch.where)}</b></span>`:''}</div>
+      ${ch.lead?`<p class="hplead">${ch.lead}</p>`:''}
+      ${steps||'<p class="note">この章は、これから書きます。</p>'}
+      ${ch.tip?`<div class="hptip">${ch.tip}</div>`:''}
+      <div class="hpnav">${pv?`<button class="btn small" data-hpch="${pv.id}">← ${esc(pv.t)}</button>`:'<span></span>'}${nx?`<button class="btn small" data-hpch="${nx.id}">${esc(nx.t)} →</button>`:''}</div></div></div>`;
 }
 /* ---- 設定：事業者情報（請求書などに載せる自社の情報。settings の co に保存） ---- */
 const CO_F=[['name','会社名（事業者名）',''],['addr','住所','〒・住所'],['tel','電話',''],['inv','登録番号（インボイス）','T＋13桁'],['bank','お振込先（顧客に案内する自社の口座）','銀行・支店・種別・口座番号・名義',1],['note','請求書の下に入れる一言','例：振込手数料はご負担をお願いいたします。',1]];
@@ -4913,6 +4974,7 @@ function vMaster0(){
   if(mTab==='職種')return mBar(oldN)+vKinds()+vVtypes();
   if(mTab==='フォルダ')return mBar(oldN)+vFolders();
   if(mTab==='単価')return vPrice();
+  if(mTab==='操作方法')return mBar(oldN)+vHelp();
   if(mTab==='発注先')mTab='顧客';   /* 発注先は「協力業者」メニューへ移した */
   if(false){
     const list=DB.vendors.filter(v=>!q||(v.name+v.full+(v.inv||'')).toLowerCase().includes(q));
@@ -6914,6 +6976,7 @@ document.addEventListener('click',e=>{
     const rl=document.getElementById('uRole').value;
     userSave(em,document.getElementById('uName').value.trim(),rl,document.getElementById('uFin').checked,em+' を登録した',rl==='none'?null:()=>{ uAfter=em.toLowerCase(); }); return; }
   { const ui=e.target.closest&&e.target.closest('[data-uinvite]'); if(ui){ uInvite(ui.dataset.uinvite); return; } }
+  { const hc=e.target.closest&&e.target.closest('[data-hpch]'); if(hc){ hpCh=hc.dataset.hpch; render(); window.scrollTo(0,0); return; } }
   { const mt=e.target.closest&&e.target.closest('[data-mtab2]'); if(mt){ mTab=mt.dataset.mtab2; mQ=''; if(mTab!=='事業者情報')coBack=''; if(mTab==='利用者')uList=null; if(mTab==='通知')ntSt=null; stEd=null; kEd=null; render(); return; } }
   if(e.target.id==='bBack'){ bOpen=''; render(); return; }
   if(tab==='bill'){ const t=e.target, c=q=>t.closest&&t.closest(q); let x;

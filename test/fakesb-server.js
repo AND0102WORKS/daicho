@@ -69,6 +69,8 @@ pg.connect().then(()=>pg.query("select set_config('request.jwt.claim.sub','00000
       return; }
     if(req.method==='GET'&&req.url.startsWith('/vendor/')){   // 台帳と一緒に置く部品（pdf.js など）
       const f=path.join(__dirname,'..','docs',decodeURIComponent(req.url.split('?')[0])); if(f.indexOf('..')<0||true){ if(fs.existsSync(f)&&fs.statSync(f).isFile()){ res.setHeader('Content-Type',/\.js$/.test(f)?'text/javascript':'application/octet-stream'); res.end(fs.readFileSync(f)); } else { res.statusCode=404; res.end(); } } return; }
+    if(req.method==='GET'&&/^\/help\/[\w.-]+\.(png|webp|jpg)(\?|$)/.test(req.url)){ const f=path.join(__dirname,'..','docs',req.url.split('?')[0]);   // 設定の「操作方法」の図
+      if(fs.existsSync(f)){ res.setHeader('Content-Type',/\.png$/.test(f)?'image/png':/\.webp$/.test(f)?'image/webp':'image/jpeg'); res.end(fs.readFileSync(f)); } else { res.statusCode=404; res.end(); } return; }
     if(req.method==='GET'&&/^\/(sw\.js|manifest\.webmanifest|icon-\d+\.png|apple-touch-icon\.png)(\?|$)/.test(req.url)){ const f=path.join(__dirname,'..','docs',req.url.split('?')[0]);   // 業者ページの通知の部品
       res.setHeader('Content-Type',/\.js$/.test(f)?'text/javascript':/\.png$/.test(f)?'image/png':'application/manifest+json'); res.end(fs.readFileSync(f)); return; }
     if(req.method==='GET'&&req.url.startsWith('/storage/')){ const f=path.join(STORE,decodeURIComponent(req.url.slice(9).split('?')[0]));
