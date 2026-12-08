@@ -2,7 +2,7 @@
 # 全部のテストを、1つずつ reset してから流す。最後に結果の一覧を出す（cd test && ./all.sh）
 cd "$(dirname "$0")"
 [ -f samples/irai-sample.png ] || node mkirai.js >/dev/null   # 新しい案件の読み取りの見本（png はコミットしない）
-for t in run pages report ask fix5 hide est modes drag kfocus site info cpage e2e pdf fix6 pl ids pre vendor bill pay settei kokyaku notify gyousha dashin pin nyuko newver tsuika status yotei shokushu iriguchi matomete kensa tasu tanka yosan file folder tanto after type after2 sugu zairyo yobidashi otosu seikyu machi yomitori yomikata shodaku; do
+for t in run pages report ask fix5 hide est modes drag kfocus site info cpage e2e pdf fix6 pl ids pre vendor bill pay settei kokyaku notify gyousha dashin pin nyuko newver tsuika status yotei shokushu iriguchi matomete kensa tasu tanka yosan file folder tanto after type after2 sugu zairyo yobidashi otosu seikyu machi yomitori yomikata shodaku tenki; do
   ./reset.sh >/dev/null 2>&1
   out=$(timeout 200 node $t.js 2>&1); code=$?
   ng=$(echo "$out" | grep -c "^NG")
