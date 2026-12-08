@@ -1755,7 +1755,7 @@ function inboxKind(t){
 /* 案件に付いている依頼元の発注書：最初の1枚（recv＝受注額を決める）と、追加の発注書（recvAdd＝, 区切り。金額は追加受注に足す） */
 const recvAdds=c=>String((c&&c.recvAdd)||'').split(',').filter(Boolean);
 const recvKeys=c=>[c&&c.recv,...recvAdds(c)].filter(Boolean);
-const caseOfRecv=key=>DB.cases.find(c=>recvKeys(c).indexOf(key)>=0);
+const caseOfRecv=key=>(DB._all||DB.cases).find(c=>recvKeys(c).indexOf(key)>=0);   /* 隠している案件（使い始めの日より前など）に付いた発注書も「くっつけ済み」と数える */
 function pendingInbox(){
   if(!INBOX)return [];
   return INBOX.filter(r=>r.key&&!(DB.skip&&DB.skip[r.key])&&!caseOfRecv(r.key));
@@ -6522,7 +6522,8 @@ function withHidden(fn){
   DB.cases=keep.cases.filter(c=>!H.has(c.id)); DB.procs=keep.procs.filter(p=>!H.has(p.case));
   DB.orders=keep.orders.filter(o=>!H.has(o.case)); DB.lines=keep.lines.filter(l=>!H.has(l.case));
   if(keep.reports)DB.reports=keep.reports.filter(r=>!H.has(r.case));
-  try{ return fn(); } finally { Object.assign(DB,keep); }
+  DB._all=keep.cases;
+  try{ return fn(); } finally { Object.assign(DB,keep); DB._all=null; }
 }
 function paint(){
   document.getElementById('main').innerHTML=(tab==='case'||tab==='order'?'':hideBar()+inboxBanner())+(

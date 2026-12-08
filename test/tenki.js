@@ -59,6 +59,12 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.evaluate(()=>{ DB.skip=DB.skip||{}; }); 
   const lk=await p.evaluate(()=>[lkey('見本タワー MASTER\'S VILLA 1203')===lkey('見本タワー ＭＡＳＴＥＲ’Ｓ ＶＩＬＬＡ 1203'), lkey('見本コート 302号室')===lkey('見本コート 302'), propNear('見本ガーデン 507','見本ガーデン ＥＡＳＴ 507'), propNear('見本ガーデン 507','見本パーク 507'), propNear('見本ガーデン 507','見本ガーデン 508')]);
   ok('見分け方：記号・号室は同じ扱い／略しは近い／部屋番号や名前の違うものは別', lk[0]&&lk[1]&&lk[2]===2&&lk[3]===0&&lk[4]===0, lk);
+  // 使い始めの日より前の案件を隠していても、それに付いている発注書は「届いている」に数えない
+  await q(`insert into settings(org,key,value) values ('hq','vendor_from',to_jsonb(to_char(current_date+1,'YYYY-MM-DD'))) on conflict (org,key) do update set value=excluded.value`);
+  await p.reload(); await p.waitForTimeout(2500);
+  const bar=await T('.selbar');
+  ok('使い始めの日より前の案件を隠していても、くっつけ済みの発注書は数えない（残りの「あとで」1件だけ）', bar.includes('依頼元の発注書が 1件 届いている'), bar);
+  await q("delete from settings where key='vendor_from'");
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();
