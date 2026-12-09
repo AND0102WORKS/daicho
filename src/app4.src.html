@@ -2088,9 +2088,12 @@ function loadPdfJs(){
 const siteBaseRoot=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
 /* PDF → 行の配列。行＝[{x,w,t}]（左から）。文字が1つも取れなければ空（画像の PDF） */
 /* 文字の集まり（位置つき。y は上ほど大きい）→ 行の配列。同じ高さを1行に、すぐ隣の文字は1つの欄につなぐ */
-function itemsToRows(its,gap){
+/* ov＝写真から読んだ文字（OCR）：文字の高さがばらつくので、中心の差ではなく、上下の重なり（半分以上）で同じ行とみる */
+function itemsToRows(its,gap,ov){
   its=its.slice().sort((a,b)=>b.y-a.y||a.x-b.x); const rows=[]; let cur=null;
-  its.forEach(i=>{ if(cur&&Math.abs(cur.y-i.y)<=Math.max(3,i.h*0.45))cur.cells.push(i); else { cur={y:i.y,cells:[i]}; rows.push(cur); } });
+  const same=i=>{ if(!cur)return false; if(!ov)return Math.abs(cur.y-i.y)<=Math.max(3,i.h*0.45);
+    const o=Math.min(cur.y+cur.h/2,i.y+i.h/2)-Math.max(cur.y-cur.h/2,i.y-i.h/2); return o>=0.5*Math.min(cur.h,i.h); };
+  its.forEach(i=>{ if(same(i))cur.cells.push(i); else { cur={y:i.y,h:i.h,cells:[i]}; rows.push(cur); } });
   return rows.map(r=>{ r.cells.sort((a,b)=>a.x-b.x);
     const out=[]; r.cells.forEach(c=>{ const p=out[out.length-1]; if(p&&c.x-(p.x+p.w)<Math.max(2.5,c.h*(gap||0.28))){ p.t+=c.t; p.w=c.x+c.w-p.x; } else out.push({x:c.x,w:c.w,h:c.h,t:c.t}); });
     out.y=r.y; return out; });
@@ -2106,7 +2109,7 @@ async function pdfRows(file,onMsg){
     if(its.length>=8){ rows=rows.concat(itemsToRows(its)); continue; }
     if(n>5)continue;   /* スキャンは時間がかかるので5ページまで */
     ocr=true; if(onMsg)onMsg(`${n}ページ目を画像として読み取っている…（少し時間がかかる）`);
-    const vp=pg.getViewport({scale:2.2}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+    const vp=pg.getViewport({scale:3}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
     await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
     rows=rows.concat(await ocrRows(cv));
   }
@@ -2146,7 +2149,7 @@ async function ocrRows(src){
   const its=(data.words||[]).filter(x=>String(x.text).trim()&&x.confidence>25).map(x=>({x:x.bbox.x0,y:-(x.bbox.y0+x.bbox.y1)/2,w:x.bbox.x1-x.bbox.x0,h:x.bbox.y1-x.bbox.y0,t:String(x.text).trim()}));
   /* OCR の癖を直す：桁区切りのカンマを点と読む（1.500／45,.000 → 1500／45000。小数の 42.5 はそのまま）、円記号を \ と読む */
   const fix=t=>t.replace(/[\\¥￥](?=\d)/g,'').replace(/(\d)[.,、，]{1,2}(?=\d{3}(?!\d))/g,'$1');
-  return itemsToRows(its,0.55).map(r=>{ r.forEach(c=>{ c.t=fix(c.t); }); return r; });
+  return itemsToRows(its,0.55,true).map(r=>{ r.forEach(c=>{ c.t=fix(c.t); }); return r; });
 }
 /* Excel・CSV → 行の配列。セルの列の位置を、そのまま横の位置として使う */
 let XLSXP=null;
@@ -3400,7 +3403,7 @@ async function bulkShow(file,view,page){
    依頼書・発注書・写真・Excel・メールの文から、物件名・号室・住所・鍵・日付・物件コード・顧客を読む。
    読むのはブラウザの中だけ（外に送らない）。読んだ値は「候補」として出すだけで、人がチェックして欄に入れる。案件タイプ・営業担当は読まない（人が選ぶ） */
 const NC_LAB=[['code',/^(依頼元)?物件(コード|CD|番号|No\.?|NO\.?|№)$|^(管理|物件管理)番号$/i],['addr',/^(物件)?(所在地|住所)$/],['prop',/^(物件|建物)(名|名称)?$/],['room',/^(号室|部屋番号|部屋No\.?|部屋)$/i],
-  ['key',/^鍵(の)?(所在|場所|保管|保管場所|情報|番号)?$/],['madori',/^間取り?$/],['cancel',/^解約(日|予定日)$/],['out',/^退去(日|予定日|日時)$/],['meet',/^立会い?(日|日時|予定日|予定日時|予定)?$/],
+  ['key',/^鍵(の)?(所在|場所|保管|保管場所|情報|番号)?$/],['madori',/^間取り?$/],['cancel',/^解約(日|予定日)$/],['out',/^退去(日|予定日|日時)$/],['meetT',/^(引渡し?|退去|退室)?立会い?(時刻|時間)$/],['meet',/^(引渡し?|退去|退室)?立会い?(日|日時|予定日|予定日時|予定)?$/],
   ['want',/^(完成|完了|受渡|引渡)(予定|希望|期)?(日|期限)$/],['kisan',/^(次回)?(入居(予定)?日|起算日)$/]];
 /* 日付：2026年12月5日・2026/12/5・26/12/05・令和8年12月5日・12月5日（年が無いときは今日に近い方の年） */
 function ncDay(t){
@@ -3417,15 +3420,45 @@ const ncTime=t=>{ let s=String(t||''); try{ s=s.normalize('NFKC'); }catch(e){} s
 function ncSplit(rows){
   return rows.map(r=>{ const o=[]; r.forEach(c=>{ const m=/^([^:：]{1,9})[:：]\s*(.+)$/.exec(c.t); if(m&&!/\d$/.test(m[1])){ const k=c.w*(m[1].length+1)/Math.max(1,c.t.length); o.push({x:c.x,w:k,h:c.h,t:m[1]+'：'}); o.push({x:c.x+k,w:c.w-k,h:c.h,t:m[2]}); } else o.push(c); }); o.y=r.y; return o; });
 }
+/* 欄の名前か：かっこ書き（「鍵所在（協力会社報告用）」など）・記号は外して見る */
+const ncLabKey=t=>String(t||'').replace(/[（(][^）)]*[）)]?/g,'').replace(/[:：\s　※＊*]/g,'');
+const ncLabOf=t=>{ const k=ncLabKey(t); return k?NC_LAB.find(([kk,re])=>re.test(k)):null; };
+/* 書類の欄の並びは2通り：
+   (1) 横に並ぶ　「物件名：見本ハイツ」（欄の名前の右に値）
+   (2) 縦に並ぶ　業務の画面（kintone など）を印刷したもの。欄の名前が上の行に並び、その真下に値がある
+   1つの行に欄の名前が2つ以上並び、その間に値が無ければ (2) として、名前の真下の値を読む。
+   名前が1つだけの行でも、右に値が無い・右の値が離れすぎている（横の別の囲みの文）ときは、真下を見る */
 function ncMeta(rows0){
   const rows=ncSplit(rows0), m={};
-  rows.forEach(r=>{ for(let i=0;i<r.length;i++){ let lab='', j=i, hit=null, hj=0;
-      while(j<r.length&&lab.length<8){ lab+=r[j].t.replace(/[:：\s　]/g,''); j++; const h2=NC_LAB.find(([k,re])=>re.test(lab)); if(h2){ hit=h2; hj=j; } }
-      if(!hit||m[hit[0]])continue; j=hj;
-      const vs=[]; let end=r[j-1].x+r[j-1].w;
-      for(let k=j;k<r.length;k++){ const c=r[k], t=c.t.replace(/^[:：]\s*/,''); if(vs.length&&c.x-end>Math.max(60,c.h*5))break; if(/^[:：]$/.test(c.t)){ end=c.x+c.w; continue; } if(!t)continue;
-        if(NC_LAB.some(([kk,re])=>re.test(t.replace(/[:：\s　]/g,''))))break; vs.push(t); end=c.x+c.w; }
-      const v=vs.join(' ').replace(/\s+/g,' ').trim(); if(v&&(!/^(cancel|out|meet|want|kisan)$/.test(hit[0])||ncDay(v))){ m[hit[0]]=v; i=j-1; } } });   /* 日付の欄は、日付が読めたときだけ（表題の「立会・工事依頼書」などを拾わない） */
+  rows.forEach((r,ri)=>{
+    const hits=[];   /* この行の欄の名前：{k, i:最初の欄, j:次の欄, x0, x1} */
+    for(let i=0;i<r.length;i++){ let lab='', j=i, hit=null, hj=0;
+      while(j<r.length&&ncLabKey(lab).length<8){ lab+=r[j].t; j++; const h2=ncLabOf(lab); if(h2){ hit=h2; hj=j; } }
+      if(!hit)continue; hits.push({k:hit[0],i,j:hj,x0:r[i].x,x1:r[hj-1].x+r[hj-1].w,h:r[i].h||10}); i=hj-1; }
+    if(!hits.length)return;
+    /* 右の値 */
+    const right=(hx)=>{ const vs=[]; let end=hx.x1, far=false;
+      for(let k=hx.j;k<r.length;k++){ const c=r[k], t=c.t.replace(/^[:：]\s*/,''); if(c.x-end>Math.max(60,c.h*5)){ if(vs.length)break; far=true; } if(/^[:：]$/.test(c.t)){ end=c.x+c.w; continue; } if(!t)continue;
+        if(ncLabOf(t))break; vs.push(t); end=c.x+c.w; }
+      return {v:vs.join(' ').replace(/\s+/g,' ').trim(),far}; };
+    /* 真下の値：下の数行のうち、名前の左端のすぐ下から始まる文字。次の欄の名前の手前まで、続いている文字をつなぐ */
+    const below=(hx,nx)=>{ const lim=nx?nx.x0-hx.h*0.3:1e9, tol=hx.h*1.5;
+      for(let d=1;d<=4&&ri+d<rows.length;d++){ const r2=rows[ri+d]; if(Math.abs(r.y-r2.y)>hx.h*5)break;
+        if(r2.some(c=>ncLabOf(c.t)&&c.x>=hx.x0-tol&&c.x<lim))break;   /* 真下が別の欄の名前（値が空の欄） */
+        const k0=r2.findIndex(c=>c.x>=hx.x0-tol&&c.x<=Math.max(hx.x1,hx.x0+tol)&&c.x<lim); if(k0<0)continue;
+        let v=r2[k0].t, end=r2[k0].x+r2[k0].w;   /* 写真から読んだ文字は細切れになるので、すぐ隣どうしは空けずにつなぐ */
+        for(let k=k0+1;k<r2.length;k++){ const c=r2[k]; if(c.x>=lim||c.x-end>Math.max(30,c.h*2.5))break; v+=(c.x-end<c.h*0.9?'':' ')+c.t; end=c.x+c.w; }
+        return v.replace(/\s+/g,' ').trim(); }
+      return ''; };
+    const rs=hits.map(right), stacked=hits.length>=2&&hits.every((hx,n)=>!rs[n].v||n===hits.length-1);
+    hits.forEach((hx,n)=>{ if(m[hx.k])return;
+      let v=stacked?'':(rs[n].far?'':rs[n].v);
+      if(!v)v=below(hx,hits[n+1]);
+      if(!v&&!stacked)v=rs[n].v;   /* 真下に何も無ければ、離れていても右の値 */
+      if(!v)return;
+      if(/^(cancel|out|meet|want|kisan)$/.test(hx.k)&&!ncDay(v))return;   /* 日付の欄は、日付が読めたときだけ（表題の「立会・工事依頼書」などを拾わない） */
+      if(hx.k==='meetT'&&!ncTime(v))return;
+      m[hx.k]=v; }); });
   const out={};
   if(m.prop){ let p=m.prop; if(m.room){ const rm=m.room.replace(/号室$/,'').trim(); if(rm&&p.indexOf(rm)<0)p+=' '+rm; } out.prop=p; }
   else if(m.room)out.room=m.room;
@@ -3433,6 +3466,7 @@ function ncMeta(rows0){
   if(m.madori){ let s=m.madori; try{ s=s.normalize('NFKC'); }catch(e){} const x=/([1-9])\s*(SLDK|LDK|DK|K|R)/i.exec(s); if(x){ const v=+x[1]>=3?'3K以上':x[1]+x[2].toUpperCase().replace('SLDK','LDK'); if(MADORI.indexOf(v)>=0)out.madori=v; } }
   ['cancel','out','want','kisan'].forEach(k=>{ const d=m[k]&&ncDay(m[k]); if(d)out[k]=d; });
   if(m.meet){ const d=ncDay(m.meet); if(d)out.meet=d; const t=ncTime(m.meet); if(t)out.meetT=t; }
+  if(m.meetT){ const t=ncTime(m.meetT); if(t)out.meetT=t; }   /* 時刻だけの欄（「立会時刻」など）があれば、そちらを採る */
   /* 顧客：台帳に登録してある顧客の名前が、書類のどこかに書いてあれば候補（宛名の「御中」の行は見ない）。いくつもあれば全部出して人が選ぶ */
   const all=nkey(rows.map(r=>{ const k=r.findIndex(c=>/御\s*中/.test(c.t)); return r.slice(k+1).map(c=>c.t).join(''); }).join('|'));
   const ck=n=>nkey(String(n||'').replace(/株式会社|有限会社|\(株\)|（株）/g,''));

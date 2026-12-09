@@ -61,6 +61,17 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('.dlg.ested #askYes'); await saved();
   const nl=await one("select count(*)::int n from lines where case_id=$1",[await p.evaluate(()=>selCase)]);
   ok('明細が案件に入る', nl.n>0, nl);
+  // 業務の画面を印刷した PDF（欄の名前が上・値が真下。右にコメントの囲み）。見本は mkweb.js が作る
+  await p.click('#addCase'); await w();
+  await p.setInputFiles('#ncFile',__dirname+'/samples/web-sample-t.pdf'); await p.waitForSelector('.nccand',{timeout:20000}); await w();
+  const vw=await cands();
+  ok('画面の印刷（文字入り）：名前の真下の値を読む。右のコメントを号室にしない', vw['物件名・号室']==='見本テラス東 405'&&vw['依頼元の物件コード']==='054321-0405'&&vw['立会日']==='2026-12-14'&&vw['解約日']==='2026-12-12'&&/キーボックス/.test(vw['鍵情報']||'')&&!vw['立会の時刻'], vw);
+  await p.click('#askNo'); await w();
+  await p.click('#addCase'); await w();
+  await p.setInputFiles('#ncFile',__dirname+'/samples/web-sample.pdf'); await p.waitForSelector('.nccand',{timeout:120000}); await w();
+  const vw2=await cands();
+  ok('画面の印刷（文字の無い PDF → 絵として読む）：物件名・号室・物件コード・日付', /テラス東 405$/.test(vw2['物件名・号室']||'')&&vw2['依頼元の物件コード']==='054321-0405'&&vw2['立会日']==='2026-12-14'&&vw2['解約日']==='2026-12-12'&&(await T('.nccand')).includes('読み違い'), vw2);
+  await p.click('#askNo'); await w();
   ok('画面のエラーなし', errs.length===0, errs);
   await b.close(); srv.kill(); await c.end();
   const ng=res.filter(x=>!x).length; console.log(ng?`NG ${ng}`:'ALL OK'); process.exit(ng?1:0);
