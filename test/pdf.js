@@ -45,6 +45,14 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('写真：OCR の注意が出る', (await p.textContent('.dlg.ested')).includes('OCR'));
   ok('写真：5行以上を読み、単価 25,000・45,000・38,000 が取れる', rows.length>=5&&[25000,45000,38000].every(v=>prices.indexOf(v)>=0), prices);
   await p.screenshot({path:__dirname+'/ocr.png'});
+  await p.click('#askNo'); await p.waitForTimeout(300);
+  // 文字の無い PDF の見積書（mkmitsu.js）：2段の見出し・2行の名称・2ページ目は見出し無しで列の幅が違う・数量と単位は細い列に1文字
+  rows=await read('mitsu-img.pdf',120000); console.log(rows.join('\n'));
+  const mt=await p.textContent('.dlg.ested');
+  ok('絵の PDF の見積書：2ページで12行（小計・消費税・合計は入らない）', rows.length===12, rows.length);
+  ok('絵の PDF の見積書：2行に折り返した名称も1行に（仮設の照明…電球）', rows.some(r=>/仮設の照明.*電球.*\|500\|/.test(r))&&rows.some(r=>/キッチン下.*貼る/.test(r)), rows.slice(0,6));
+  ok('絵の PDF の見積書：2ページ目の数量と備考（6 m・12 ㎡ LB0000）', rows.some(r=>/\|6\|[^|]*\|1000\|/.test(r))&&rows.some(r=>/\|12\|[^|]*\|1200\|LB0000/.test(r)), rows.slice(6));
+  ok('絵の PDF の見積書：合計が書類の小計と合う（82,400）', mt.includes('82,400'));
   await p.click('#askNo');
   // 箇条書きの依頼書（・項目　¥金額）と、上に書いてある住所・鍵・間取り・日付
   await p.waitForTimeout(300); await c.query("update cases set addr='',key_info='' where id='C1302'"); await p.reload(); await p.waitForTimeout(1500);

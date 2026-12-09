@@ -2106,12 +2106,12 @@ async function pdfRows(file,onMsg){
   for(let n=1;n<=Math.min(doc.numPages,20);n++){
     const pg=await doc.getPage(n), tc=await pg.getTextContent();
     const its=tc.items.filter(i=>String(i.str).trim()).map(i=>({x:i.transform[4],y:i.transform[5],w:i.width||0,h:i.height||Math.abs(i.transform[3])||10,t:String(i.str).trim()}));
-    if(its.length>=8){ rows=rows.concat(itemsToRows(its)); continue; }
+    if(its.length>=8){ rows=rows.concat(itemsToRows(its).map(r=>{ r.pg=n; return r; })); continue; }
     if(n>5)continue;   /* スキャンは時間がかかるので5ページまで */
     ocr=true; if(onMsg)onMsg(`${n}ページ目を画像として読み取っている…（少し時間がかかる）`);
     const vp=pg.getViewport({scale:3}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
     await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
-    rows=rows.concat(await ocrRows(cv));
+    rows=rows.concat((await ocrRows(cv)).map(r=>{ r.pg=n; return r; }));   /* pg＝何ページ目か（次のページで表が続くのを見分ける） */
   }
   return {rows,ocr};
 }
@@ -2146,7 +2146,13 @@ async function ocrRows(src){
     cv=document.createElement('canvas'); cv.width=Math.round(bmp.width*k); cv.height=Math.round(bmp.height*k); cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height); }
   ocrClean(cv);
   const w=await loadTess(); await w.setParameters({tessedit_pageseg_mode:OCR_PSM,preserve_interword_spaces:'1'}); const {data}=await w.recognize(cv);
-  const its=(data.words||[]).filter(x=>String(x.text).trim()&&x.confidence>25).map(x=>({x:x.bbox.x0,y:-(x.bbox.y0+x.bbox.y1)/2,w:x.bbox.x1-x.bbox.x0,h:x.bbox.y1-x.bbox.y0,t:String(x.text).trim()}));
+  const words=(data.words||[]).filter(x=>String(x.text).trim()&&x.confidence>25);
+  /* 2回目：ばらばらに探す読み方（11）は、表の細い列にぽつんとある1文字（数量の「1」、単位の「式」、番号）を見落とす。
+     段落として読む読み方（4）でもう一度読み、1回目に何も無かった場所の文字だけを足す（重なる所は1回目を採る） */
+  if(OCR_PSM==='11'){ await w.setParameters({tessedit_pageseg_mode:'4'}); const d2=(await w.recognize(cv)).data;
+    const hit=(a,b)=>a.x0<b.x1+2&&b.x0<a.x1+2&&a.y0<b.y1+2&&b.y0<a.y1+2;
+    (d2.words||[]).forEach(x=>{ const t=String(x.text).trim(); if(!t||x.confidence<30||t.length>4)return; if(words.some(y=>hit(x.bbox,y.bbox)))return; words.push(x); }); }
+  const its=words.map(x=>({x:x.bbox.x0,y:-(x.bbox.y0+x.bbox.y1)/2,w:x.bbox.x1-x.bbox.x0,h:x.bbox.y1-x.bbox.y0,t:String(x.text).trim()}));
   /* OCR の癖を直す：桁区切りのカンマを点と読む（1.500／45,.000 → 1500／45000。小数の 42.5 はそのまま）、円記号を \ と読む */
   const fix=t=>t.replace(/[\\¥￥](?=\d)/g,'').replace(/(\d)[.,、，]{1,2}(?=\d{3}(?!\d))/g,'$1');
   return itemsToRows(its,0.55,true).map(r=>{ r.forEach(c=>{ c.t=fix(c.t); }); return r; });
@@ -2181,6 +2187,16 @@ function pdfToLines(rows,force){
   if(force&&rows[force.hi]){ hi=force.hi; cols={}; let n=0; rows[hi].forEach((c,i)=>{ let k=force.map[i]||'skip'; const one=['spec','memo','skip','other'].indexOf(k)<0; if(one&&cols[k])k='skip';
       cols[one?k:k+'#'+(n++)]={k,a:c.x,b:c.x+c.w}; }); }
   else rows.forEach((r,i)=>{ if(hi>=0)return; const h=isHead(r); if(h){ hi=i; cols=h; } });
+  /* 見出しが2段に分かれた表（「数／量」「単／位」が上下の行）：すぐ上・すぐ下の、短い文字だけの行を、上下で重なる文字どうしつないで見出しに足す */
+  let hfrag=null;
+  if(!force&&hi>=0){ const H=rows[hi], hh=Math.max(10,...H.map(c=>c.h||10)), ovx=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+    const frag=r=>!!r&&r.length>0&&r.pg===H.pg&&r.every(c=>c.t.length<=3&&isNaN(pnum(c.t)))&&Math.abs(r.y-H.y)<=hh*2.2;
+    const up=frag(rows[hi-1])?rows[hi-1]:[], dn=frag(rows[hi+1])?rows[hi+1]:[];
+    if(up.length||dn.length){ const add=[];
+      up.forEach(c=>{ const d=dn.find(e=>ovx(c,e)>0); add.push(d?{x:Math.min(c.x,d.x),w:Math.max(c.x+c.w,d.x+d.w)-Math.min(c.x,d.x),h:c.h,t:c.t+d.t}:c); });
+      dn.forEach(e=>{ if(!up.some(c=>ovx(c,e)>0))add.push(e); });
+      const nh=H.concat(add.filter(c=>!H.some(x=>ovx(x,c)>0))).sort((a,b)=>a.x-b.x); nh.y=H.y; nh.pg=H.pg;
+      const h2=isHead(nh); if(h2&&Object.keys(h2).length>Object.keys(cols).length){ cols=h2; if(dn.length)hfrag=dn; } } }
   /* 列の幅：見出しの文字の幅から始めて、その下の行の文字（見出しと重なるもの）で広げる。左寄せ・右寄せのどちらの表でも列が分かる */
   const ov=(c,g)=>Math.min(c.x+c.w,g.b)-Math.max(c.x,g.a);
   if(cols){ for(let pass=0;pass<2;pass++)rows.slice(hi+1).forEach(r=>r.forEach(c=>{ const ks=Object.keys(cols).filter(k=>ov(c,cols[k])>0);
@@ -2203,7 +2219,27 @@ function pdfToLines(rows,force){
           if(o.name)next.name=join(o.name,next.name); if(o.spec)next.spec=join(o.spec,next.spec); if(o.memo)next.memo=join(o.memo,next.memo); }
         else pend.forEach(p=>attach(prev,p.o,false)); }
       pend=[]; };
-    for(const r of rows.slice(hi+1)){
+    /* 見出しの無い次のページ：ページごとに表の列の幅が違う書類がある（画面から1ページずつ作った PDF など）。
+       見出しのあるページと次のページの、それぞれ「単価×数量＝金額」が合う行から、単価・数量・金額の列の位置を見つけ、
+       次のページの横の位置を、見出しのページの位置に置き直してから列を決める */
+    const roles=['price','qty','amt'].map(k=>Object.keys(cols).find(x=>cols[x].k===k)).filter(Boolean).map(x=>({k:cols[x].k,a:cols[x].a})).sort((p,q)=>p.a-q.a).map(x=>x.k);
+    const trip=r=>{ if(roles.length<3)return null; const f=r.findIndex(c=>isNaN(pnum(c.t))&&/[^\d\s,.\-_|]/.test(c.t)); if(f<0)return null;
+      const ns=r.slice(f+1).filter(c=>!isNaN(pnum(c.t))), cx=c=>c.x+c.w/2;
+      for(let i=0;i<ns.length;i++)for(let j=i+1;j<ns.length;j++)for(let k=j+1;k<ns.length;k++){ const m={}; m[roles[0]]=ns[i]; m[roles[1]]=ns[j]; m[roles[2]]=ns[k];
+        const p=pnum(m.price.t), q=pnum(m.qty.t), a=pnum(m.amt.t); if(q>0&&a>0&&Math.abs(p*q-a)<1)return {price:cx(m.price),qty:cx(m.qty),amt:cx(m.amt)}; }
+      return null; };
+    const anc=pg=>{ const t=rows.filter(r=>r.pg===pg).map(trip).filter(Boolean); if(!t.length)return null; const o={}; roles.forEach(k=>{ o[k]=t.reduce((s,x)=>s+x[k],0)/t.length; }); return o; };
+    const hpg=rows[hi]&&rows[hi].pg, A0=hpg!=null?anc(hpg):null, maps={};
+    const mapOf=pg=>{ if(pg==null||pg===hpg||!A0)return null; if(maps[pg]!==undefined)return maps[pg]; const A1=anc(pg);
+      if(!A1||roles.some((k,n)=>n&&A1[k]<=A1[roles[n-1]])){ maps[pg]=null; return null; }
+      const pts=roles.map(k=>[A1[k],A0[k]]);   /* [このページの位置, 見出しのページの位置] を、間は直線でつなぐ */
+      maps[pg]=x=>{ if(x<=pts[0][0])return x+pts[0][1]-pts[0][0]; for(let n=1;n<pts.length;n++)if(x<=pts[n][0]){ const [x0,y0]=pts[n-1],[x1,y1]=pts[n]; return y0+(x-x0)*(y1-y0)/(x1-x0); } const z=pts[pts.length-1]; return x+z[1]-z[0]; };
+      return maps[pg]; };
+    let lastPg=rows[hi]&&rows[hi].pg;
+    for(const r0 of rows.slice(hi+1)){
+      if(r0===hfrag)continue;   /* 2段の見出しの下の段 */
+      if(r0.pg!=null&&r0.pg!==lastPg){ lastPg=r0.pg; if(!rows.slice(hi+1).some(x=>x.pg===r0.pg&&isHead(x))&&mapOf(r0.pg)){ flush(null); dead=false; miss=0; } }   /* 次のページで表が続く */
+      const mf=mapOf(r0.pg), r=mf?r0.map(c=>{ const x0=mf(c.x), x1=mf(c.x+c.w); return Object.assign({},c,{x:x0,w:Math.max(1,x1-x0)}); }):r0; if(mf)r.y=r0.y;
       if(isHead(r)||(force&&r.length>1&&r.map(c=>c.t).join('|')===rows[hi].map(c=>c.t).join('|'))){ dead=false; miss=0; continue; }   /* 次のページでもう一度出る見出し */
       const first=r.map(c=>c.t).join('').replace(/\s/g,'');
       if(STOP.test(first)){ if(/^値引/.test(first)){ const v=lastNum(r); if(!isNaN(v)&&v)skipped.push({t:'値引',v:-Math.abs(v)}); }
@@ -2221,8 +2257,14 @@ function pdfToLines(rows,force){
       if(isNaN(p)&&isNaN(a)&&isNaN(q)){   /* 数字の無い行：折り返した名称・備考の続き。3行続いたら表は終わり */
         if(++miss>=3){ flush(null); dead=true; continue; }
         if(o.name||o.memo||o.spec)pend.push({o,y:r.y,h}); continue; }
+      /* 名称が2行に折り返した行：数字が行の真ん中（2行の間）にあり、名称は数字の無い行として、すぐ上に来ている。上の行のうち、前の明細より近いものを名称にする */
+      if(!o.name&&pend.length){ const prev=out[out.length-1], lim=Math.max(14,h*2.6);
+        const mine=pend.filter(pp=>pp.o.name&&Math.abs(pp.y-r.y)<=lim&&(!prev||Math.abs(pp.y-r.y)<Math.abs(pp.y-prev.y)));
+        if(mine.length){ pend=pend.filter(pp=>mine.indexOf(pp)<0); flush(null);
+          o.name=mine.map(pp=>clean(pp.o.name)).join(' '); ['spec','memo'].forEach(k=>{ const v=mine.map(pp=>pp.o[k]).filter(Boolean).join(' '); if(v)o[k]=o[k]?v+' '+o[k]:v; }); } }
       if(!o.name){ const v=!isNaN(a)?a:(!isNaN(p)?Math.round((isNaN(q)?1:q)*p):NaN); if(!isNaN(v)&&v)skipped.push({t:'名称の無い行'+(o.spec?'（'+o.spec+'）':''),v}); continue; }
-      miss=0; const qty=isNaN(q)?1:q, price=!isNaN(p)?p:(!isNaN(a)&&qty?Math.round(a/qty):0);
+      miss=0; const qa=(isNaN(q)&&!isNaN(a)&&p>0&&a!==p)?Math.round(a/p*100)/100:NaN;   /* 数量が読めず、金額と単価はある：金額÷単価 が割り切れれば、それを数量にする（写真で数量を読み落としたとき） */
+      const qty=isNaN(q)?(qa>0&&Math.round(qa*p)===a?qa:1):q, price=!isNaN(p)?p:(!isNaN(a)&&qty?Math.round(a/qty):0);
       mk(o,qty,price,a,r.y); { const l=out[out.length-1], cp=pnum(o.cprice), ca=pnum(o.camt); if(!isNaN(cp)||!isNaN(ca))l.cprice=!isNaN(cp)?cp:(qty?Math.round(ca/qty):0); } flush(out[out.length-1]);
     }
     flush(null);
@@ -3462,7 +3504,7 @@ function ncMeta(rows0){
   const out={};
   if(m.prop){ let p=m.prop; if(m.room){ const rm=m.room.replace(/号室$/,'').trim(); if(rm&&p.indexOf(rm)<0)p+=' '+rm; } out.prop=p; }
   else if(m.room)out.room=m.room;
-  ['addr','key','code'].forEach(k=>{ if(m[k])out[k]=m[k]; });
+  ['addr','key','code'].forEach(k=>{ if(m[k])out[k]=m[k].replace(/\s*[_|｜]+\s*/g,' ').trim(); });   /* 写真から読んだときの、けい線のかけら（_ |）を外す */
   if(m.madori){ let s=m.madori; try{ s=s.normalize('NFKC'); }catch(e){} const x=/([1-9])\s*(SLDK|LDK|DK|K|R)/i.exec(s); if(x){ const v=+x[1]>=3?'3K以上':x[1]+x[2].toUpperCase().replace('SLDK','LDK'); if(MADORI.indexOf(v)>=0)out.madori=v; } }
   ['cancel','out','want','kisan'].forEach(k=>{ const d=m[k]&&ncDay(m[k]); if(d)out[k]=d; });
   if(m.meet){ const d=ncDay(m.meet); if(d)out.meet=d; const t=ncTime(m.meet); if(t)out.meetT=t; }
