@@ -389,6 +389,9 @@ a.cplink:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .cfv{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 8px;background:#E2DFD6;color:#55616B}.cfv.on{background:#17683a;color:#fff}
 .cft{width:100%;border-collapse:collapse;table-layout:fixed}.cft td{padding:5px 10px;border-top:1px solid var(--line);font-size:12.5px}.cft .cfn{width:100%;height:28px;font-size:12.5px}.cft .cfk{height:28px;font-size:12px;color:var(--sub)}
 .cfe{padding:8px 14px;font-size:12px;color:var(--sub)}
+.cfown{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 7px;color:var(--sub);background:#fff;white-space:nowrap}
+.cfnew{display:flex;align-items:center;gap:8px;width:100%;border:1.5px dashed #B9B5AA;border-radius:10px;padding:9px 12px;margin:2px 0 8px;background:none;cursor:pointer;font:inherit;font-size:13px;color:var(--acc);text-align:left}.cfnew:hover{background:#F3F8F8}
+.cfnew.open{border:1.5px solid var(--acc);background:#F3F8F8;cursor:default;flex-wrap:wrap}.cfnew input[type=text]{height:30px;font-size:13px;width:260px}.cfnew select{height:30px;font-size:12.5px}
 table.aft td{vertical-align:middle;font-size:12.5px}table.aft .afi{height:28px;font-size:12.5px}table.aft tr.afdone td{opacity:.55}
 .afal{font-size:12px;color:var(--sub)}.afal.warn{color:#8A5A00;font-weight:700}.afal.ng{color:var(--warn);font-weight:800}.afal.wait{color:#55616B}
 select.fsel{height:32px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid var(--line);padding:0 8px;background:#F1EFE9;color:#55616B}select.fsel.on{background:#E3F4EA;color:#17683a;border-color:#9CCDB0}
@@ -3885,6 +3888,7 @@ function avMark(){
 }
 const AVHELP='日付のマスを2回押す（開始日 → 完了日。1日だけなら同じマスを2回）。札に乗せると作業量。名前に乗せるとその月の量';
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&avSel){ avSel=null; avMark(); } });
+document.addEventListener('keydown',e=>{ if(e.key!=='Enter'||!e.target||!e.target.classList)return; if(e.target.classList.contains('cfnewn')){ e.preventDefault(); cfFolderCreate(); } else if(e.target.classList.contains('cfedn')){ e.preventDefault(); cfFolderEdit(false); } });
 function avPick(cid,who,ds){
   if(avSel&&avSel.cid===cid&&avSel.who===who){ const s1=avSel.ds<ds?avSel.ds:ds, e1=avSel.ds<ds?ds:avSel.ds; avSel=null; avMark(); askSheet(cid,who,s1,e1); return; }
   avSel={cid,who,ds}; avMark();
@@ -6031,30 +6035,74 @@ function loadCaseFiles(cid,force){
   sb.rpc('case_files',{p_case:cid}).then(({data,error})=>{ CASEFL[cid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='case'&&cpCase===cid&&cpTab==='ファイル')renderIdle(); });
   return h&&h.rows;
 }
+/* 案件だけのフォルダ（cases.folders）。全部の案件のフォルダ（設定）と同じ名前のものは、設定の方を使う */
+const cfOwn=c=>(c&&Array.isArray(c.folders)?c.folders:[]).filter(x=>x&&x.n&&FKINDS.indexOf(x.n)<0);
+const cfKinds=c=>FKINDS.concat(cfOwn(c).map(x=>x.n));
+const cfShare=(c,k)=>FSHARE.indexOf(k)>=0||cfOwn(c).some(x=>x.n===k&&x.share);
+let cfNew=null, cfEd=null;   /* 作っている途中の案件 id ／ 名前を変えている途中 {cid,n} */
 function caseFilePanel(c){
   const rows=loadCaseFiles(c.id), ro=!ME||ME.role==='viewer';
   const est=c.estFile&&!(rows||[]).some(r=>r.path===c.estFile);   /* 見積の段で付けた見積書も、見積書のフォルダに並べる */
-  const NOF='（フォルダなし）', lost=(rows||[]).some(r=>FKINDS.indexOf(r.kind)<0);
-  const folder=k=>{ const fs=(rows||[]).filter(r=>(FKINDS.indexOf(r.kind)>=0?r.kind:NOF)===k), sh=FSHARE.indexOf(k)>=0, n=fs.length+(k==='見積書'&&est?1:0);
+  const KS=cfKinds(c), own=cfOwn(c).map(x=>x.n);
+  const NOF='（フォルダなし）', lost=(rows||[]).some(r=>KS.indexOf(r.kind)<0);
+  const shSel=(cls,on)=>`<select class="${cls}" title="このフォルダのファイルを、だれが見られるか"><option value="0"${on?'':' selected'}>社内だけ（業者には見えない）</option><option value="1"${on?' selected':''}>業者・職人に見える</option></select>`;
+  const folder=k=>{ const fs=(rows||[]).filter(r=>(KS.indexOf(r.kind)>=0?r.kind:NOF)===k), sh=cfShare(c,k), n=fs.length+(k==='見積書'&&est?1:0), mine=own.indexOf(k)>=0;
+    if(mine&&!ro&&cfEd&&cfEd.cid===c.id&&cfEd.n===k)return `<div class="cfnew open" data-cfedrow="${esc(k)}"><span class="cfi">📁</span><input type="text" class="cfedn" value="${esc(k)}" maxlength="40" placeholder="フォルダの名前">${shSel('cfeds',sh)}<span class="grow"></span>
+      ${n?'':`<button class="btn small danger" data-cfeddel="1">消す</button>`}<button class="btn small" data-cfedno="1">やめる</button><button class="btn small primary" data-cfedgo="1">保存する</button></div>`;
     return `<div class="cfold${sh?' sh':''}" data-cfold="${esc(k)}">
-      <div class="cfh"><span class="cfi">📁</span><b>${esc(k)}</b><span class="note" style="margin:0">${rows?n+'個':''}</span>
+      <div class="cfh"><span class="cfi">📁</span><b>${esc(k)}</b>${mine?'<span class="cfown">この案件だけ</span>':''}<span class="note" style="margin:0">${rows?n+'個':''}</span>
         <span class="cfv ${sh?'on':''}">${sh?'業者・職人に見える':'社内だけ（業者には見えない）'}</span><span class="grow"></span>
-        ${ro||k===NOF?(k===NOF?'<span class="note" style="margin:0">設定で消したフォルダのファイル。「移す…」でほかのフォルダへ</span>':''):`<label class="btn small" style="cursor:pointer">＋ ファイルを入れる<input type="file" class="cfin" data-k="${esc(k)}" multiple hidden></label>`}</div>
+        ${mine&&!ro?`<button class="btn small" data-cfed="${esc(k)}">名前・見え方を変える</button>`:''}
+        ${ro||k===NOF?(k===NOF?'<span class="note" style="margin:0">消したフォルダのファイル。「移す…」でほかのフォルダへ</span>':''):`<label class="btn small" style="cursor:pointer">＋ ファイルを入れる<input type="file" class="cfin" data-k="${esc(k)}" multiple hidden></label>`}</div>
       ${n?`<table class="cft"><tbody>
         ${k==='見積書'&&est?`<tr><td>見積書のファイル<small class="tx">「見積・発注」の見積の段で付けたもの</small></td><td class="r">—</td><td>—</td><td>${md(c.estDate)||'—'}</td><td></td><td style="white-space:nowrap"><button class="btn small" data-estview="${c.id}">見る</button></td></tr>`:''}
         ${fs.map(r=>`<tr data-cf="${esc(r.id)}"><td>${ro?esc(r.name):`<input type="text" class="cfn" value="${esc(r.name)}">`}</td>
           <td class="r" style="width:80px">${fsize(r.size)||'—'}</td><td style="width:120px">${esc(r.who||'')}</td><td style="width:60px">${md(String(r.created_at||'').slice(0,10))}</td>
-          <td style="width:150px">${ro?'':`<select class="cfk" title="ほかのフォルダに移す"><option value="${esc(r.kind)}" selected>移す…</option>${FKINDS.filter(x=>x!==r.kind).map(x=>`<option value="${esc(x)}">→ ${esc(x)}</option>`).join('')}</select>`}</td>
+          <td style="width:150px">${ro?'':`<select class="cfk" title="ほかのフォルダに移す"><option value="${esc(r.kind)}" selected>移す…</option>${KS.filter(x=>x!==r.kind).map(x=>`<option value="${esc(x)}">→ ${esc(x)}</option>`).join('')}</select>`}</td>
           <td style="width:120px;white-space:nowrap"><button class="btn small" data-cfview="${esc(r.id)}">見る</button>${ro?'':` <button class="btn small danger" data-cfdel="${esc(r.id)}">外す</button>`}</td></tr>`).join('')}
         </tbody></table>`:`<div class="cfe">${ro?'まだありません':'まだありません。ここにファイルをドラッグ＆ドロップしても入ります'}</div>`}</div>`; };
+  const add=ro?'':(cfNew===c.id
+    ?`<div class="cfnew open" id="cfNewRow"><span class="cfi">📁</span><input type="text" class="cfnewn" maxlength="40" placeholder="フォルダの名前（例：管理会社とのやりとり）">${shSel('cfnews',false)}<span class="grow"></span><button class="btn small" data-cfnewno="1">やめる</button><button class="btn small primary" data-cfnewgo="1">作る</button></div>
+      <p class="note" style="margin:4px 0 8px">この案件だけに出るフォルダ。最初は「社内だけ」。業者・職人にも見せたいときだけ切り替える。</p>`
+    :`<button class="cfnew" data-cfnew="${esc(c.id)}"><b>＋ この案件にフォルダを作る</b><span class="grow"></span><span class="note" style="margin:0">全部の案件に出すフォルダは「設定 → ファイル・写真」（管理者）</span></button>`);
   return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">ファイル</h3>
       <span class="note" style="margin:0">${rows?(rows.length+(est?1:0))+'個':'読み込み中…'}</span><span class="note" style="margin:0" id="cfMsg">${cfBusy?`${cfBusy}個 送っている…`:''}</span><span class="grow"></span>
       <span class="note" style="margin:0">業者・職人に見えるかどうかは、フォルダで決まる（1個 20MB まで）</span></div>
-    ${FKINDS.concat(lost?[NOF]:[]).map(folder).join('')}
+    ${KS.concat(lost?[NOF]:[]).map(folder).join('')}
+    ${add}
     <p class="note" style="margin:8px 0 0">「業者・職人に見える」フォルダのファイルは、この案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。現地調査の写真は「写真」のタブに入れると、業者・職人も見られます。</p></div>`;
 }
+/* 案件だけのフォルダを保存する（作る・名前と見え方を変える・消す）。名前を変えたフォルダのファイルも一緒に移る */
+function cfFolderName(c,n,was){
+  if(!n){ toast('フォルダの名前を入れてください'); return false; }
+  if(n==='（フォルダなし）'||cfKinds(c).some(x=>x===n&&x!==was)){ toast(`「${n}」というフォルダはもうあります`); return false; }
+  return true;
+}
+function cfFolderSave(c,list,ren,msg){
+  if(!sb||!c)return; const cid=c.id;
+  sb.rpc('staff_save_case_folders',{p_case:cid,p_list:list,p_renames:ren||{}}).then(({data,error})=>{
+    if(error||data==null||data<0){ toast('保存できなかった'+(error?'：'+error.message:'')); return; }
+    const k='cases:'+cid, clean=recLast[k]===sig(c); c.folders=list; if(clean)recLast[k]=sig(c);   /* フォルダは専用の保存で書いた。案件の行を書き直さない */
+    cfNew=null; cfEd=null; loadCaseFiles(cid,true); render(); toast(msg); });
+}
+function cfFolderCreate(){
+  const c=DB.cases.find(x=>x.id===cfNew), row=document.getElementById('cfNewRow'); if(!c||!row)return;
+  const n=row.querySelector('.cfnewn').value.trim(), share=row.querySelector('.cfnews').value==='1';
+  if(!cfFolderName(c,n))return;
+  cfFolderSave(c,cfOwn(c).map(x=>({n:x.n,share:!!x.share})).concat([{n,share}]),{},`フォルダ「${n}」を作った（${share?'業者・職人に見える':'社内だけ'}）`);
+}
+function cfFolderEdit(del){
+  const c=cfEd&&DB.cases.find(x=>x.id===cfEd.cid), row=document.querySelector('[data-cfedrow]'); if(!c||!row)return;
+  const was=cfEd.n, L=cfOwn(c).map(x=>({n:x.n,share:!!x.share})), i=L.findIndex(x=>x.n===was); if(i<0)return;
+  if(del){ if(!confirm(`フォルダ「${was}」を消しますか？`))return; L.splice(i,1); cfFolderSave(c,L,{},`フォルダ「${was}」を消した`); return; }
+  const n=row.querySelector('.cfedn').value.trim(), share=row.querySelector('.cfeds').value==='1';
+  if(!cfFolderName(c,n,was))return;
+  const cnt=((CASEFL[c.id]||{}).rows||[]).filter(r=>r.kind===was).length;
+  if(share&&!L[i].share&&cnt&&!confirm(`「${n}」の ${cnt}個のファイルが、業者・職人に見えるようになります。よいですか？`))return;
+  L[i]={n,share}; cfFolderSave(c,L,n!==was?{[was]:n}:{},'フォルダを直した');
+}
 async function cfAdd(files,kind){
-  const cid=cpCase; files=Array.from(files||[]); if(!files.length||!cid||!sb||FKINDS.indexOf(kind)<0)return;
+  const cid=cpCase, cc=DB.cases.find(x=>x.id===cid); files=Array.from(files||[]); if(!files.length||!cid||!sb||cfKinds(cc).indexOf(kind)<0)return;
   let n=0;
   for(const f of files){
     if(f.size>20*1024*1024){ toast(`「${f.name}」は大きすぎる（20MBまで）`); continue; }
@@ -6062,16 +6110,16 @@ async function cfAdd(files,kind){
     try{ const ext=((f.name.split('.').length>1?f.name.split('.').pop():'')||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
       const path=`staff/${cid}/files/${Date.now()}-${Math.random().toString(36).slice(2,6)}.${ext}`;
       const {error}=await sb.storage.from('reports').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false}); if(error)throw error;
-      const {data,error:e2}=await sb.rpc('staff_add_file',{p_case:cid,p_kind:kind,p_name:f.name,p_path:path,p_size:f.size,p_share:FSHARE.indexOf(kind)>=0,p_mime:f.type||''}); if(e2||!data)throw (e2||new Error('登録できなかった'));
+      const {data,error:e2}=await sb.rpc('staff_add_file',{p_case:cid,p_kind:kind,p_name:f.name,p_path:path,p_size:f.size,p_share:cfShare(cc,kind),p_mime:f.type||''}); if(e2||!data)throw (e2||new Error('登録できなかった'));
       n++;
     }catch(e){ toast(`「${f.name}」を入れられなかった：${(e&&e.message)||e}`); alog('file up ERR',(e&&e.message)||e); }
     cfBusy--;
   }
-  loadCaseFiles(cid,true); if(n)toast(`「${kind}」に ${n}個 入れた${FSHARE.indexOf(kind)>=0?'（業者・職人に見える）':'（社内だけ）'}`);
+  loadCaseFiles(cid,true); if(n)toast(`「${kind}」に ${n}個 入れた${cfShare(cc,kind)?'（業者・職人に見える）':'（社内だけ）'}`);
 }
 function cfSet(id,patch){
   const cid=cpCase, r=((CASEFL[cid]||{}).rows||[]).find(x=>x.id===id); if(!r||!sb)return;
-  const n=Object.assign({},r,patch); n.share=FSHARE.indexOf(n.kind)>=0;
+  const n=Object.assign({},r,patch); n.share=cfShare(DB.cases.find(x=>x.id===cid),n.kind);
   if(patch.kind&&patch.kind!==r.kind&&n.share&&!r.share&&!confirm(`「${r.name}」を「${n.kind}」に移すと、業者・職人に見えるようになります。移しますか？`)){ render(); return; }
   Object.assign(r,n); render();
   sb.rpc('staff_set_file',{p_id:id,p_kind:n.kind,p_name:n.name,p_share:n.share}).then(({data,error})=>{ if(error||!data)toast('直せなかった'); loadCaseFiles(cid,true); });
@@ -7361,6 +7409,12 @@ document.addEventListener('click',e=>{
   const phc=e.target.closest('[data-phcat]'); if(phc){ const [cid,k]=phc.dataset.phcat.split('|'); showCasePhotos(cid,k); return; }
   const pht=e.target.closest('[data-phtab]'); if(pht&&PHV){ showCasePhotos(PHV.cid,pht.dataset.phtab); return; }
   const phz=e.target.closest('[data-phzip]'); if(phz){ zipCasePhotos(phz.dataset.phzip); return; }
+  { const b=e.target.closest('[data-cfnew],[data-cfnewno],[data-cfnewgo],[data-cfed],[data-cfedno],[data-cfedgo],[data-cfeddel]'); if(b){ const d=b.dataset;
+      if(d.cfnew){ cfNew=d.cfnew; cfEd=null; render(); const i=document.querySelector('#cfNewRow .cfnewn'); if(i)i.focus(); }
+      else if(d.cfnewno){ cfNew=null; render(); } else if(d.cfnewgo)cfFolderCreate();
+      else if(d.cfed){ cfEd={cid:cpCase,n:d.cfed}; cfNew=null; render(); const i=document.querySelector('[data-cfedrow] .cfedn'); if(i)i.focus(); }
+      else if(d.cfedno){ cfEd=null; render(); } else if(d.cfedgo)cfFolderEdit(false); else if(d.cfeddel)cfFolderEdit(true);
+      return; } }
   { const cv=e.target.closest('[data-cfview]'); if(cv){ cfView(cv.dataset.cfview); return; }
     const cd=e.target.closest('[data-cfdel]'); if(cd&&sb){ if(!confirm('このファイルを外しますか？（元に戻せません）'))return; const cid=cpCase;
       sb.rpc('staff_del_file',{p_id:cd.dataset.cfdel}).then(async({data})=>{ if(data){ await sb.storage.from('reports').remove([data]); toast('ファイルを外した'); } else toast('外せなかった'); loadCaseFiles(cid,true); }); return; } }
