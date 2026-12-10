@@ -160,7 +160,7 @@ table.plist tr.mine td{font-weight:700}
 }
 </style>
 </head>
-<body><div style="position:sticky;top:0;z-index:999;background:#B4261A;color:#fff;font-weight:900;text-align:center;padding:6px 8px;font-size:14px;letter-spacing:.05em">テスト用（本番とは別のデータです。自由に入れて・消して大丈夫）</div>
+<body><div id="testBar" style="position:relative;background:#B4261A;color:#fff;font-weight:900;text-align:center;padding:8px 8px;font-size:15px;letter-spacing:.05em">テスト用の台帳です（練習用。本番とは別のデータです。自由に入れて・消して大丈夫）</div><div aria-hidden="true" style="position:fixed;inset:0;border:5px solid #B4261A;pointer-events:none;z-index:2147483001"></div><div aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:2147482999;opacity:.07;background-image:url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='160'><text x='20' y='100' transform='rotate(-20 130 80)' font-size='34' font-weight='900' fill='%23B4261A' font-family='sans-serif'>テスト用</text></svg>&quot;);background-repeat:repeat"></div>
 <a class="back no-print" id="back" hidden>← 発注の一覧へ</a>
 <div class="sheet" id="sheet">読み込み中…</div>
 <script>
@@ -178,7 +178,7 @@ let O=null;
 // 2ページ目：同じ現場の全工程（区分と日付だけ。他社名・金額は出さない）。order_view が procs を返さない間は何も出さない
 const GANTT_MAX=45;   // これより長い期間は横棒をやめて一覧だけにする
 function schedule(O){
-  const ps=(O.procs||[]).map(p=>({kind:p.kind||'（区分なし）',s:(p.start_date||'').slice(0,10),e:(p.end_date||p.start_date||'').slice(0,10),prog:p.prog||'',mine:!!p.mine,naiyo:(p.naiyo||'').trim(),items:(p.items||[]).filter(Boolean)}));
+  const ps=(O.procs||[]).map(p=>({kind:p.kind||'（区分なし）',s:(p.start_date||'').slice(0,10),e:(p.end_date||p.start_date||'').slice(0,10),prog:p.prog||'',who:(p.who||'').trim(),mine:!!p.mine,naiyo:(p.naiyo||'').trim(),items:(p.items||[]).filter(Boolean)}));
   if(!ps.length) return '';
   // 区分ごとの工事内容：発注の「内容」＋同じ区分の明細の名称（多いときは先頭だけ）
   const ITEM_MAX=14;
@@ -195,7 +195,7 @@ function schedule(O){
     if(days.length<=GANTT_MAX){
       const cls=x=>'d'+(x.w===0||x.w===6?' we':'')+(x.k===plan?' plan':'');
       gantt=`<div class="gwrap"><table class="gantt"><thead><tr><th class="kc">工程</th><th class="nc">工事内容</th>${days.map((x,i)=>`<th class="${cls(x)}">${i===0||x.d===1?x.m+'/':''}${x.d}<br>${WD[x.w]}</th>`).join('')}</tr></thead><tbody>
-        ${ps.map(p=>`<tr class="${p.mine?'mine':''}"><td class="kc">${esc(p.kind)}${p.mine?' ★':''}<small>${p.s?(p.s===p.e?sd(p.s):nd(p.s)+'〜'+nd(p.e)):'日程未定'}${p.prog?'・'+esc(p.prog):''}</small></td><td class="nc">${cont(p)}</td>${days.map(x=>`<td class="${cls(x)}${p.s&&x.k>=p.s&&x.k<=p.e?' on':''}"></td>`).join('')}</tr>`).join('')}
+        ${ps.map(p=>`<tr class="${p.mine?'mine':''}"><td class="kc">${esc(p.kind)}${p.mine?' ★':''}${p.who?`<small style="font-weight:700">${esc(p.who)}</small>`:''}<small>${p.s?(p.s===p.e?sd(p.s):nd(p.s)+'〜'+nd(p.e)):'日程未定'}${p.prog?'・'+esc(p.prog):''}</small></td><td class="nc">${cont(p)}</td>${days.map(x=>`<td class="${cls(x)}${p.s&&x.k>=p.s&&x.k<=p.e?' on':''}"></td>`).join('')}</tr>`).join('')}
       </tbody></table></div>
       <div class="legend"><span><i class="m"></i>今回の発注（★）</span><span><i></i>ほかの工程</span>${plan?'<span><i class="p"></i>完了予定日</span>':''}</div>`;
     }
@@ -204,7 +204,7 @@ function schedule(O){
     <div class="hd2"><h2>工程表</h2><div class="meta">${esc(O.prop||'')}　／　発注No. ${esc(O.order_no||'—')}</div></div>
     <div class="lead2">この現場の全体の工程です。★が今回お願いする工程です。${plan?`完了予定日：<b>${md(plan)}</b>`:''}</div>
     ${gantt||`<table class="plist"><thead><tr><th>工程</th><th>工事内容</th><th>開始</th><th>終了</th><th class="c">日数</th><th>状況</th></tr></thead><tbody>
-      ${ps.map(p=>`<tr class="${p.mine?'mine':''}"><td>${esc(p.kind)}${p.mine?' ★':''}</td><td style="font-weight:400">${cont(p)}</td><td>${p.s?sd(p.s):'未定'}</td><td>${p.s?sd(p.e):''}</td>
+      ${ps.map(p=>`<tr class="${p.mine?'mine':''}"><td>${esc(p.kind)}${p.mine?' ★':''}${p.who?'<br><small>'+esc(p.who)+'</small>':''}</td><td style="font-weight:400">${cont(p)}</td><td>${p.s?sd(p.s):'未定'}</td><td>${p.s?sd(p.e):''}</td>
         <td class="c">${p.s?Math.round((new Date(p.e)-new Date(p.s))/864e5)+1:''}</td><td>${esc(p.prog)}</td></tr>`).join('')}
     </tbody></table>`}</div>`;
 }
@@ -213,42 +213,51 @@ async function load(){
   if(!token){ el.innerHTML='<div class="err">このページは発注元から送られた専用のリンクで開いてください。</div>'; return; }
   const {data,error}=await sb.rpc('order_view',{p_token:token});
   if(error||!data||!data.length){ el.innerHTML='<div class="err">発注書が見つかりません。リンクを確認してください。</div>'; return; }
-  O=data[0]; const ls=O.lines||[];
+  O=data[0];
+  try{ const r=await sb.rpc('order_staff',{p_token:token}); const s=(r&&r.data)||{}; O.rep=s.rep||''; O.mgr=s.mgr||''; O.after=!!s.after; if(O.after)document.title='アフター対応依頼'; }catch(e){}   /* この現場の担当（営業担当・施工管理） */
+  const all=O.lines||[], ls=all.filter(l=>!l.np), others=all.filter(l=>l.np);   /* ls＝この発注の明細（金額あり）／others＝この現場のほかの工事（検査の発注書に、金額なしで載る） */
+  const NP=!ls.length&&(others.length>0||/検査/.test(O.kind||''));   /* 金額を載せない発注書（社内の検査） */
+  /* この現場の全体の工事（検査の発注書に載せる。金額なし・業者の名前つき） */
+  const worksTable=()=>`<table class="lines"><thead><tr><th>区分</th><th>業者</th><th>場所</th><th>内容（この現場の全体の工事）</th><th class="r">数量</th><th class="c">単位</th></tr></thead><tbody>
+      ${others.map(l=>`<tr><td>${esc(l.kind||'')}</td><td>${esc(l.who||'')}</td><td>${esc(l.spec||'')}</td><td>${esc(l.name)}${l.memo?`<div class="sub">${esc(l.memo)}</div>`:''}</td><td class="r">${+l.qty||0}</td><td class="c">${esc(l.unit||'式')}</td></tr>`).join('')||'<tr><td colspan="6">（明細はまだありません。工程表をご覧ください）</td></tr>'}
+    </tbody></table>`;
   const amt=l=>Math.round((+l.qty||0)*(+l.price||0));
   const taxable=O.taxable!==false;   // 発注先が免税事業者なら消費税を足さない
   const sub=ls.reduce((a,l)=>a+amt(l),0), tax=taxable?Math.round(sub*0.1):0;
   const acc=O.st==='承諾'||O.st==='完了'||O.st==='請求済';
   const accAt=O.accepted_at?new Date(O.accepted_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   const term=md(O.start_date)+(O.end_date&&O.end_date!==O.start_date?` 〜 ${md(O.end_date)}`:'');
-  const info=[['現場',O.prop],['工期',O.start_date?term:''],['住所',O.addr],['回答期限',O.due?md(O.due):''],['工事区分',O.kind],['依頼元',O.client],['鍵情報',O.key_info]].filter(r=>r[1]);
+  const info=[['現場',O.prop],['工期',O.start_date?term:''],['住所',O.addr],['回答期限',O.due?md(O.due):''],['工事区分',O.kind],['依頼元',O.client],['営業担当',O.rep],['施工管理',O.mgr],['鍵情報',O.key_info]].filter(r=>r[1]);
   document.title=['発注書',O.order_no,O.prop].filter(Boolean).join('_');   // PDF 保存時のファイル名になる
-  el.innerHTML=`<div class="top"><h1>発注書</h1><div class="no"><span class="k">発注No.</span><b>${esc(O.order_no||'—')}</b></div></div>
+  el.innerHTML=`<div class="top"><h1>${O.after?'アフター対応依頼':'発注書'}</h1><div class="no"><span class="k">発注No.</span><b>${esc(O.order_no||'—')}</b></div></div>
     <div class="party">
-      <div><div class="to">${esc(O.who)} 様</div><div class="lead">下記のとおり発注いたします。</div></div>
+      <div><div class="to">${esc(O.who)} 様</div><div class="lead">${NP?'下記の現場の検査をお願いいたします。この現場の全体の工事は、下の一覧のとおりです。':'下記のとおり発注いたします。'+(others.length?'この現場の全体の工事は、下の一覧のとおりです。':'')}</div></div>
       <div class="from"><div class="k">発注元</div><b>アンドワークス株式会社</b><br>東京都江戸川区</div>
     </div>
     <div class="band">
-      <div class="amount"><span class="k">発注金額 <small>${taxable?'（税込）':'（消費税なし）'}</small></span><span class="v">${yen(sub+tax)}</span></div>
+      ${NP?`<div class="amount"><span class="k">ご依頼</span><span class="v" style="font-size:20px">${esc(O.kind||'検査')}</span></div>`:`<div class="amount"><span class="k">発注金額 <small>${taxable?'（税込）':'（消費税なし）'}</small></span><span class="v">${yen(sub+tax)}</span></div>`}
       <div class="info">${info.map(r=>`<div class="kv${r[0]==='鍵情報'?' wide':''}"><div class="k">${r[0]}</div><div class="v">${esc(r[1])}</div></div>`).join('')}</div>
     </div>
     ${O.naiyo||O.memo?`<div class="notes">${O.naiyo?`<div class="box"><div class="k">工事内容</div><div class="memo">${esc(O.naiyo)}</div></div>`:''}${O.memo?`<div class="box"><div class="k">備考</div><div class="memo">${esc(O.memo)}</div></div>`:''}</div>`:''}
-    <table class="lines"><thead><tr><th>場所</th><th>内容</th><th class="r">数量</th><th class="c">単位</th><th class="r">単価</th><th class="r">金額</th></tr></thead><tbody>
+    ${NP?'':`<table class="lines"><thead><tr><th>場所</th><th>内容</th><th class="r">数量</th><th class="c">単位</th><th class="r">単価</th><th class="r">金額</th></tr></thead><tbody>
       ${ls.map(l=>`<tr class="${+l.qty>0?'':'cut'}"><td>${esc(l.spec||'')}</td><td>${esc(l.name)}${l.memo?`<div class="sub">${esc(l.memo)}</div>`:''}</td>
         <td class="r">${+l.qty||0}</td><td class="c">${esc(l.unit||'式')}</td><td class="r">${yen(l.price)}</td><td class="r">${yen(amt(l))}</td></tr>`).join('')||'<tr><td colspan="6">（明細なし）</td></tr>'}
-    </tbody></table>
+    </tbody></table>`}
+    ${NP?worksTable():''}
     <div class="foot">
       <div class="accept ${acc?'':'print-only'}"><div class="t">承諾欄</div>
         ${acc?`<div class="done">上記の内容を承諾しました。　承諾日時：${esc(accAt)}（オンラインで記録）</div>`
           :`<div>上記の内容を承諾します。</div><div class="f"><div>承諾日　　　　年　　　月　　　日</div><div class="name"><span>氏名（会社名）</span><span>印</span></div></div>`}
       </div>
-      <table class="tot"><tbody>
+      ${NP?'<div style="font-size:12px;color:#555;align-self:flex-end">この発注書に、金額は載りません。</div>':`<table class="tot"><tbody>
         ${taxable?`<tr><th>小計（税抜）</th><td class="r">${yen(sub)}</td></tr>
         <tr><th>消費税（10%）</th><td class="r">${yen(tax)}</td></tr>
         <tr class="sum"><th>合計（税込）</th><td class="r">${yen(sub+tax)}</td></tr>`
         :`<tr class="sum"><th>合計</th><td class="r">${yen(sub)}</td></tr>
         <tr><th colspan="2" style="font-weight:400;font-size:11px">免税事業者として、消費税を含まない金額で発注しています</th></tr>`}
-      </tbody></table>
+      </tbody></table>`}
     </div>
+    ${!NP&&others.length?'<div style="margin-top:18px;font-size:12px;color:#555">この現場の全体の工事（ご参考。金額は載せていません）</div>'+worksTable():''}
     ${schedule(O)}
     <div class="guide">この発注書の内容で承諾いただける場合は、下のお名前を入れて「承諾する」を押してください。承諾の日時が発注元に記録されます。</div>
     <div class="act">${acc?`<span class="ok">承諾済み　${esc(accAt)}</span>`
@@ -258,6 +267,25 @@ async function load(){
   if(b)b.onclick=async()=>{ b.disabled=true; const {error}=await sb.rpc('order_accept',{p_token:token,p_by:document.getElementById('by').value}); if(error){alert('承諾を記録できませんでした：'+error.message); b.disabled=false; return;} load(); };
 }
 load();
+/* ---- 新しい版のお知らせ：このページのファイルが置き換わったら（＝新しい版が出たら）、上に「新しい版があります［更新する］」と出す。
+   5分ごとと、画面に戻ってきたときに、このページの印（ETag など）だけを取りに行って比べる。中身は取りに行かない ---- */
+(function(){
+  let base=null, shown=false;
+  async function tag(){ try{ const r=await fetch(location.pathname+'?_='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r.ok)return null;
+    return r.headers.get('etag')||r.headers.get('last-modified')||r.headers.get('content-length'); }catch(e){ return null; } }
+  function show(){
+    const d=document.createElement('div'); d.id='newver';
+    d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;background:#7A4B00;color:#fff;font-size:14px;font-weight:700;padding:9px 14px;display:flex;gap:12px;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.25)';
+    d.innerHTML='<span>新しい版があります。「更新する」を押すと、新しい画面になります。</span><button type="button" style="border:0;border-radius:8px;background:#fff;color:#7A4B00;font-weight:800;font-size:14px;padding:6px 16px;cursor:pointer;font-family:inherit">更新する</button>';
+    d.querySelector('button').onclick=async()=>{ try{ if(typeof dbSaveNow==='function')await dbSaveNow(); }catch(e){} location.reload(); };
+    document.body.appendChild(d);
+  }
+  async function chk(){ if(shown)return; const t=await tag(); if(!t)return; if(base===null){ base=t; return; } if(t!==base){ shown=true; show(); } }
+  window.__verCheck=chk;
+  chk(); setInterval(chk,5*60*1000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden)chk(); });
+  window.addEventListener('focus',chk);
+})();
 </script>
 </body>
 </html>

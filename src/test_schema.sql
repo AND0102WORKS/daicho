@@ -43,7 +43,7 @@ create table if not exists vendors (            -- 発注先（職人・業者�
   org text not null default 'hq' references orgs(id),
   name text not null unique,
   full_name text default '',
-  type text default '外注',        -- 専属／外注／経費
+  type text default '外注',        -- 外注／経費（昔の「専属」は外注として扱う。予定を管理する人は sched の印）
   def_kind text default '',       -- 既定の工程区分
   inv text default '',            -- インボイス登録番号
   bank text default '',
@@ -65,7 +65,8 @@ create table if not exists prices (             -- 単価表
   alias text default '',          -- 別名（／区切り）
   kind text default '',
   unit text default '式',
-  price int default 0,
+  price int default 0,            -- 下代（業者への発注単価）
+  sell int default 0,             -- 販売単価（顧客へ）
   who text default '',            -- 既定の発注先
   client text default '',         -- 依頼元別単価（空＝共通）
   memo text default '',
@@ -107,6 +108,10 @@ create table if not exists cases (
 );
 alter table cases add column if not exists key_info text default '';
 alter table cases add column if not exists madori text default '';     -- 間取り（1R／1K／1DK／1LDK／2K／2DK／2LDK／3K以上）。検査のボリュームに使う
+alter table cases add column if not exists est_amt int default 0;        -- 見積金額（税抜）
+alter table cases add column if not exists est_date date;                -- 見積の提出日
+alter table cases add column if not exists est_file text default '';     -- 見積書のファイル（保存領域 reports の中の場所）
+alter table clients add column if not exists est_mode text default '';   -- 見積の作り方：''／依頼元の画面で作る／台帳で作る
 alter table vendors add column if not exists kinds text default '';    -- 担当できる区分（カンマ区切り。例：清掃,AW検査）。兼任できる。空なら既定の工程区分だけ
 create index if not exists cases_org_live on cases(org,live);
 create index if not exists cases_client on cases(client);
@@ -153,6 +158,8 @@ create table if not exists lines (               -- 明細
   updated_at timestamptz default now()
 );
 create index if not exists lines_case on lines(case_id);
+alter table lines add column if not exists cost_qty numeric;            -- 原価の数量（発注書に出る）。空なら qty と同じ。受注は数量×単価、発注は一式…と変えられる
+alter table lines add column if not exists cost_unit text default '';   -- 原価の単位。空なら unit と同じ
 
 create table if not exists orders (              -- 発注
   id text primary key,
@@ -361,10 +368,8 @@ create or replace function my_schedule(p_token text, p_from date, p_to date)
 returns table(proc_id text, case_id text, prop text, addr text, kind text, start_date date, end_date date, prog text, memo text, client text, key_info text)
 language sql security definer stable as $$
   select p.id, c.id, c.prop, c.addr, p.kind, p.start_date, p.end_date, p.prog, p.memo, c.client,
-    -- 鍵情報は作業日の前後だけ（開始の3日前〜終了の翌日。日本時間）。それ以外は案内だけ返す（URL が漏れたときの被害を小さく）
-    case when coalesce(c.key_info,'')='' then ''
-         when (now() at time zone 'Asia/Tokyo')::date between p.start_date-3 and coalesce(p.end_date,p.start_date)+1 then c.key_info
-         else '（作業日の3日前から表示されます）' end
+    -- 鍵情報は、その工程の業者にはいつでも見せる（2026-11-26 北村さんの指示。以前は作業日の3日前〜終了の翌日だけだった）。打診中の工程は下の条件で出ない
+    coalesce(c.key_info,'')
   from procs p join cases c on c.id=p.case_id join vendors v on v.name=p.who
   where v.token=p_token and v.active and coalesce(p.ask,'')<>'打診中'      -- 打診中は出さない（受けたら出る）
     and p.start_date<=p_to and coalesce(p.end_date,p.start_date)>=p_from   -- 期間に少しでも掛かる工程（前の週から続く工程も出す）
@@ -387,7 +392,7 @@ returns table(order_no text, who text, kind text, start_date date, end_date date
               prop text, addr text, client text, lines jsonb, plan date, procs jsonb, key_info text, taxable boolean)
 language sql security definer stable as $$
   select o.no, o.who, o.kind, o.start_date, o.end_date, o.due, o.naiyo, o.memo, o.st, o.accepted_at, c.prop, c.addr, c.client,
-    (select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',l.qty,'unit',l.unit,'price',l.price,'memo',l.memo) order by l.no) from lines l where l.order_id=o.id),
+    (select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'price',l.price,'memo',l.memo) order by l.no) from lines l where l.order_id=o.id),
     c.plan,
     (select jsonb_agg(jsonb_build_object('kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'prog',p.prog,
         'mine',(p.order_id=o.id or p.id=o.proc_id),
@@ -415,7 +420,7 @@ returns table(order_no text, order_token text, prop text, client text, kind text
               st text, accepted_at timestamptz, amount numeric, taxable boolean, sent timestamptz)
 language sql security definer stable as $$
   select o.no, o.token, c.prop, c.client, o.kind, o.start_date, o.end_date, o.due, o.st, o.accepted_at,
-    coalesce((select sum(round(coalesce(l.qty,0)*coalesce(l.price,0))) from lines l where l.order_id=o.id),0),
+    coalesce((select sum(round(coalesce(l.cost_qty,l.qty,0)*coalesce(l.price,0))) from lines l where l.order_id=o.id),0),
     coalesce(o.taxable,true), o.sent
   from vendors v join orders o on o.who=v.name join cases c on c.id=o.case_id
   where v.token=p_token and v.active and o.st in ('送付済','承諾','完了','請求済')
@@ -452,6 +457,37 @@ begin
   return coalesce(r,'ng');
 end $$;
 
+-- ---------- 業者ページ：工程に発注書をつなぐ（下書きの発注は工程に出さない） ----------
+create or replace function my_job_orders(p_token text)
+returns table(proc_id text, order_no text, order_token text, order_st text)
+language sql security definer stable as $$
+  select p.id, o.no, o.token, o.st
+  from vendors v join procs p on p.who=v.name join orders o on o.id=p.order_id and p.order_id<>''
+  where v.token=p_token and v.active and o.who=v.name $$;   -- 発注書の宛先が自分のものだけ（工程の業者を付け替えても、前の業者宛ての発注書は出さない）
+-- 打診に、その業者が受け持つ工事の内容（その区分の明細。検査は自社施工）を出す。金額は出さない
+create or replace function my_ask_items(p_token text)
+returns table(proc_id text, items jsonb)
+language sql security definer stable as $$
+  select p.id,
+    (select coalesce(jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit)) order by l.no, l.id),'[]'::jsonb)
+       from lines l where l.case_id=p.case_id and not l.cut and l.qty>0
+        and l.kind = case when p.kind in ('AW検査','検査') then '自社施工' else p.kind end)
+  from procs p join vendors v on v.name=p.who
+  where v.token=p_token and v.active and p.ask='打診中' $$;
+-- 業者ページ：案件の詳細（打診のときも見られる）。鍵情報・金額・ほかの業者の名前は出さない。写真は Edge Function case-photos（src/functions/）が期限つきリンクを返す
+create or replace function my_case_info(p_token text, p_proc text) returns jsonb
+language sql security definer stable as $$
+  select jsonb_build_object('prop',c.prop,'addr',c.addr,'client',c.client,
+    'madori',coalesce(nullif(c.madori,''), substring(coalesce(c.memo,'')||' '||coalesce(c.items,'')||' '||coalesce(c.prop,'') from '([1-4](?:SLDK|LDK|DK|K|R))')),
+    'plan',c.plan,'kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'ask',p.ask,
+    'items',(select coalesce(jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'memo',l.memo) order by l.no, l.id),'[]'::jsonb)
+       from lines l where l.case_id=c.id and not l.cut and l.qty>0
+        and l.kind = case when p.kind in ('AW検査','検査') then '自社施工' else p.kind end),
+    'procs',(select coalesce(jsonb_agg(jsonb_build_object('kind',q.kind,'start_date',q.start_date,'end_date',q.end_date,'prog',q.prog,'mine',q.id=p.id) order by q.start_date nulls last, q.id),'[]'::jsonb)
+       from procs q where q.case_id=c.id),
+    'photos',(select count(*) from photos f where f.case_id=c.id))
+  from vendors v join procs p on p.who=v.name join cases c on c.id=p.case_id
+  where v.token=p_token and v.active and p.id=p_proc $$;
 -- ---------- 業者ページ：検査の予定とボリューム ----------
 -- 検査（AW検査）の工程ごとに：間取り（無ければ発注内容・明細の文字から推測）、自社施工の明細の行数、
 -- 同じ現場の他の工程（区分・業者・完了報告の状態）、写真の枚数。業者ページで「大・中・小」と「検査に行ってよいか」を出す
@@ -644,7 +680,7 @@ exception when others then null; end $$;
 
 -- ---------- 仕上げ：security definer 関数の search_path 固定、anon に不要な実行権を外す ----------
 do $$ declare f text; begin
-  foreach f in array array['next_no(text,text)','my_role()','my_org()','audit_row()','my_schedule(text,date,date)','order_view(text)','order_accept(text,text)','proc_done(text,text,boolean)','my_vendor(text)','my_orders(text)','reset_vendor_token(text)','my_jobs(text,date,date)','my_inspections(text,date,date)','my_asks(text)','answer_ask(text,text,boolean)','close_period(text,int)','add_photos(text,text,text,text,jsonb)','my_photos(text,text)','del_my_photo(text,text)','case_photos(text)','staff_add_photos(text,text,text,jsonb)','staff_del_photo(text)','vendor_token_ok(text)','submit_report(text,text,date,text,int,text,jsonb)','cancel_report(text,text)','my_billing(text)','issue_invoice(text,text)','confirm_statement(text,text)'] loop
+  foreach f in array array['next_no(text,text)','my_role()','my_org()','audit_row()','my_schedule(text,date,date)','order_view(text)','order_accept(text,text)','proc_done(text,text,boolean)','my_vendor(text)','my_orders(text)','reset_vendor_token(text)','my_jobs(text,date,date)','my_inspections(text,date,date)','my_asks(text)','answer_ask(text,text,boolean)','my_job_orders(text)','my_ask_items(text)','my_case_info(text,text)','close_period(text,int)','add_photos(text,text,text,text,jsonb)','my_photos(text,text)','del_my_photo(text,text)','case_photos(text)','staff_add_photos(text,text,text,jsonb)','staff_del_photo(text)','vendor_token_ok(text)','submit_report(text,text,date,text,int,text,jsonb)','cancel_report(text,text)','my_billing(text)','issue_invoice(text,text)','confirm_statement(text,text)'] loop
     execute format('alter function %s set search_path = test, extensions', f);
   end loop; end $$;
 revoke execute on function next_no(text,text) from anon;
@@ -687,6 +723,1138 @@ drop policy if exists none_counters on counters; create policy none_counters on 
 
 revoke execute on function my_asks(text), answer_ask(text,text,boolean) from public;
 grant execute on function my_asks(text), answer_ask(text,text,boolean) to anon, authenticated;
+revoke execute on function my_job_orders(text) from public;
+grant execute on function my_job_orders(text) to anon, authenticated;
+revoke execute on function my_ask_items(text) from public;
+grant execute on function my_ask_items(text) to anon, authenticated;
+revoke execute on function my_case_info(text,text) from public;
+grant execute on function my_case_info(text,text) to anon, authenticated;
+
+-- ====================================================================
+-- 2026-11-26 業者・顧客を「番号」でつなぐ土台（第1・第2段階）。追加のみ。今ある列・データは変えない
+--  ・名前の列（who／client）はそのまま残し、横に番号の列（vendor_id／client_id）を足す
+--  ・保存のたびに、データベースが名前から番号を埋める（古い画面のままの人が保存しても番号が入る）
+--  ・マスタで名前を変えたら、番号でつながっている行の名前もデータベースが一緒に変える
+--    （完了報告・業者の請求書・写真・支払済み・入金の記録が、古い名前のまま取り残されない）
+--  いまは名前が正。お金の集計を番号で読むように切り替えるのは次の段階
+
+-- ---------- 1) 番号の列 ----------
+alter table procs    add column if not exists vendor_id text;
+alter table lines    add column if not exists vendor_id text;
+alter table orders   add column if not exists vendor_id text;
+alter table reports  add column if not exists vendor_id text;
+alter table invoices add column if not exists vendor_id text;
+alter table photos   add column if not exists vendor_id text;
+alter table prices   add column if not exists vendor_id text;
+alter table payments add column if not exists vendor_id text;
+alter table days_off add column if not exists vendor_id text;
+alter table cases    add column if not exists client_id text;
+alter table prices   add column if not exists client_id text;
+alter table receipts add column if not exists client_id text;
+alter table inbox    add column if not exists client_id text;
+-- 2026-12-04：依頼元から発注メールだけ届いた行（発注書はまだ）。人が先方の画面で発注書を保存して台帳に落とす
+alter table inbox    add column if not exists mail_only boolean not null default false;
+create index if not exists procs_vendor_id_idx   on procs(vendor_id);
+create index if not exists orders_vendor_id_idx  on orders(vendor_id);
+create index if not exists reports_vendor_id_idx on reports(vendor_id);
+create index if not exists cases_client_id_idx   on cases(client_id);
+
+-- ---------- 2) 保存のたびに、名前から番号を埋める ----------
+create or replace function link_vendor_id() returns trigger language plpgsql security definer set search_path = test, extensions as $$
+begin
+  if coalesce(new.who,'')='' then new.vendor_id := null;
+  else new.vendor_id := (select v.id from vendors v where v.name=new.who and v.org=new.org limit 1); end if;
+  return new;
+end $$;
+create or replace function link_client_id() returns trigger language plpgsql security definer set search_path = test, extensions as $$
+begin
+  if coalesce(new.client,'')='' then new.client_id := null;
+  else new.client_id := (select c.id from clients c where c.name=new.client and c.org=new.org limit 1); end if;
+  return new;
+end $$;
+do $$ declare t text; begin
+  foreach t in array array['procs','lines','orders','reports','invoices','photos','prices','payments','days_off'] loop
+    execute format('drop trigger if exists link_vendor_%1$s on %1$s; create trigger link_vendor_%1$s before insert or update on %1$s for each row execute function link_vendor_id();', t);
+  end loop;
+  foreach t in array array['cases','prices','receipts','inbox'] loop
+    execute format('drop trigger if exists link_client_%1$s on %1$s; create trigger link_client_%1$s before insert or update on %1$s for each row execute function link_client_id();', t);
+  end loop; end $$;
+
+-- ---------- 3) マスタの名前が変わったら、つながっている行を一緒に直す ----------
+-- 先に「番号でつながっている行」の名前を新しい名前にそろえ、次に「新しい名前の行」に番号を入れる
+-- （台帳は名前を変えるとき、工程などを先に新しい名前で保存し、そのあとマスタを保存する。その順でも番号が抜けないように）
+create or replace function vendor_renamed() returns trigger language plpgsql security definer set search_path = test, extensions as $$
+declare t text;
+begin
+  if tg_op='UPDATE' and new.name is distinct from old.name then
+    foreach t in array array['procs','lines','orders','reports','invoices','photos','prices'] loop
+      execute format('update %I set who=$1 where vendor_id=$2 and who is distinct from $1', t) using new.name, new.id;
+    end loop;
+    foreach t in array array['payments','days_off'] loop   -- 名前が主キーに入っている表：同じ月の行が既にあれば、そのままにする
+      begin execute format('update %I set who=$1 where vendor_id=$2 and who is distinct from $1', t) using new.name, new.id;
+      exception when unique_violation then null; end;
+    end loop;
+  end if;
+  foreach t in array array['procs','lines','orders','reports','invoices','photos','prices','payments','days_off'] loop
+    execute format('update %I set vendor_id=$2 where who=$1 and org=$3 and vendor_id is distinct from $2', t) using new.name, new.id, new.org;
+  end loop;
+  return null;
+end $$;
+create or replace function client_renamed() returns trigger language plpgsql security definer set search_path = test, extensions as $$
+declare t text;
+begin
+  if tg_op='UPDATE' and new.name is distinct from old.name then
+    foreach t in array array['cases','prices','inbox'] loop
+      execute format('update %I set client=$1 where client_id=$2 and client is distinct from $1', t) using new.name, new.id;
+    end loop;
+    begin update receipts set client=new.name where client_id=new.id and client is distinct from new.name;
+    exception when unique_violation then null; end;
+  end if;
+  foreach t in array array['cases','prices','receipts','inbox'] loop
+    execute format('update %I set client_id=$2 where client=$1 and org=$3 and client_id is distinct from $2', t) using new.name, new.id, new.org;
+  end loop;
+  return null;
+end $$;
+drop trigger if exists vendor_renamed on vendors;
+create trigger vendor_renamed after insert or update of name on vendors for each row execute function vendor_renamed();
+drop trigger if exists client_renamed on clients;
+create trigger client_renamed after insert or update of name on clients for each row execute function client_renamed();
+revoke execute on function link_vendor_id(), link_client_id(), vendor_renamed(), client_renamed() from public, anon, authenticated;
+
+-- ---------- 4) 今あるデータに番号を入れる ----------
+-- 番号を入れるだけの書き換えなので、変更履歴（audit）には残さない
+alter table cases disable trigger audit_cases; alter table procs disable trigger audit_procs;
+alter table lines disable trigger audit_lines; alter table orders disable trigger audit_orders;
+do $$ declare t text; begin
+  foreach t in array array['procs','lines','orders','reports','invoices','photos','prices','payments','days_off'] loop
+    execute format('update %1$s x set vendor_id=v.id from vendors v where v.name=x.who and v.org=x.org and x.vendor_id is distinct from v.id', t);
+  end loop;
+  foreach t in array array['cases','prices','receipts','inbox'] loop
+    execute format('update %1$s x set client_id=c.id from clients c where c.name=x.client and c.org=x.org and x.client_id is distinct from c.id', t);
+  end loop; end $$;
+alter table cases enable trigger audit_cases; alter table procs enable trigger audit_procs;
+alter table lines enable trigger audit_lines; alter table orders enable trigger audit_orders;
+
+-- ====================================================================
+-- 2026-11-26 試験運用の前の直し：発注書の鍵情報・下書きの発注書・承諾の取り消し（関数の置き換えとトリガの追加のみ）
+-- 1) 発注書ページ（鍵情報は日付で絞らない：同日の 20261126c で戻した）
+create or replace function order_view(p_token text)
+returns table(order_no text, who text, kind text, start_date date, end_date date, due date, naiyo text, memo text, st text, accepted_at timestamptz,
+              prop text, addr text, client text, lines jsonb, plan date, procs jsonb, key_info text, taxable boolean)
+language sql security definer stable set search_path = test, extensions as $$
+  select o.no, o.who, o.kind, o.start_date, o.end_date, o.due, o.naiyo, o.memo, o.st, o.accepted_at, c.prop, c.addr, c.client,
+    (select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'price',l.price,'memo',l.memo) order by l.no) from lines l where l.order_id=o.id),
+    c.plan,
+    (select jsonb_agg(jsonb_build_object('kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'prog',p.prog,
+        'mine',(p.order_id=o.id or p.id=o.proc_id),
+        'naiyo',(select o2.naiyo from orders o2 where o2.id=p.order_id and p.order_id<>''),
+        'items',(select jsonb_agg(trim(coalesce(l.spec,'')||' '||l.name) order by l.no, l.id) from lines l
+                 where l.case_id=p.case_id and l.kind=p.kind and p.kind<>'' and not l.cut and l.qty>0)
+      ) order by p.start_date nulls last, p.id) from procs p where p.case_id=o.case_id),
+    coalesce(c.key_info,''),   -- 鍵情報は日付で絞らない（2026-11-26 北村さんの指示）
+    coalesce(o.taxable,true)
+  from orders o join cases c on c.id=o.case_id where o.token=p_token
+    and not exists (select 1 from vendors v where v.name=o.who and not v.active) $$;
+-- 2) 業者ページ：下書きの発注書のリンクは渡さない（送る前の発注書を、業者ページから開けないように）
+create or replace function my_job_orders(p_token text)
+returns table(proc_id text, order_no text, order_token text, order_st text)
+language sql security definer stable set search_path = test, extensions as $$
+  select p.id, o.no, case when o.st='下書き' then null else o.token end, o.st
+  from vendors v join procs p on p.who=v.name join orders o on o.id=p.order_id and p.order_id<>''
+  where v.token=p_token and v.active and o.who=v.name $$;
+-- 3) 発注の状態が 下書き・送付済 に戻ったら、承諾の記録を消す（承諾後に中身を変えたとき、台帳が 送付済 に戻す）
+create or replace function order_unaccept() returns trigger language plpgsql set search_path = test, extensions as $$
+begin
+  if new.st in ('下書き','送付済') and old.st not in ('下書き','送付済') then new.accepted_at := null; new.accepted_by := ''; end if;
+  return new;
+end $$;
+drop trigger if exists order_unaccept on orders;
+create trigger order_unaccept before update on orders for each row execute function order_unaccept();
+revoke execute on function order_unaccept() from public, anon, authenticated;
+
+-- ====================================================================
+-- 2026-11-26 協力業者のメニュー：連絡先の欄と、業者ページの招待・利用の記録（追加のみ）
+alter table vendors add column if not exists contact text default '';        -- 担当者
+alter table vendors add column if not exists addr text default '';           -- 住所
+alter table vendors add column if not exists invited_at timestamptz;         -- 業者ページの案内を送った日時（台帳が入れる）
+alter table vendors add column if not exists seen_at timestamptz;            -- 業者が業者ページを最後に開いた日時（DB が入れる）
+alter table vendors add column if not exists first_seen_at timestamptz;      -- 最初に開いた日時
+-- 業者ページを開いたときに呼ぶ。1時間に1回だけ書く（開くたびに書くと、台帳の画面が何度も描き直される）
+create or replace function vendor_seen(p_token text) returns boolean language sql security definer set search_path = test, extensions as $$
+  update vendors set first_seen_at=coalesce(first_seen_at,now()), seen_at=now()
+   where token=p_token and active and (seen_at is null or seen_at<now()-interval '1 hour') returning true $$;
+revoke execute on function vendor_seen(text) from public;
+grant execute on function vendor_seen(text) to anon, authenticated;
+
+-- ====================================================================
+-- 2026-11-26 振込先は、経理の担当と管理者だけが見られる（北村さんの指示）
+--  ・人ごとに「経理の印」（profiles.fin）。初回ログイン前の人は public.role_presets.fin
+--  ・振込先は別の表 vendor_bank に置き、印のある人だけが読み書きできる（印が無ければ DB が1行も返さない）
+--  ・今 vendors.bank に入っている振込先は vendor_bank に写し、vendors.bank は空にする（置き場所が変わるだけ。消さない）
+create or replace function my_fin() returns boolean language sql stable security definer set search_path = test, extensions as $$
+  select coalesce((select fin from public.profiles where id = auth.uid()), false) $$;
+revoke execute on function my_fin() from public;
+grant execute on function my_fin() to anon, authenticated;
+
+create table if not exists vendor_bank (
+  vendor_id text primary key references vendors(id) on delete cascade,
+  org text not null default 'hq' references orgs(id),
+  bank text not null default '',
+  updated_at timestamptz default now()
+);
+alter table vendor_bank enable row level security;
+drop policy if exists sel_vendor_bank on vendor_bank; create policy sel_vendor_bank on vendor_bank for select using (my_fin() and (my_role()='hq' or org=my_org()));
+drop policy if exists ins_vendor_bank on vendor_bank; create policy ins_vendor_bank on vendor_bank for insert with check (my_fin() and (my_role()='hq' or (my_role()='staff' and org=my_org())));
+drop policy if exists upd_vendor_bank on vendor_bank; create policy upd_vendor_bank on vendor_bank for update using (my_fin() and (my_role()='hq' or (my_role()='staff' and org=my_org())));
+drop policy if exists del_vendor_bank on vendor_bank; create policy del_vendor_bank on vendor_bank for delete using (my_fin() and (my_role()='hq' or (my_role()='staff' and org=my_org())));
+revoke all on vendor_bank from anon;
+grant select, insert, update, delete on vendor_bank to authenticated;
+drop trigger if exists touch_vendor_bank on vendor_bank;
+create trigger touch_vendor_bank before update on vendor_bank for each row execute function touch_updated_at();
+
+-- 今ある振込先を写す
+insert into vendor_bank(vendor_id, org, bank) select id, org, bank from vendors where coalesce(bank,'')<>''
+  on conflict (vendor_id) do update set bank=excluded.bank;
+-- vendors.bank はいつも空にする（古い画面を開いたままの人が保存しても、振込先が vendors に戻らない）
+create or replace function vendors_no_bank() returns trigger language plpgsql set search_path = test, extensions as $$
+begin new.bank := ''; return new; end $$;
+drop trigger if exists vendors_no_bank on vendors;
+create trigger vendors_no_bank before insert or update on vendors for each row execute function vendors_no_bank();
+revoke execute on function vendors_no_bank() from public, anon, authenticated;
+update vendors set bank='' where coalesce(bank,'')<>'';
+
+-- 初回ログインのとき、登録（public.role_presets）の印も写す
+create or replace function handle_new_user() returns trigger language plpgsql security definer set search_path = test, extensions as $$
+declare p public.role_presets%rowtype;
+begin
+  select * into p from public.role_presets where lower(email)=lower(new.email);
+  if not found then return new; end if;
+  insert into profiles(id,email,name,org,role,fin)
+    values (new.id, new.email, coalesce(nullif(p.name,''), split_part(new.email,'@',1)), p.org, p.role, coalesce(p.fin,false))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+create or replace function ensure_profile() returns text language plpgsql security definer set search_path = test, extensions as $$
+declare p public.role_presets%rowtype; em text := lower(coalesce(auth.jwt()->>'email',''));
+begin
+  if auth.uid() is null or em='' then return 'none'; end if;
+  if exists (select 1 from public.profiles where id=auth.uid()) then return (select role from public.profiles where id=auth.uid()); end if;
+  select * into p from public.role_presets where lower(email)=em;
+  if not found then return 'none'; end if;
+  insert into profiles(id,email,name,org,role,fin) values (auth.uid(), em, coalesce(nullif(p.name,''), split_part(em,'@',1)), p.org, p.role, coalesce(p.fin,false)) on conflict (id) do nothing;
+  return p.role;
+end $$;
+
+-- ====================================================================
+-- 2026-11-27 顧客への請求書（台帳で作る）。作った時点の中身を写して固定する。番号は月ごとの連番（next_no の 'bill-YYYY-MM'）
+create table if not exists bills (
+  id text primary key default ('B'||substr(replace(gen_random_uuid()::text,'-',''),1,12)),
+  org text not null default 'hq' references orgs(id),
+  no text not null default '',       -- 請求書番号 R-2611-001
+  client text not null,              -- 顧客の名前（作った時点）
+  client_id text default '',
+  month text default '',             -- 締め月 '2026-11'
+  period_from date,
+  period_to date,
+  items jsonb default '[]',          -- 載せた案件の写し（case_id・完工日・物件・区分・税抜金額）
+  subtotal int default 0,            -- 税抜
+  tax int default 0,                 -- 請求書の合計に対して1回だけ計算
+  total int default 0,
+  issued_date date,
+  due_date date,                     -- 入金予定日
+  st text default '請求済',           -- 請求済／入金済／取消
+  paid_date date,
+  paid_amt int default 0,
+  memo text default '',
+  updated_at timestamptz default now()
+);
+create index if not exists bills_month on bills(org, month);
+alter table bills enable row level security;
+drop policy if exists sel_bills on bills; create policy sel_bills on bills for select using (my_role()='hq' or org=my_org());
+drop policy if exists ins_bills on bills; create policy ins_bills on bills for insert with check (my_role()='hq' or (my_role()='staff' and org=my_org()));
+drop policy if exists upd_bills on bills; create policy upd_bills on bills for update using (my_role()='hq' or (my_role()='staff' and org=my_org()));
+drop policy if exists del_bills on bills; create policy del_bills on bills for delete using (my_role()='hq' or (my_role()='staff' and org=my_org()));
+revoke all on bills from anon;
+grant select, insert, update, delete on bills to authenticated;
+drop trigger if exists touch_bills on bills;
+create trigger touch_bills before update on bills for each row execute function touch_updated_at();
+drop trigger if exists audit_bills on bills;
+create trigger audit_bills after insert or update or delete on bills for each row execute function audit_row();
+do $$ begin
+  if exists (select 1 from pg_publication where pubname='supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='bills') then
+    execute 'alter publication supabase_realtime add table bills';
+  end if; end $$;
+
+-- 2026-11-27 協力業者の支払日（業者ごと）：締めの月から pay_m か月後の pay_d 日（31＝月末）。空なら今までどおりサイトから決める
+alter table vendors add column if not exists pay_m int;
+alter table vendors add column if not exists pay_d int;
+
+-- 2026-11-27 設定の「利用者」：管理者が、台帳を使える人・役割・振込先を見られる印を画面から変えられる
+create or replace function staff_users() returns jsonb language sql stable security definer set search_path = test, extensions as $$
+  select case when my_role()<>'hq' then '[]'::jsonb else coalesce((select jsonb_agg(x order by (x->>'in') desc, x->>'email') from (
+      select jsonb_build_object('email',lower(p.email),'name',p.name,'role',p.role,'fin',p.fin,'in',true,'me',p.id=auth.uid()) x from public.profiles p
+      union all
+      select jsonb_build_object('email',lower(r.email),'name',r.name,'role',r.role,'fin',r.fin,'in',false,'me',false) from public.role_presets r
+        where not exists (select 1 from public.profiles p where lower(p.email)=lower(r.email))) q),'[]'::jsonb) end $$;
+create or replace function staff_user_save(p_email text, p_name text, p_role text, p_fin boolean) returns text
+language plpgsql security definer set search_path = test, extensions as $$
+declare em text := lower(trim(coalesce(p_email,''))); v_fin boolean := coalesce(p_fin,false) and p_role<>'none';
+begin
+  if my_role()<>'hq' then raise exception '管理者だけが変えられる'; end if;
+  if em='' or position('@' in em)=0 then raise exception 'メールアドレスを入れてください'; end if;
+  if p_role not in ('hq','staff','viewer','none') then raise exception '役割が正しくない'; end if;
+  if exists (select 1 from public.profiles where id=auth.uid() and lower(email)=em) and p_role<>'hq' then raise exception '自分の役割は下げられない'; end if;
+  update profiles set name=coalesce(nullif(trim(coalesce(p_name,'')),''),name), role=p_role, fin=v_fin where lower(email)=em;
+  update public.role_presets set name=trim(coalesce(p_name,'')), role=p_role, fin=v_fin where lower(email)=em;
+  if not found then insert into public.role_presets(email,name,org,role,fin) values (em,trim(coalesce(p_name,'')),my_org(),p_role,v_fin); end if;
+  return 'ok';
+end $$;
+revoke execute on function staff_users() from public, anon;
+revoke execute on function staff_user_save(text,text,text,boolean) from public, anon;
+grant execute on function staff_users() to authenticated;
+grant execute on function staff_user_save(text,text,text,boolean) to authenticated;
+
+-- 2026-11-27 顧客のページ：担当者・電話・住所、入金日（締めの月から pay_m か月後の pay_d 日。空ならサイトの日数）、発注書の備考テンプレート
+alter table clients add column if not exists contact text default '';
+alter table clients add column if not exists phone text default '';
+alter table clients add column if not exists addr text default '';
+alter table clients add column if not exists pay_m int;
+alter table clients add column if not exists pay_d int;
+alter table clients add column if not exists tpls jsonb default '[]';   -- [{id,title,body,always}]
+alter table clients add column if not exists read_rule jsonb;   -- 発注書の読み方：{cols:{見出しの文字:種類},note:指示メモ,at}。足すだけ
+
+-- 2026-11-27 発注を業者に知らせる（携帯の通知・メール）
+--  ・vendor_push：業者ページで「通知を受け取る」を押した端末。書き込みは業者のリンク（vendors.token）で確かめる関数だけ
+--  ・notify_log：知らせた記録（送るのは Edge Function notify-order。鍵は Supabase 側の環境変数だけ）
+create table if not exists vendor_push (
+  id bigserial primary key,
+  org text not null default 'hq' references orgs(id),
+  vendor_id text not null references vendors(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null default '',
+  auth text not null default '',
+  ua text default '',
+  created_at timestamptz default now()
+);
+create index if not exists vendor_push_vendor on vendor_push(vendor_id);
+alter table vendor_push enable row level security;
+drop policy if exists sel_vendor_push on vendor_push; create policy sel_vendor_push on vendor_push for select using (my_role()='hq' or org=my_org());
+revoke all on vendor_push from anon, authenticated;
+grant select (id, org, vendor_id, created_at) on vendor_push to authenticated;   -- 台帳は台数だけ見る（端末の宛先や鍵は見せない）
+
+create or replace function push_subscribe(p_token text, p_endpoint text, p_p256dh text, p_auth text, p_ua text) returns boolean
+language plpgsql security definer set search_path = test, extensions as $$
+declare v vendors%rowtype;
+begin
+  select * into v from vendors where token = p_token and active limit 1;
+  if not found or coalesce(p_endpoint,'') !~ '^https://' or length(p_endpoint) > 1000 or coalesce(p_p256dh,'')='' or coalesce(p_auth,'')='' then return false; end if;
+  insert into vendor_push(org, vendor_id, endpoint, p256dh, auth, ua) values (v.org, v.id, p_endpoint, p_p256dh, p_auth, left(coalesce(p_ua,''),200))
+    on conflict (endpoint) do update set vendor_id=excluded.vendor_id, org=excluded.org, p256dh=excluded.p256dh, auth=excluded.auth, ua=excluded.ua;
+  -- 1業者 10台まで（古い端末から外す）
+  delete from vendor_push where vendor_id=v.id and id not in (select id from vendor_push where vendor_id=v.id order by created_at desc, id desc limit 10);
+  return true;
+end $$;
+create or replace function push_unsubscribe(p_token text, p_endpoint text) returns boolean
+language sql security definer set search_path = test, extensions as $$
+  delete from vendor_push p using vendors v where v.token = p_token and p.vendor_id = v.id and p.endpoint = p_endpoint returning true $$;
+revoke execute on function push_subscribe(text,text,text,text,text) from public;
+revoke execute on function push_unsubscribe(text,text) from public;
+grant execute on function push_subscribe(text,text,text,text,text) to anon, authenticated;
+grant execute on function push_unsubscribe(text,text) to anon, authenticated;
+
+create table if not exists notify_log (
+  id bigserial primary key,
+  org text not null default 'hq' references orgs(id),
+  order_id text default '',
+  vendor_id text default '',
+  kind text not null,               -- push／mail
+  ok boolean not null default false,
+  detail text default '',
+  at timestamptz default now()
+);
+create index if not exists notify_log_order on notify_log(order_id);
+alter table notify_log enable row level security;
+drop policy if exists sel_notify_log on notify_log; create policy sel_notify_log on notify_log for select using (my_role()='hq' or org=my_org());
+revoke all on notify_log from anon, authenticated;
+grant select on notify_log to authenticated;
+
+-- 通知を送るための鍵の置き場（Edge Function が service_role で読む。画面・ログインした人・ログイン無しの人からは読めない）
+create table if not exists app_secrets (name text primary key, value text not null default '', updated_at timestamptz default now());
+alter table app_secrets enable row level security;   -- 方針（policy）を1つも置かない＝service_role 以外は読み書きできない
+revoke all on app_secrets from anon, authenticated;
+
+-- 2026-11-27 業者ページの請求：出した請求書に支払予定日を出すため、my_billing が業者の支払日の決まり（site・pay_m・pay_d）も返す
+create or replace function my_billing(p_token text) returns jsonb
+language sql security definer stable as $$
+  select jsonb_build_object(
+    'vendor', jsonb_build_object('name',v.name,'full',v.full_name,'inv',v.inv,'taxable',coalesce(v.taxable,true),'close',v.close_day,'site',v.site,'pay_m',v.pay_m,'pay_d',v.pay_d),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('proc_id',r.proc_id,'prop',c.prop,'kind',p.kind,'done_date',r.done_date,
+                'base',r.base,'extra',r.extra,'extra_note',r.extra_note,'st',r.st,'reply',r.reply) order by r.done_date),'[]'::jsonb)
+              from reports r join procs p on p.id=r.proc_id join cases c on c.id=r.case_id where r.who=v.name and r.invoice_id=''),
+    'invoices', (select coalesce(jsonb_agg(to_jsonb(i)-'org' order by i.issued_at desc),'[]'::jsonb) from invoices i where i.who=v.name))
+  from vendors v where v.token=p_token and v.active $$;
+
+-- 2026-11-27 打診：知らせた記録に工程の id、業者ページの打診の内容から「名前も場所も空の明細」を外す
+alter table notify_log add column if not exists proc_id text default '';
+create or replace function my_ask_items(p_token text)
+returns table(proc_id text, items jsonb)
+language sql security definer stable as $$
+  select p.id,
+    (select coalesce(jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit)) order by l.no, l.id),'[]'::jsonb)
+       from lines l where l.case_id=p.case_id and not l.cut and l.qty>0 and btrim(coalesce(l.name,'')||coalesce(l.spec,''))<>''
+        and l.kind = case when p.kind in ('AW検査','検査') then '自社施工' else p.kind end)
+  from procs p join vendors v on v.name=p.who
+  where v.token=p_token and v.active and p.ask='打診中' $$;
+
+-- 2026-11-29 「専属」の括りを無くし、「予定を管理する」の印に置き換える。追加のみ（区分 type の列・中身はそのまま残す）
+--  sched＝true の人は、手配ボードにいつも出る・休みを入れられる。いま区分が「専属」の人には、最初から印を付ける
+alter table vendors add column if not exists sched boolean default false;
+update vendors set sched=true where type='専属' and sched is distinct from true;
+
+-- 2026-11-29 追加の発注書：同じ案件に、依頼元から2枚目・3枚目の発注書が届いたとき、その案件にくっつける。追加のみ
+--  recv＝最初の発注書（受注額を決める）。recv_add＝追加の発注書の番号（, 区切り）。金額は add_amt（追加受注）に足す
+alter table cases add column if not exists recv_add text default '';
+
+-- 2026-12-01 職人が、業者ページから来月の予定（休み）を出す。今月・締切後は「休みの希望」として出し、台帳で認める。追加のみ
+--  days_off.days＝決まった休み。note＝ひとこと。submitted_at＝本人が出した日時。req＝休みの希望（まだ認めていない日）。req_note／req_at
+alter table days_off add column if not exists note text default '';
+alter table days_off add column if not exists submitted_at timestamptz;
+alter table days_off add column if not exists req int[] default '{}';
+alter table days_off add column if not exists req_note text default '';
+alter table days_off add column if not exists req_at timestamptz;
+-- 業者ページ：自分の今月・来月の予定。「予定を管理する」印（vendors.sched）のある人だけが出せる
+create or replace function my_plan(p_token text) returns jsonb
+language plpgsql security definer stable set search_path = test, extensions as $$
+declare v vendors; td date := (now() at time zone 'Asia/Tokyo')::date; m0 text; m1 text;
+begin
+  select * into v from vendors where token=p_token and active;
+  if v.id is null then return null; end if;
+  m0 := to_char(td,'YYYY-MM'); m1 := to_char(date_trunc('month',td)+interval '1 month','YYYY-MM');
+  return jsonb_build_object('sched',coalesce(v.sched,false),'today',td,'months',
+    (select jsonb_agg(jsonb_build_object('month',mm,'days',coalesce(d.days,'{}'),'note',coalesce(d.note,''),'submitted_at',d.submitted_at,
+        'req',coalesce(d.req,'{}'),'req_note',coalesce(d.req_note,'')) order by mm)
+     from unnest(array[m0,m1]) mm left join days_off d on d.org=v.org and d.who=v.name and d.month=mm));
+end $$;
+-- 出す。来月の分は、15日まで（または初めて出すとき）はそのまま休みになる。それ以外（今月・締切後の直し）は「希望」になり、台帳で認めるまで休みにはならない
+create or replace function submit_plan(p_token text, p_month text, p_days int[], p_note text) returns jsonb
+language plpgsql security definer set search_path = test, extensions as $$
+declare v vendors; td date := (now() at time zone 'Asia/Tokyo')::date; m0 text; m1 text; cur days_off; dd int[]; rq int[]; last int; direct boolean;
+begin
+  select * into v from vendors where token=p_token and active;
+  if v.id is null then return jsonb_build_object('ok',false,'reason','bad_link'); end if;
+  if not coalesce(v.sched,false) then return jsonb_build_object('ok',false,'reason','not_sched'); end if;
+  m0 := to_char(td,'YYYY-MM'); m1 := to_char(date_trunc('month',td)+interval '1 month','YYYY-MM');
+  if p_month is null or p_month not in (m0,m1) then return jsonb_build_object('ok',false,'reason','bad_month'); end if;
+  last := extract(day from (to_date(p_month||'-01','YYYY-MM-DD')+interval '1 month'-interval '1 day'))::int;
+  select coalesce(array_agg(distinct x order by x),'{}') into dd from unnest(coalesce(p_days,'{}')) x where x between 1 and last;
+  select * into cur from days_off where org=v.org and who=v.name and month=p_month;
+  direct := p_month=m1 and (extract(day from td)<=15 or cur.submitted_at is null);
+  if direct then
+    insert into days_off(org,who,month,days,note,submitted_at,req,req_note,req_at)
+      values(v.org,v.name,p_month,dd,left(coalesce(p_note,''),200),now(),'{}','',null)
+    on conflict (org,who,month) do update set days=excluded.days, note=excluded.note, submitted_at=now(), req='{}', req_note='', req_at=null;
+    return jsonb_build_object('ok',true,'mode','saved','n',cardinality(dd));
+  end if;
+  -- 希望：いまの休みに無い日だけ。今月は、今日から先の日だけ
+  select coalesce(array_agg(x order by x),'{}') into rq from unnest(dd) x
+    where not (x = any(coalesce(cur.days,'{}'))) and (p_month<>m0 or x>=extract(day from td)::int);
+  insert into days_off(org,who,month,days,req,req_note,req_at)
+    values(v.org,v.name,p_month,'{}',rq,left(coalesce(p_note,''),200),now())
+  on conflict (org,who,month) do update set req=excluded.req, req_note=excluded.req_note, req_at=now();
+  return jsonb_build_object('ok',true,'mode','request','n',cardinality(rq));
+end $$;
+revoke execute on function my_plan(text) from public;
+revoke execute on function submit_plan(text,text,int[],text) from public;
+grant execute on function my_plan(text) to anon, authenticated;
+grant execute on function submit_plan(text,text,int[],text) to anon, authenticated;
+
+-- 2026-12-02 職種（工程の区分）を、会社ごとに設定で変えられるようにする（settings の kinds＝[{n:名前,k:役目,c:色}]）。追加のみ
+--  業者ページ用の関数は、区分を「名前」ではなく「役目」で見る（insp＝検査・own＝自社施工・survey＝現地調査）。
+--  設定がまだ無い会社は、今までの名前（AW検査・検査・自社施工・現地調査）のまま動く
+create or replace function kind_role(p_org text, p_kind text) returns text
+language sql stable security definer set search_path = test, extensions as $$
+  select coalesce(
+    (select nullif(x->>'k','') from settings s, jsonb_array_elements(case when jsonb_typeof(s.value)='array' then s.value else '[]'::jsonb end) x
+      where s.org=p_org and s.key='kinds' and x->>'n'=p_kind limit 1),
+    case p_kind when 'AW検査' then 'insp' when '検査' then 'insp' when '自社施工' then 'own' when '現地調査' then 'survey' when '清掃' then 'clean' when '鍵交換' then 'key' else '' end) $$;
+create or replace function kind_name(p_org text, p_role text) returns text
+language sql stable security definer set search_path = test, extensions as $$
+  select coalesce(
+    (select x->>'n' from settings s, jsonb_array_elements(case when jsonb_typeof(s.value)='array' then s.value else '[]'::jsonb end) x
+      where s.org=p_org and s.key='kinds' and x->>'k'=p_role limit 1),
+    case p_role when 'insp' then 'AW検査' when 'own' then '自社施工' when 'survey' then '現地調査' when 'clean' then '清掃' when 'key' then '鍵交換' else '' end) $$;
+revoke execute on function kind_role(text,text) from public, anon;
+revoke execute on function kind_name(text,text) from public, anon;
+grant execute on function kind_role(text,text) to authenticated;
+grant execute on function kind_name(text,text) to authenticated;
+-- 業者ページ：その会社の職種の一覧（名前と役目）。検査の表示・写真の区分の初期値に使う
+create or replace function my_kinds(p_token text) returns jsonb
+language sql stable security definer set search_path = test, extensions as $$
+  select coalesce((select case when jsonb_typeof(s.value)='array' then s.value end from settings s where s.org=v.org and s.key='kinds'),'[]'::jsonb)
+  from vendors v where v.token=p_token and v.active $$;
+revoke execute on function my_kinds(text) from public;
+grant execute on function my_kinds(text) to anon, authenticated;
+create or replace function my_ask_items(p_token text)
+returns table(proc_id text, items jsonb)
+language sql security definer stable set search_path = test, extensions as $$
+  select p.id,
+    (select coalesce(jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit)) order by l.no, l.id),'[]'::jsonb)
+       from lines l where l.case_id=p.case_id and not l.cut and l.qty>0 and btrim(coalesce(l.name,'')||coalesce(l.spec,''))<>''
+        and (case when test.kind_role(p.org,p.kind)='insp' then test.kind_role(p.org,l.kind)='insp' else l.kind=p.kind end))
+  from test.procs p join test.vendors v on v.name=p.who
+  where v.token=p_token and v.active and p.ask='打診中' $$;
+create or replace function my_case_info(p_token text, p_proc text) returns jsonb
+language sql security definer stable set search_path = test, extensions as $$
+  select jsonb_build_object('prop',c.prop,'addr',c.addr,'client',c.client,
+    'madori',coalesce(nullif(c.madori,''), substring(coalesce(c.memo,'')||' '||coalesce(c.items,'')||' '||coalesce(c.prop,'') from '([1-4](?:SLDK|LDK|DK|K|R))')),
+    'plan',c.plan,'kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'ask',p.ask,
+    'items',(select coalesce(jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'memo',l.memo) order by l.no, l.id),'[]'::jsonb)
+       from test.lines l where l.case_id=c.id and not l.cut and l.qty>0
+        and (case when test.kind_role(p.org,p.kind)='insp' then test.kind_role(p.org,l.kind)='insp' else l.kind=p.kind end)),
+    'procs',(select coalesce(jsonb_agg(jsonb_build_object('kind',q.kind,'start_date',q.start_date,'end_date',q.end_date,'prog',q.prog,'mine',q.id=p.id) order by q.start_date nulls last, q.id),'[]'::jsonb)
+       from test.procs q where q.case_id=c.id),
+    'photos',(select count(*) from test.photos f where f.case_id=c.id))
+  from test.vendors v join test.procs p on p.who=v.name join test.cases c on c.id=p.case_id
+  where v.token=p_token and v.active and p.id=p_proc $$;
+create or replace function my_inspections(p_token text, p_from date, p_to date)
+returns table(proc_id text, madori text, madori_guess boolean, self_lines int, works jsonb, photos int, cfg jsonb)
+language sql security definer stable set search_path = test, extensions as $$
+  select p.id,
+    coalesce(nullif(c.madori,''), substring(coalesce(c.memo,'')||' '||coalesce(c.items,'')||' '||coalesce(c.prop,'')||' '||
+      coalesce((select string_agg(l.name,' ') from test.lines l where l.case_id=c.id),'') from '([1-4](?:SLDK|LDK|DK|K|R))')),
+    coalesce(c.madori,'')='',
+    (select count(*)::int from test.lines l where l.case_id=c.id and l.kind=test.kind_name(c.org,'own') and coalesce(l.qty,0)>0),
+    (select coalesce(jsonb_agg(jsonb_build_object('kind',q.kind,'who',q.who,'prog',q.prog,
+        'report',(select r.st from test.reports r where r.proc_id=q.id)) order by q.start_date nulls last),'[]'::jsonb)
+      from test.procs q where q.case_id=c.id and q.id<>p.id and test.kind_role(q.org,q.kind) not in ('insp','survey')),
+    (select count(*)::int from test.photos f where f.case_id=c.id),
+    (select value from test.settings s where s.org=c.org and s.key='cfg')
+  from test.vendors v join test.procs p on p.who=v.name join test.cases c on c.id=p.case_id
+  where v.token=p_token and v.active and test.kind_role(p.org,p.kind)='insp'
+    and p.start_date<=p_to and coalesce(p.end_date,p.start_date)>=p_from $$;
+
+-- 2026-12-02 案件を立てる側：依頼元の一覧表・立会依頼から案件を立てるときに入れる項目。追加のみ
+--  prop_code＝依頼元の物件コード（日本財託の「コード」。あとから届く発注書と、このコードでくっつける）
+--  cancel_date＝解約日／out_date＝退去日（解約日と違うことがある）／meet_date・meet_time＝立会日・時刻
+--  meet_kind＝立会の種類（室内確認＝無人で現地調査／立会委託＝退去者と同席して立会）
+alter table cases add column if not exists prop_code text default '';
+alter table cases add column if not exists cancel_date date;
+alter table cases add column if not exists out_date date;
+alter table cases add column if not exists meet_date date;
+alter table cases add column if not exists meet_time text default '';
+alter table cases add column if not exists meet_kind text default '';
+create index if not exists cases_prop_code_idx on cases(prop_code) where prop_code<>'';
+
+-- 2026-12-02 検査（AW検査）の発注書：金額は載せず、その現場の全体の工事（全部の明細）が分かるようにする（北村さんの指示）
+--  order_view：発注の区分が「検査」の役目のときは、その案件の全部の明細を、単価なし（np=true）・区分つきで返す。ほかの発注は今までどおり
+create or replace function order_view(p_token text)
+returns table(order_no text, who text, kind text, start_date date, end_date date, due date, naiyo text, memo text, st text, accepted_at timestamptz,
+              prop text, addr text, client text, lines jsonb, plan date, procs jsonb, key_info text, taxable boolean)
+language sql security definer stable set search_path = test, extensions as $$
+  select o.no, o.who, o.kind, o.start_date, o.end_date, o.due, o.naiyo, o.memo, o.st, o.accepted_at, c.prop, c.addr, c.client,
+    case when test.kind_role(o.org,o.kind)='insp' then
+      (select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',l.qty,'unit',l.unit,'memo',l.memo,'kind',l.kind,'np',true) order by l.no, l.id)
+         from lines l where l.case_id=o.case_id and not l.cut and coalesce(l.qty,0)>0 and btrim(coalesce(l.name,'')||coalesce(l.spec,''))<>'')
+    else
+      (select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'price',l.price,'memo',l.memo) order by l.no) from lines l where l.order_id=o.id)
+    end,
+    c.plan,
+    (select jsonb_agg(jsonb_build_object('kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'prog',p.prog,
+        'mine',(p.order_id=o.id or p.id=o.proc_id),
+        'naiyo',(select o2.naiyo from orders o2 where o2.id=p.order_id and p.order_id<>''),
+        'items',(select jsonb_agg(trim(coalesce(l.spec,'')||' '||l.name) order by l.no, l.id) from lines l
+                 where l.case_id=p.case_id and l.kind=p.kind and p.kind<>'' and not l.cut and l.qty>0)
+      ) order by p.start_date nulls last, p.id) from procs p where p.case_id=o.case_id),
+    coalesce(c.key_info,''),
+    coalesce(o.taxable,true)
+  from orders o join cases c on c.id=o.case_id where o.token=p_token
+    and not exists (select 1 from vendors v where v.name=o.who and not v.active) $$;
+
+-- 2026-12-02b 検査の発注書：社内の検査＝金額なし／検査を外注するとき＝金額の明細つき（北村さんの指示）
+--  order_view：検査の発注は、その発注に付いた明細（金額あり）に続けて、その現場のほかの明細を、単価なし（np=true）・区分と業者の名前つきで返す。
+--  工程にも業者の名前を付ける（検査の人は、誰がどの工事をしたかを見て回るため）。ほかの発注書には、今までどおり他社の名前は出さない
+create or replace function order_view(p_token text)
+returns table(order_no text, who text, kind text, start_date date, end_date date, due date, naiyo text, memo text, st text, accepted_at timestamptz,
+              prop text, addr text, client text, lines jsonb, plan date, procs jsonb, key_info text, taxable boolean)
+language sql security definer stable set search_path = test, extensions as $$
+  select o.no, o.who, o.kind, o.start_date, o.end_date, o.due, o.naiyo, o.memo, o.st, o.accepted_at, c.prop, c.addr, c.client,
+    nullif(
+      coalesce((select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'price',l.price,'memo',l.memo) order by l.no) from lines l where l.order_id=o.id),'[]'::jsonb)
+      || case when test.kind_role(o.org,o.kind)='insp' then
+        coalesce((select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',l.qty,'unit',l.unit,'memo',l.memo,'kind',l.kind,'np',true,
+            'who',coalesce(nullif(l.who,''),(select string_agg(distinct p.who,'・') from procs p where p.case_id=l.case_id and p.kind=l.kind and l.kind<>'' and coalesce(p.who,'')<>''))) order by l.no, l.id)
+           from lines l where l.case_id=o.case_id and l.order_id is distinct from o.id and not l.cut and coalesce(l.qty,0)>0 and btrim(coalesce(l.name,'')||coalesce(l.spec,''))<>''),'[]'::jsonb)
+        else '[]'::jsonb end,
+      '[]'::jsonb),
+    c.plan,
+    (select jsonb_agg(jsonb_build_object('kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'prog',p.prog,
+        'who',case when test.kind_role(o.org,o.kind)='insp' then nullif(p.who,'') end,   -- ほかの業者の名前は、検査の発注書にだけ載せる（北村さんの指示）
+        'mine',(p.order_id=o.id or p.id=o.proc_id),
+        'naiyo',(select o2.naiyo from orders o2 where o2.id=p.order_id and p.order_id<>''),
+        'items',(select jsonb_agg(trim(coalesce(l.spec,'')||' '||l.name) order by l.no, l.id) from lines l
+                 where l.case_id=p.case_id and l.kind=p.kind and p.kind<>'' and not l.cut and l.qty>0)
+      ) order by p.start_date nulls last, p.id) from procs p where p.case_id=o.case_id),
+    coalesce(c.key_info,''),
+    coalesce(o.taxable,true)
+  from orders o join cases c on c.id=o.case_id where o.token=p_token
+    and not exists (select 1 from vendors v where v.name=o.who and not v.active) $$;
+
+-- 単価表：販売単価（顧客へ）の列。price は下代（業者への発注単価）
+alter table prices add column if not exists sell int default 0;
+
+-- 明細：実行予算の単価（見積のときに決めた原価）。空なら price と同じ。price は実際原価（業者への発注単価）
+alter table lines add column if not exists budget int;
+
+-- ---------- 案件のファイル（見積書・依頼元の発注書・図面・資料）。1案件に何個でも ----------
+-- 置き場は保存領域 reports の staff/<案件>/files/。読み書きは下の関数からだけ（表を直接は触らせない）。
+-- フォルダ（kind）ごとに、業者に見えるかどうかが決まる：図面・現場資料＝見える。見積書・依頼元の発注書・その他＝社内だけ。
+-- share はその写し。フォルダは設定で足す・消す・名前を変えられる（下の file_folder_share が、見えるかどうかを決める）。
+create table if not exists case_files (
+  id text primary key default ('CF'||substr(replace(gen_random_uuid()::text,'-',''),1,12)),
+  org text not null default 'hq' references orgs(id),
+  case_id text not null references cases(id) on delete cascade,
+  kind text not null default 'その他',
+  name text not null default '',
+  path text not null unique,
+  size bigint default 0,
+  mime text default '',
+  share boolean not null default false,
+  who text default '',
+  created_at timestamptz default now()
+);
+create index if not exists case_files_case on case_files(case_id);
+alter table case_files enable row level security;
+-- ---------- フォルダ（ファイル）と写真の区分を、設定で足す・消す・名前を変える ----------
+-- settings の file_folders＝[{n,share}]（share＝業者・職人に見えるフォルダ）、photo_cats＝[{n,ph,k}]（ph＝施工前・施工後を分ける、k＝台帳が中で使う役目）
+-- そのフォルダが、業者・職人に見えるか。設定が無ければ 図面・現場資料 だけ
+create or replace function file_folder_share(p_org text, p_kind text) returns boolean
+language sql security definer stable set search_path = test, extensions as $$
+  select case when exists(select 1 from settings s where s.org=p_org and s.key='file_folders' and jsonb_typeof(s.value)='array')
+    then coalesce((select bool_or(coalesce((x->>'share')::boolean,false)) from settings s, jsonb_array_elements(s.value) x where s.org=p_org and s.key='file_folders' and x->>'n'=p_kind),false)
+    else p_kind in ('図面','現場資料') end $$;
+-- スタッフ：案件のファイルの一覧
+create or replace function case_files(p_case text) returns jsonb
+language sql security definer stable set search_path = test, extensions as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'kind',f.kind,'name',f.name,'path',f.path,'size',f.size,'mime',f.mime,'share',f.share,'who',f.who,'created_at',f.created_at) order by f.created_at),'[]'::jsonb)
+  from case_files f where f.case_id=p_case and my_role() in ('hq','staff','viewer') and (my_role()='hq' or f.org=my_org()) $$;
+-- スタッフ：ファイルを足す（本体は先に保存領域に置く）。足した行の id を返す
+create or replace function staff_add_file(p_case text, p_kind text, p_name text, p_path text, p_size bigint, p_share boolean, p_mime text) returns text
+language plpgsql security definer set search_path = test, extensions as $$
+declare c cases; w text; k text; nid text;
+begin
+  if my_role() not in ('hq','staff') then return null; end if;
+  select * into c from cases where id=p_case; if not found then return null; end if;
+  if my_role()<>'hq' and c.org<>my_org() then return null; end if;
+  if p_path is null or p_path not like 'staff/'||p_case||'/files/%' then return null; end if;
+  k := coalesce(nullif(p_kind,''),'その他');
+  select coalesce(nullif(name,''),email,'スタッフ') into w from public.profiles where id=auth.uid();
+  insert into case_files(org,case_id,kind,name,path,size,mime,share,who)
+  values(c.org,c.id,k,left(coalesce(nullif(p_name,''),'（名前なし）'),200),p_path,coalesce(p_size,0),coalesce(p_mime,''),
+         file_folder_share(c.org,k),coalesce(w,'スタッフ'))   -- 業者に見えるかどうかは、フォルダ（種類）で決まる
+  on conflict (path) do nothing returning id into nid;
+  return nid;
+end $$;
+-- スタッフ：種類・名前・業者に見せるか を直す
+create or replace function staff_set_file(p_id text, p_kind text, p_name text, p_share boolean) returns boolean
+language plpgsql security definer set search_path = test, extensions as $$
+declare k text := coalesce(nullif(p_kind,''),'その他'); n int;
+begin
+  if my_role() not in ('hq','staff') then return false; end if;
+  update case_files f set kind=k, name=left(coalesce(nullif(p_name,''),'（名前なし）'),200),
+         share=file_folder_share(f.org,k)
+   where f.id=p_id and (my_role()='hq' or f.org=my_org());
+  get diagnostics n = row_count; return n>0;
+end $$;
+-- スタッフ：ファイルを外す。外したファイルの場所を返す（本体は画面から保存領域で消す）
+create or replace function staff_del_file(p_id text) returns text
+language sql security definer set search_path = test, extensions as $$
+  delete from case_files f where f.id=p_id and my_role() in ('hq','staff') and (my_role()='hq' or f.org=my_org()) returning f.path $$;
+-- 業者ページ：その工程の案件の、「業者に見せる」ファイルの一覧。場所（path）は返さない（本体は Edge Function case-photos を通して渡す）
+create or replace function my_case_files(p_token text, p_proc text) returns jsonb
+language sql security definer stable set search_path = test, extensions as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'kind',f.kind,'name',f.name,'size',f.size,'mime',f.mime) order by f.created_at),'[]'::jsonb)
+  from vendors v join procs p on p.who=v.name and p.id=p_proc join case_files f on f.case_id=p.case_id and f.share
+  where v.token=p_token and v.active $$;
+revoke execute on function case_files(text), staff_add_file(text,text,text,text,bigint,boolean,text), staff_set_file(text,text,text,boolean), staff_del_file(text) from public, anon;
+grant execute on function case_files(text), staff_add_file(text,text,text,text,bigint,boolean,text), staff_set_file(text,text,text,boolean), staff_del_file(text) to authenticated;
+revoke execute on function my_case_files(text,text) from public;
+grant execute on function my_case_files(text,text) to anon, authenticated;
+
+-- 管理者：フォルダの一覧を保存する。名前を変えたフォルダのファイルも一緒に変え、見えるかどうかを付け直す
+create or replace function staff_save_folders(p_list jsonb, p_renames jsonb) returns int
+language plpgsql security definer set search_path = test, extensions as $$
+declare o text := my_org(); n int;
+begin
+  if my_role()<>'hq' or jsonb_typeof(p_list)<>'array' then return -1; end if;
+  insert into settings(org,key,value) values(o,'file_folders',p_list) on conflict (org,key) do update set value=excluded.value;
+  update case_files f set kind=p_renames->>f.kind where f.org=o and jsonb_typeof(p_renames)='object' and p_renames ? f.kind;
+  update case_files f set share=file_folder_share(f.org,f.kind) where f.org=o and f.share is distinct from file_folder_share(f.org,f.kind);
+  get diagnostics n = row_count; return n;
+end $$;
+-- 管理者：写真の区分の一覧を保存する。名前を変えた区分の写真も一緒に変える
+create or replace function staff_save_photo_cats(p_list jsonb, p_renames jsonb) returns int
+language plpgsql security definer set search_path = test, extensions as $$
+declare o text := my_org(); n int;
+begin
+  if my_role()<>'hq' or jsonb_typeof(p_list)<>'array' then return -1; end if;
+  insert into settings(org,key,value) values(o,'photo_cats',p_list) on conflict (org,key) do update set value=excluded.value;
+  update photos f set cat=p_renames->>f.cat where f.org=o and jsonb_typeof(p_renames)='object' and p_renames ? f.cat;
+  get diagnostics n = row_count; return n;
+end $$;
+-- 業者ページ：写真の区分の一覧（設定が無ければ null → 画面の既定）
+create or replace function my_photo_cats(p_token text) returns jsonb
+language sql security definer stable set search_path = test, extensions as $$
+  select (select s.value from settings s where s.org=v.org and s.key='photo_cats' and jsonb_typeof(s.value)='array') from vendors v where v.token=p_token and v.active $$;
+revoke execute on function file_folder_share(text,text), staff_save_folders(jsonb,jsonb), staff_save_photo_cats(jsonb,jsonb) from public, anon;
+grant execute on function file_folder_share(text,text), staff_save_folders(jsonb,jsonb), staff_save_photo_cats(jsonb,jsonb) to authenticated;
+revoke execute on function my_photo_cats(text) from public;
+grant execute on function my_photo_cats(text) to anon, authenticated;
+
+-- 案件：営業担当（室内確認・立会を行った人）と、施工管理（業者手配を行った人）。名前で持つ（選べる名前は、利用者の名前＝staff_names）
+alter table cases add column if not exists sales_rep text default '';
+alter table cases add column if not exists site_mgr text default '';
+-- 発注書ページ：この現場の担当（営業担当・施工管理）の名前。order_view の返す形は変えずに、別の関数で足す
+create or replace function order_staff(p_token text) returns jsonb
+language sql security definer stable set search_path = test, extensions as $$
+  select jsonb_build_object('rep',coalesce(c.sales_rep,''),'mgr',coalesce(c.site_mgr,'')) from orders o join cases c on c.id=o.case_id where o.token=p_token $$;
+revoke execute on function order_staff(text) from public;
+grant execute on function order_staff(text) to anon, authenticated;
+-- 営業担当・施工管理に選べる名前＝利用者の名前（停止の人は除く）。まだログインしていない登録済みの人も入れる
+create or replace function staff_names() returns jsonb language sql stable security definer set search_path = test, extensions as $$
+  select case when my_role() not in ('hq','staff','viewer') then '[]'::jsonb else coalesce((select jsonb_agg(n order by n) from (
+      select distinct trim(x.name) n from (
+        select p.name, p.org, p.role from public.profiles p
+        union all select r.name, r.org, r.role from public.role_presets r where not exists (select 1 from public.profiles p where lower(p.email)=lower(r.email))) x
+      where trim(coalesce(x.name,''))<>'' and x.role in ('hq','staff','viewer') and (my_role()='hq' or x.org=my_org())) q),'[]'::jsonb) end $$;
+revoke execute on function staff_names() from public, anon;
+grant execute on function staff_names() to authenticated;
+-- 案件：事故・苦情の記録（[{d,k,t,by}]）。月次の「担当ごと」で件数を数える
+alter table cases add column if not exists troubles jsonb default '[]'::jsonb;
+
+-- ---------- アフター対応（手直し・入居中修繕）。先延ばしにしないための一覧 ----------
+-- 手直し＝元の案件にぶら下げる（case_id＝元の案件。費用は元の案件の原価に乗る）。入居中修繕＝新しい案件を立てて、それにぶら下げる。
+-- recv_date＝依頼元から連絡の来た日、contact_date＝こちらから最初に連絡した日（1日以内が目安）、due_date＝期限、done_date＝対応済みの日
+create table if not exists afters (
+  id text primary key default ('AF'||substr(replace(gen_random_uuid()::text,'-',''),1,12)),
+  org text not null default 'hq' references orgs(id),
+  case_id text not null references cases(id) on delete cascade,
+  kind text not null default '手直し',
+  note text default '',
+  recv_date date,
+  contact_date date,
+  due_date date,
+  st text not null default '受付',     -- 受付／1次連絡済み／現地確認済み／見積提出・承認待ち／日程調整中／日程調整済み／部材の入荷待ち／対応中／対応済み／報告済み／保留（連絡が取れない）／見送り（案件のステータスとは別）
+  done_date date,
+  rep text default '',
+  by text default '',
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+create index if not exists afters_case on afters(case_id);
+alter table afters enable row level security;
+drop policy if exists sel_afters on afters; create policy sel_afters on afters for select using (my_role()='hq' or org=my_org());
+drop policy if exists ins_afters on afters; create policy ins_afters on afters for insert with check (my_role()='hq' or (my_role()='staff' and org=my_org()));
+drop policy if exists upd_afters on afters; create policy upd_afters on afters for update using (my_role()='hq' or (my_role()='staff' and org=my_org()));
+drop policy if exists del_afters on afters; create policy del_afters on afters for delete using (my_role()='hq' or (my_role()='staff' and org=my_org()));
+revoke all on afters from anon;
+grant select, insert, update, delete on afters to authenticated;
+drop trigger if exists touch_afters on afters;
+create trigger touch_afters before update on afters for each row execute function touch_updated_at();
+do $$ begin
+  if exists (select 1 from pg_publication where pubname='supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='afters') then
+    execute 'alter publication supabase_realtime add table afters';
+  end if; end $$;
+
+-- 顧客：自社（社内の仕事）の印。月次の「担当ごと」の件数・売上に数えない
+alter table clients add column if not exists own boolean not null default false;
+
+-- アフター対応：ステータスを変えた日（「待ち」のまま長いものを知らせるため）
+alter table afters add column if not exists st_at date;
+-- 発注書（業者のページ）：担当の名前と、アフター対応の発注かどうか。
+-- アフター対応の発注＝入居中修繕の案件の発注、または、手直しの連絡が来た日よりあとに作った発注（見送りは除く）
+create or replace function order_staff(p_token text) returns jsonb
+language sql security definer stable set search_path = test, extensions as $$
+  select jsonb_build_object('rep',coalesce(c.sales_rep,''),'mgr',coalesce(c.site_mgr,''),
+    'after',exists(select 1 from afters a where a.case_id=o.case_id
+       and coalesce((select x->>'k' from settings s, jsonb_array_elements(case when jsonb_typeof(s.value)='array' then s.value else '[]'::jsonb end) x where s.org=o.org and s.key='after_sts' and x->>'n'=a.st limit 1), case when a.st='見送り' then 'drop' else '' end)<>'drop'
+       and (a.kind='入居中修繕' or a.recv_date is null or a.recv_date <= (o.created_at at time zone 'Asia/Tokyo')::date)))
+  from orders o join cases c on c.id=o.case_id where o.token=p_token $$;
+revoke execute on function order_staff(text) from public;
+grant execute on function order_staff(text) to anon, authenticated;
+
+-- 材料・経費（Amazon・モノタロウなどで買う物、立て替え）：明細の項目の子明細。発注書は出さない。案件の原価に入る。
+-- line_id＝親の明細（空＝案件に直接付く）。budget＝見積のときの予定の単価（実行予算）、price＝実際に注文した単価（税抜）。
+-- ext_key＝注文履歴の表から取り込んだときの目印（同じ注文を2回入れないため）
+create table if not exists mats (
+  id text primary key default ('MT'||substr(replace(gen_random_uuid()::text,'-',''),1,12)),
+  org text not null default 'hq' references orgs(id),
+  case_id text not null references cases(id) on delete cascade,
+  line_id text not null default '',
+  name text default '',
+  shop text default '',
+  qty numeric not null default 1,
+  unit text default '個',
+  budget numeric not null default 0,
+  price numeric not null default 0,
+  bought_date date,
+  memo text default '',
+  ext_key text default '',
+  by text default '',
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+create index if not exists mats_case on mats(case_id);
+alter table mats enable row level security;
+drop policy if exists sel_mats on mats; create policy sel_mats on mats for select using (my_role()='hq' or org=my_org());
+drop policy if exists ins_mats on mats; create policy ins_mats on mats for insert with check (my_role()='hq' or (my_role()='staff' and org=my_org()));
+drop policy if exists upd_mats on mats; create policy upd_mats on mats for update using (my_role()='hq' or (my_role()='staff' and org=my_org()));
+drop policy if exists del_mats on mats; create policy del_mats on mats for delete using (my_role()='hq' or (my_role()='staff' and org=my_org()));
+revoke all on mats from anon;
+grant select, insert, update, delete on mats to authenticated;
+drop trigger if exists touch_mats on mats;
+create trigger touch_mats before update on mats for each row execute function touch_updated_at();
+do $$ begin
+  if exists (select 1 from pg_publication where pubname='supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='mats') then
+    execute 'alter publication supabase_realtime add table mats';
+  end if; end $$;
+
+-- 2026-12-04 業者ページの請求：完了した物件の一覧から選んで請求書を出す（1件ずつも）。期間はカレンダーで選ぶ（開始日〜締日）。追加のみ
+--  vendors.bill_whole＝true の業者は「月まとめだけ」：締日までの承認済みを全部載せないと出せない（1件ずつ・一部だけは不可）
+alter table vendors add column if not exists bill_whole boolean default false;
+-- 業者ページの「請求」：完了報告に id、業者に「月まとめだけ」を足す（今までの項目はそのまま）
+create or replace function my_billing(p_token text) returns jsonb
+language sql security definer stable set search_path = test, extensions as $$
+  select jsonb_build_object(
+    'vendor', jsonb_build_object('name',v.name,'full',v.full_name,'inv',v.inv,'taxable',coalesce(v.taxable,true),'close',v.close_day,'site',v.site,'pay_m',v.pay_m,'pay_d',v.pay_d,
+                'whole',coalesce(v.bill_whole,false)),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'proc_id',r.proc_id,'prop',c.prop,'kind',p.kind,'done_date',r.done_date,
+                'base',r.base,'extra',r.extra,'extra_note',r.extra_note,'st',r.st,'reply',r.reply) order by r.done_date),'[]'::jsonb)
+              from reports r join procs p on p.id=r.proc_id join cases c on c.id=r.case_id where r.who=v.name and r.invoice_id=''),
+    'invoices', (select coalesce(jsonb_agg(to_jsonb(i)-'org' order by i.issued_at desc),'[]'::jsonb) from invoices i where i.who=v.name))
+  from vendors v where v.token=p_token and v.active $$;
+-- 業者が、選んだ完了報告（承認済み・まだ請求書に載っていない・開始日〜締日の中）で請求書を出す。発行した ID を返す
+--  請求書の「何月分」は締日で決まる（業者の締日を過ぎていれば翌月分）。支払予定日はそこから会社の決まりで出る
+create or replace function issue_invoice_pick(p_token text, p_from date, p_to date, p_reports text[]) returns text
+language plpgsql security definer set search_path = test, extensions as $$
+declare v vendors; its jsonb; sub int; tx int; n int; nid text; mon text; cl int;
+begin
+  select * into v from vendors where token=p_token and active; if not found then raise exception 'link'; end if;
+  if p_from is null or p_to is null or p_from>p_to then raise exception 'range'; end if;
+  if coalesce(cardinality(p_reports),0)=0 then raise exception 'empty'; end if;
+  perform 1 from reports where id=any(p_reports) for update;   -- 同時に2回押されても二重にならないように
+  select coalesce(jsonb_agg(jsonb_build_object('report_id',r.id,'proc_id',r.proc_id,'prop',c.prop,'kind',p.kind,'done_date',r.done_date,
+           'base',r.base,'extra',r.extra,'extra_note',r.extra_note) order by r.done_date),'[]'::jsonb), coalesce(sum(r.base+r.extra),0), count(*)
+    into its, sub, n
+    from reports r join procs p on p.id=r.proc_id join cases c on c.id=r.case_id
+    where r.who=v.name and r.st='承認' and r.invoice_id='' and r.done_date between p_from and p_to and r.id=any(p_reports);
+  if n=0 then raise exception 'empty'; end if;
+  if n<>(select count(distinct x) from unnest(p_reports) x) then raise exception 'changed'; end if;   -- 選んだ物件が、もう請求できない（取り消し・請求済みなど）
+  if coalesce(v.bill_whole,false) and exists(select 1 from reports r where r.who=v.name and r.st='承認' and r.invoice_id='' and r.done_date<=p_to and not (r.id=any(p_reports))) then
+    raise exception 'whole'; end if;
+  cl := coalesce(v.close_day,31);
+  mon := case when cl>=28 or extract(day from p_to)<=cl then to_char(p_to,'YYYY-MM') else to_char(p_to+interval '1 month','YYYY-MM') end;
+  tx := case when coalesce(v.taxable,true) then round(sub*0.1) else 0 end;
+  insert into invoices(org,who,kind,month,period_from,period_to,items,subtotal,tax,total,taxable,inv)
+  values(v.org,v.name,'請求書',mon,p_from,p_to,its,sub,tx,sub+tx,coalesce(v.taxable,true),coalesce(v.inv,'')) returning id into nid;
+  update reports set invoice_id=nid where id in (select x->>'report_id' from jsonb_array_elements(its) x);
+  return nid;
+end $$;
+revoke execute on function issue_invoice_pick(text,date,date,text[]) from public;
+grant execute on function issue_invoice_pick(text,date,date,text[]) to anon, authenticated;
+revoke execute on function my_billing(text) from public;
+grant execute on function my_billing(text) to anon, authenticated;
+
+-- 業者ページのプロフィール（右上の名前を押す）：このページが自分のものか確かめられるよう、自分の登録の内容を返す。見るだけ
+-- 口座（bank）は返さない
+create or replace function my_profile(p_token text) returns jsonb
+language sql security definer stable set search_path = test, extensions as $$
+  select jsonb_build_object('name',v.name,'full',v.full_name,'type',v.type,'contact',v.contact,'phone',v.phone,'email',v.email,'addr',v.addr,
+    'inv',v.inv,'taxable',coalesce(v.taxable,true),'close',v.close_day,'site',v.site,'pay_m',v.pay_m,'pay_d',v.pay_d,'whole',coalesce(v.bill_whole,false))
+  from vendors v where v.token=p_token and v.active $$;
+revoke execute on function my_profile(text) from public;
+grant execute on function my_profile(text) to anon, authenticated;
+
+-- ===== 2026-12-08 業者ページに出す始まりの日（migration 20261208b_vendor_from） =====
+-- 業者ページに出す「始まりの日」（テスト運用・使い始めの日）：設定 settings の key='vendor_from'（値は "YYYY-MM-DD"）
+-- この日より前の工程・発注・完了報告・請求書・打診は、業者ページと発注書のページに出さない。台帳のデータは消さない・変えない
+-- 設定が無ければ今までどおり全部出す
+create or replace function vendor_from(p_org text) returns date
+language sql stable set search_path = test, extensions as $$
+  select coalesce((select nullif(value#>>'{}','')::date from settings where org=p_org and key='vendor_from'), '-infinity'::date) $$;
+
+create or replace function my_schedule(p_token text, p_from date, p_to date)
+returns table(proc_id text, case_id text, prop text, addr text, kind text, start_date date, end_date date, prog text, memo text, client text, key_info text)
+language sql stable security definer set search_path = test, extensions as $$
+  select p.id, c.id, c.prop, c.addr, p.kind, p.start_date, p.end_date, p.prog, p.memo, c.client,
+    coalesce(c.key_info,'')
+  from procs p join cases c on c.id=p.case_id join vendors v on v.name=p.who
+  where v.token=p_token and v.active and coalesce(p.ask,'')<>'打診中'
+    and p.start_date<=p_to and coalesce(p.end_date,p.start_date)>=p_from
+    and coalesce(p.end_date,p.start_date)>=test.vendor_from(p.org)
+  order by p.start_date, c.prop $$;
+
+create or replace function my_asks(p_token text)
+returns table(proc_id text, prop text, addr text, client text, kind text, start_date date, end_date date, asked_at timestamptz)
+language sql stable security definer set search_path = test, extensions as $$
+  select p.id, c.prop, c.addr, c.client, p.kind, p.start_date, p.end_date, p.ask_at
+  from procs p join cases c on c.id=p.case_id join vendors v on v.name=p.who
+  where v.token=p_token and v.active and p.ask='打診中'
+    and coalesce(p.ask_at::date, p.start_date, current_date)>=test.vendor_from(p.org)
+  order by p.start_date, c.prop $$;
+
+create or replace function my_orders(p_token text)
+returns table(order_no text, order_token text, prop text, client text, kind text, start_date date, end_date date, due date, st text, accepted_at timestamptz, amount numeric, taxable boolean, sent timestamptz)
+language sql stable security definer set search_path = test, extensions as $$
+  select o.no, o.token, c.prop, c.client, o.kind, o.start_date, o.end_date, o.due, o.st, o.accepted_at,
+    coalesce((select sum(round(coalesce(l.cost_qty,l.qty,0)*coalesce(l.price,0))) from lines l where l.order_id=o.id),0),
+    coalesce(o.taxable,true), o.sent
+  from vendors v join orders o on o.who=v.name join cases c on c.id=o.case_id
+  where v.token=p_token and v.active and o.st in ('送付済','承諾','完了','請求済')
+    and o.created_at::date>=test.vendor_from(o.org)
+  order by case o.st when '送付済' then 0 when '承諾' then 1 else 2 end, o.start_date nulls last, o.no $$;
+
+create or replace function my_job_orders(p_token text)
+returns table(proc_id text, order_no text, order_token text, order_st text)
+language sql stable security definer set search_path = test, extensions as $$
+  select p.id, o.no, case when o.st='下書き' then null else o.token end, o.st
+  from vendors v join procs p on p.who=v.name join orders o on o.id=p.order_id and p.order_id<>''
+  where v.token=p_token and v.active and o.who=v.name and o.created_at::date>=test.vendor_from(o.org) $$;
+
+create or replace function my_billing(p_token text) returns jsonb
+language sql stable security definer set search_path = test, extensions as $$
+  select jsonb_build_object(
+    'vendor', jsonb_build_object('name',v.name,'full',v.full_name,'inv',v.inv,'taxable',coalesce(v.taxable,true),'close',v.close_day,'site',v.site,'pay_m',v.pay_m,'pay_d',v.pay_d,
+                'whole',coalesce(v.bill_whole,false)),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'proc_id',r.proc_id,'prop',c.prop,'kind',p.kind,'done_date',r.done_date,
+                'base',r.base,'extra',r.extra,'extra_note',r.extra_note,'st',r.st,'reply',r.reply) order by r.done_date),'[]'::jsonb)
+              from reports r join procs p on p.id=r.proc_id join cases c on c.id=r.case_id
+              where r.who=v.name and r.invoice_id='' and r.created_at::date>=test.vendor_from(r.org)),
+    'invoices', (select coalesce(jsonb_agg(to_jsonb(i)-'org' order by i.issued_at desc),'[]'::jsonb) from invoices i
+              where i.who=v.name and i.issued_at::date>=test.vendor_from(i.org)))
+  from vendors v where v.token=p_token and v.active $$;
+
+-- 発注書のページ（業者用）・承諾：始まりの日より前に作った発注は開けない（見つからない、と出る）
+create or replace function order_view(p_token text)
+returns table(order_no text, who text, kind text, start_date date, end_date date, due date, naiyo text, memo text, st text, accepted_at timestamptz, prop text, addr text, client text, lines jsonb, plan date, procs jsonb, key_info text, taxable boolean)
+language sql stable security definer set search_path = test, extensions as $$
+  select o.no, o.who, o.kind, o.start_date, o.end_date, o.due, o.naiyo, o.memo, o.st, o.accepted_at, c.prop, c.addr, c.client,
+    nullif(
+      coalesce((select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'price',l.price,'memo',l.memo) order by l.no) from lines l where l.order_id=o.id),'[]'::jsonb)
+      || case when test.kind_role(o.org,o.kind)='insp' then
+        coalesce((select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',l.qty,'unit',l.unit,'memo',l.memo,'kind',l.kind,'np',true,
+            'who',coalesce(nullif(l.who,''),(select string_agg(distinct p.who,'・') from procs p where p.case_id=l.case_id and p.kind=l.kind and l.kind<>'' and coalesce(p.who,'')<>''))) order by l.no, l.id)
+           from lines l where l.case_id=o.case_id and l.order_id is distinct from o.id and not l.cut and coalesce(l.qty,0)>0 and btrim(coalesce(l.name,'')||coalesce(l.spec,''))<>''),'[]'::jsonb)
+        else '[]'::jsonb end,
+      '[]'::jsonb),
+    c.plan,
+    (select jsonb_agg(jsonb_build_object('kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'prog',p.prog,
+        'who',case when test.kind_role(o.org,o.kind)='insp' then nullif(p.who,'') end,
+        'mine',(p.order_id=o.id or p.id=o.proc_id),
+        'naiyo',(select o2.naiyo from orders o2 where o2.id=p.order_id and p.order_id<>''),
+        'items',(select jsonb_agg(trim(coalesce(l.spec,'')||' '||l.name) order by l.no, l.id) from lines l
+                 where l.case_id=p.case_id and l.kind=p.kind and p.kind<>'' and not l.cut and l.qty>0)
+      ) order by p.start_date nulls last, p.id) from procs p where p.case_id=o.case_id),
+    coalesce(c.key_info,''),
+    coalesce(o.taxable,true)
+  from orders o join cases c on c.id=o.case_id where o.token=p_token and o.created_at::date>=test.vendor_from(o.org)
+    and not exists (select 1 from vendors v where v.name=o.who and not v.active) $$;
+
+create or replace function order_accept(p_token text, p_by text) returns boolean
+language sql security definer set search_path = test, extensions as $$
+  update orders o set st='承諾', accepted_at=now(), accepted_by=coalesce(p_by,'') where o.token=p_token and o.st in ('送付済','下書き')
+    and o.created_at::date>=test.vendor_from(o.org)
+    and not exists (select 1 from vendors v where v.name=o.who and not v.active) returning true $$;
+
+-- 業者の請求：始まりの日より前の完了報告は選べない
+create or replace function issue_invoice_pick(p_token text, p_from date, p_to date, p_reports text[]) returns text
+language plpgsql security definer set search_path = test, extensions as $$
+declare v vendors; its jsonb; sub int; tx int; n int; nid text; mon text; cl int;
+begin
+  select * into v from vendors where token=p_token and active; if not found then raise exception 'link'; end if;
+  if p_from is null or p_to is null or p_from>p_to then raise exception 'range'; end if;
+  if coalesce(cardinality(p_reports),0)=0 then raise exception 'empty'; end if;
+  perform 1 from reports where id=any(p_reports) for update;   -- 同時に2回押されても二重にならないように
+  select coalesce(jsonb_agg(jsonb_build_object('report_id',r.id,'proc_id',r.proc_id,'prop',c.prop,'kind',p.kind,'done_date',r.done_date,
+           'base',r.base,'extra',r.extra,'extra_note',r.extra_note) order by r.done_date),'[]'::jsonb), coalesce(sum(r.base+r.extra),0), count(*)
+    into its, sub, n
+    from reports r join procs p on p.id=r.proc_id join cases c on c.id=r.case_id
+    where r.who=v.name and r.st='承認' and r.invoice_id='' and r.done_date between p_from and p_to and r.id=any(p_reports)
+      and r.created_at::date>=test.vendor_from(r.org);
+  if n=0 then raise exception 'empty'; end if;
+  if n<>(select count(distinct x) from unnest(p_reports) x) then raise exception 'changed'; end if;   -- 選んだ物件が、もう請求できない（取り消し・請求済みなど）
+  if coalesce(v.bill_whole,false) and exists(select 1 from reports r where r.who=v.name and r.st='承認' and r.invoice_id='' and r.done_date<=p_to and not (r.id=any(p_reports))) then
+    raise exception 'whole'; end if;
+  cl := coalesce(v.close_day,31);
+  mon := case when cl>=28 or extract(day from p_to)<=cl then to_char(p_to,'YYYY-MM') else to_char(p_to+interval '1 month','YYYY-MM') end;
+  tx := case when coalesce(v.taxable,true) then round(sub*0.1) else 0 end;
+  insert into invoices(org,who,kind,month,period_from,period_to,items,subtotal,tax,total,taxable,inv)
+  values(v.org,v.name,'請求書',mon,p_from,p_to,its,sub,tx,sub+tx,coalesce(v.taxable,true),coalesce(v.inv,'')) returning id into nid;
+  update reports set invoice_id=nid where id in (select x->>'report_id' from jsonb_array_elements(its) x);
+  return nid;
+end $$;
+
+-- ===== 2026-12-08 使い始めの日を日本の日付で比べる（migration 20261208c_vendor_from_jst） =====
+-- 使い始めの日の比べ方を日本の日付にする（作った日時は世界標準の時刻で入っているので、朝9時前に作った発注が前の日の扱いになっていた）
+create or replace function my_asks(p_token text)
+returns table(proc_id text, prop text, addr text, client text, kind text, start_date date, end_date date, asked_at timestamptz)
+language sql stable security definer set search_path = test, extensions as $$
+  select p.id, c.prop, c.addr, c.client, p.kind, p.start_date, p.end_date, p.ask_at
+  from procs p join cases c on c.id=p.case_id join vendors v on v.name=p.who
+  where v.token=p_token and v.active and p.ask='打診中'
+    and coalesce((p.ask_at at time zone 'Asia/Tokyo')::date, p.start_date, current_date)>=test.vendor_from(p.org)
+  order by p.start_date, c.prop $$;
+
+create or replace function my_orders(p_token text)
+returns table(order_no text, order_token text, prop text, client text, kind text, start_date date, end_date date, due date, st text, accepted_at timestamptz, amount numeric, taxable boolean, sent timestamptz)
+language sql stable security definer set search_path = test, extensions as $$
+  select o.no, o.token, c.prop, c.client, o.kind, o.start_date, o.end_date, o.due, o.st, o.accepted_at,
+    coalesce((select sum(round(coalesce(l.cost_qty,l.qty,0)*coalesce(l.price,0))) from lines l where l.order_id=o.id),0),
+    coalesce(o.taxable,true), o.sent
+  from vendors v join orders o on o.who=v.name join cases c on c.id=o.case_id
+  where v.token=p_token and v.active and o.st in ('送付済','承諾','完了','請求済')
+    and (o.created_at at time zone 'Asia/Tokyo')::date>=test.vendor_from(o.org)
+  order by case o.st when '送付済' then 0 when '承諾' then 1 else 2 end, o.start_date nulls last, o.no $$;
+
+create or replace function my_job_orders(p_token text)
+returns table(proc_id text, order_no text, order_token text, order_st text)
+language sql stable security definer set search_path = test, extensions as $$
+  select p.id, o.no, case when o.st='下書き' then null else o.token end, o.st
+  from vendors v join procs p on p.who=v.name join orders o on o.id=p.order_id and p.order_id<>''
+  where v.token=p_token and v.active and o.who=v.name and (o.created_at at time zone 'Asia/Tokyo')::date>=test.vendor_from(o.org) $$;
+
+create or replace function my_billing(p_token text) returns jsonb
+language sql stable security definer set search_path = test, extensions as $$
+  select jsonb_build_object(
+    'vendor', jsonb_build_object('name',v.name,'full',v.full_name,'inv',v.inv,'taxable',coalesce(v.taxable,true),'close',v.close_day,'site',v.site,'pay_m',v.pay_m,'pay_d',v.pay_d,
+                'whole',coalesce(v.bill_whole,false)),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'proc_id',r.proc_id,'prop',c.prop,'kind',p.kind,'done_date',r.done_date,
+                'base',r.base,'extra',r.extra,'extra_note',r.extra_note,'st',r.st,'reply',r.reply) order by r.done_date),'[]'::jsonb)
+              from reports r join procs p on p.id=r.proc_id join cases c on c.id=r.case_id
+              where r.who=v.name and r.invoice_id='' and (r.created_at at time zone 'Asia/Tokyo')::date>=test.vendor_from(r.org)),
+    'invoices', (select coalesce(jsonb_agg(to_jsonb(i)-'org' order by i.issued_at desc),'[]'::jsonb) from invoices i
+              where i.who=v.name and (i.issued_at at time zone 'Asia/Tokyo')::date>=test.vendor_from(i.org)))
+  from vendors v where v.token=p_token and v.active $$;
+
+-- 発注書のページ（業者用）・承諾：始まりの日より前に作った発注は開けない（見つからない、と出る）
+create or replace function order_view(p_token text)
+returns table(order_no text, who text, kind text, start_date date, end_date date, due date, naiyo text, memo text, st text, accepted_at timestamptz, prop text, addr text, client text, lines jsonb, plan date, procs jsonb, key_info text, taxable boolean)
+language sql stable security definer set search_path = test, extensions as $$
+  select o.no, o.who, o.kind, o.start_date, o.end_date, o.due, o.naiyo, o.memo, o.st, o.accepted_at, c.prop, c.addr, c.client,
+    nullif(
+      coalesce((select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'price',l.price,'memo',l.memo) order by l.no) from lines l where l.order_id=o.id),'[]'::jsonb)
+      || case when test.kind_role(o.org,o.kind)='insp' then
+        coalesce((select jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',l.qty,'unit',l.unit,'memo',l.memo,'kind',l.kind,'np',true,
+            'who',coalesce(nullif(l.who,''),(select string_agg(distinct p.who,'・') from procs p where p.case_id=l.case_id and p.kind=l.kind and l.kind<>'' and coalesce(p.who,'')<>''))) order by l.no, l.id)
+           from lines l where l.case_id=o.case_id and l.order_id is distinct from o.id and not l.cut and coalesce(l.qty,0)>0 and btrim(coalesce(l.name,'')||coalesce(l.spec,''))<>''),'[]'::jsonb)
+        else '[]'::jsonb end,
+      '[]'::jsonb),
+    c.plan,
+    (select jsonb_agg(jsonb_build_object('kind',p.kind,'start_date',p.start_date,'end_date',p.end_date,'prog',p.prog,
+        'who',case when test.kind_role(o.org,o.kind)='insp' then nullif(p.who,'') end,
+        'mine',(p.order_id=o.id or p.id=o.proc_id),
+        'naiyo',(select o2.naiyo from orders o2 where o2.id=p.order_id and p.order_id<>''),
+        'items',(select jsonb_agg(trim(coalesce(l.spec,'')||' '||l.name) order by l.no, l.id) from lines l
+                 where l.case_id=p.case_id and l.kind=p.kind and p.kind<>'' and not l.cut and l.qty>0)
+      ) order by p.start_date nulls last, p.id) from procs p where p.case_id=o.case_id),
+    coalesce(c.key_info,''),
+    coalesce(o.taxable,true)
+  from orders o join cases c on c.id=o.case_id where o.token=p_token and (o.created_at at time zone 'Asia/Tokyo')::date>=test.vendor_from(o.org)
+    and not exists (select 1 from vendors v where v.name=o.who and not v.active) $$;
+
+create or replace function order_accept(p_token text, p_by text) returns boolean
+language sql security definer set search_path = test, extensions as $$
+  update orders o set st='承諾', accepted_at=now(), accepted_by=coalesce(p_by,'') where o.token=p_token and o.st in ('送付済','下書き')
+    and (o.created_at at time zone 'Asia/Tokyo')::date>=test.vendor_from(o.org)
+    and not exists (select 1 from vendors v where v.name=o.who and not v.active) returning true $$;
+
+-- 業者の請求：始まりの日より前の完了報告は選べない
+create or replace function issue_invoice_pick(p_token text, p_from date, p_to date, p_reports text[]) returns text
+language plpgsql security definer set search_path = test, extensions as $$
+declare v vendors; its jsonb; sub int; tx int; n int; nid text; mon text; cl int;
+begin
+  select * into v from vendors where token=p_token and active; if not found then raise exception 'link'; end if;
+  if p_from is null or p_to is null or p_from>p_to then raise exception 'range'; end if;
+  if coalesce(cardinality(p_reports),0)=0 then raise exception 'empty'; end if;
+  perform 1 from reports where id=any(p_reports) for update;   -- 同時に2回押されても二重にならないように
+  select coalesce(jsonb_agg(jsonb_build_object('report_id',r.id,'proc_id',r.proc_id,'prop',c.prop,'kind',p.kind,'done_date',r.done_date,
+           'base',r.base,'extra',r.extra,'extra_note',r.extra_note) order by r.done_date),'[]'::jsonb), coalesce(sum(r.base+r.extra),0), count(*)
+    into its, sub, n
+    from reports r join procs p on p.id=r.proc_id join cases c on c.id=r.case_id
+    where r.who=v.name and r.st='承認' and r.invoice_id='' and r.done_date between p_from and p_to and r.id=any(p_reports)
+      and (r.created_at at time zone 'Asia/Tokyo')::date>=test.vendor_from(r.org);
+  if n=0 then raise exception 'empty'; end if;
+  if n<>(select count(distinct x) from unnest(p_reports) x) then raise exception 'changed'; end if;   -- 選んだ物件が、もう請求できない（取り消し・請求済みなど）
+  if coalesce(v.bill_whole,false) and exists(select 1 from reports r where r.who=v.name and r.st='承認' and r.invoice_id='' and r.done_date<=p_to and not (r.id=any(p_reports))) then
+    raise exception 'whole'; end if;
+  cl := coalesce(v.close_day,31);
+  mon := case when cl>=28 or extract(day from p_to)<=cl then to_char(p_to,'YYYY-MM') else to_char(p_to+interval '1 month','YYYY-MM') end;
+  tx := case when coalesce(v.taxable,true) then round(sub*0.1) else 0 end;
+  insert into invoices(org,who,kind,month,period_from,period_to,items,subtotal,tax,total,taxable,inv)
+  values(v.org,v.name,'請求書',mon,p_from,p_to,its,sub,tx,sub+tx,coalesce(v.taxable,true),coalesce(v.inv,'')) returning id into nid;
+  update reports set invoice_id=nid where id in (select x->>'report_id' from jsonb_array_elements(its) x);
+  return nid;
+end $$;
+
+-- 案件のステータス：最後に変えた人・日時・自動で変わった理由を案件に持つ。履歴（audit に残っている分）をスタッフも読めるようにする。足すだけ
+alter table cases add column if not exists st_at timestamptz;          -- ステータスを最後に変えた日時（データベースが入れる）
+alter table cases add column if not exists st_by text default '';      -- ステータスを最後に変えた人の名前（データベースが入れる）
+alter table cases add column if not exists st_why text default '';     -- 自動で変わったときの理由（画面が入れる。手で変えたときは空）
+create or replace function case_st_stamp() returns trigger language plpgsql security definer set search_path = test, extensions as $$
+declare nm text;
+begin
+  if tg_op='INSERT' or new.st is distinct from old.st then
+    select coalesce(nullif(trim(name),''),'') into nm from public.profiles where id=auth.uid();
+    new.st_at := now(); new.st_by := coalesce(nm,'');
+    if tg_op='UPDATE' and new.st_why is not distinct from old.st_why then new.st_why := ''; end if;   -- 理由が付いていなければ「手で」
+    new.st_why := coalesce(new.st_why,'');
+  else
+    new.st_at := old.st_at; new.st_by := old.st_by; new.st_why := old.st_why;   -- ステータスが変わらないときは、前のまま（画面の古い値で上書きしない）
+  end if;
+  return new;
+end $$;
+drop trigger if exists st_stamp_cases on cases;
+create trigger st_stamp_cases before insert or update on cases for each row execute function case_st_stamp();
+revoke execute on function case_st_stamp() from public, anon, authenticated;
+-- 1件の案件のステータスの履歴（新しい順）。案件を立てたときと、ステータスが変わったときだけ。名前は利用者の名前
+create or replace function case_st_log(p_case text) returns jsonb language sql stable security definer set search_path = test, extensions as $$
+  select case when my_role() not in ('hq','staff','viewer') or not exists (select 1 from cases c where c.id=p_case and (my_role()='hq' or c.org=my_org())) then '[]'::jsonb
+  else coalesce((select jsonb_agg(jsonb_build_object('at',a.at,'who',coalesce(nullif(trim(p.name),''),''),'from',coalesce(a.before->>'st',''),'to',coalesce(a.after->>'st',''),
+      'why',coalesce(a.after->>'st_why',''),'new',a.op='INSERT') order by a.at desc, a.id desc)
+    from audit a left join profiles p on p.id=a.uid
+    where a.tbl='cases' and a.row_id=p_case and (a.op='INSERT' or (a.op='UPDATE' and a.before->>'st' is distinct from a.after->>'st'))),'[]'::jsonb) end $$;
+revoke execute on function case_st_log(text) from public, anon;
+grant execute on function case_st_log(text) to authenticated;
+-- 今までの案件に、最後に変えた人・日時を、履歴から入れる（履歴が無い案件は空のまま）。番号を入れるだけなので、変更履歴には残さない
+alter table cases disable trigger audit_cases; alter table cases disable trigger st_stamp_cases; alter table cases disable trigger touch_cases;
+update cases c set st_at=x.at, st_by=x.nm from (
+  select distinct on (a.row_id) a.row_id, a.at, coalesce(nullif(trim(p.name),''),'') nm from audit a left join profiles p on p.id=a.uid
+  where a.tbl='cases' and (a.op='INSERT' or (a.op='UPDATE' and a.before->>'st' is distinct from a.after->>'st')) order by a.row_id, a.at desc, a.id desc) x
+where x.row_id=c.id and c.st_at is null;
+alter table cases enable trigger audit_cases; alter table cases enable trigger st_stamp_cases; alter table cases enable trigger touch_cases;
+
+-- 2026-12-08 設定の「利用者」：台帳への招待（案内を送った日を覚えて「招待済み」と出す）。足すだけ
+create or replace function staff_users() returns jsonb language sql stable security definer set search_path = test, extensions as $$
+  select case when my_role()<>'hq' then '[]'::jsonb else coalesce((select jsonb_agg(x order by (x->>'in') desc, x->>'email') from (
+      select jsonb_build_object('email',lower(p.email),'name',p.name,'role',p.role,'fin',p.fin,'in',true,'me',p.id=auth.uid(),
+        'invited',(select r.invited_at from public.role_presets r where lower(r.email)=lower(p.email))) x from public.profiles p
+      union all
+      select jsonb_build_object('email',lower(r.email),'name',r.name,'role',r.role,'fin',r.fin,'in',false,'me',false,'invited',r.invited_at) from public.role_presets r
+        where not exists (select 1 from public.profiles p where lower(p.email)=lower(r.email))) q),'[]'::jsonb) end $$;
+-- 案内を送った（コピー・メール・LINE のどれかを押した）日を入れる。管理者だけ
+create or replace function staff_user_invited(p_email text) returns text
+language plpgsql security definer set search_path = test, extensions as $$
+declare em text := lower(trim(coalesce(p_email,'')));
+begin
+  if my_role()<>'hq' then raise exception '管理者だけが変えられる'; end if;
+  update public.role_presets set invited_at=now() where lower(email)=em;
+  if not found then raise exception 'この人はまだ利用者に登録されていない'; end if;
+  return 'ok';
+end $$;
+revoke execute on function staff_user_invited(text) from public, anon;
+grant execute on function staff_user_invited(text) to authenticated;
 
 -- テスト用の棚を画面（anon・ログインした人）から使えるように
 grant usage on schema test to anon, authenticated, service_role;

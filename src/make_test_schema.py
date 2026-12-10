@@ -1,4 +1,4 @@
-# テスト用の棚（schema test）の設計図を、本番の schema.sql から作る（2026-11-21 時点で固定）。
+# テスト用の棚（schema test）の設計図を、本番の schema.sql から作る（2026-11-21 に作り、2026-12-10 に今の本番に合わせて作り直し）。
 #   python3 src/make_test_schema.py  →  src/test_schema.sql
 # 本番（public）には一切触らない：
 #   * 表・関数・権限はすべて test の中に作る（search_path を test に）
@@ -28,18 +28,25 @@ s = s.replace("revoke execute on function handle_new_user() from public, anon, a
 s = s.replace("'handle_new_user()',", "")
 # 役割は本番の profiles から
 s = s.replace(" from profiles ", " from public.profiles ")
+# 利用者の登録（role_presets）も本番と共通：表は作らず、本番の表を見る（2026-12-10 追加）
+s = re.sub(r"alter table role_presets [^\n]*\n", "", s)
+s = re.sub(r"alter table profiles +add column [^\n]*\n", "", s)   # 列は本番の profiles に足す（テスト用は view）
+s = re.sub(r"drop policy if exists \w+ on role_presets; create policy [^\n]*\n", "", s)
+s = re.sub(r"(?<!public\.)\brole_presets\b", "public.role_presets", s)
 # 関数の search_path
-s = s.replace("set search_path = public", "set search_path = test, extensions")
+s = re.sub(r"set search_path *= *public\b", "set search_path = test, extensions", s)
 # 写真の置き場所
 s = s.replace("bucket_id='reports'", "bucket_id='reports-test'")
 s = s.replace("values ('reports','reports',false)", "values ('reports-test','reports-test',false)")
-s = s.replace("public.vendor_token_ok(", "test.vendor_token_ok(").replace("public.my_role()", "test.my_role()")
+# 本番の部品の名前（public.〜）は、利用者まわり（profiles・role_presets）以外はテスト用の棚のものに（2026-12-10 追加）
+s = re.sub(r"\bpublic\.(?!profiles\b|role_presets\b)", "test.", s)
 s = re.sub(r"\breports_(vendor|staff)_(insert|select|delete)\b", r"reportstest_\1_\2", s)
 
 # 残っていてはいけないもの
-bad = [w for w in ['auth.users for each row', 'on auth.users', 'public.vendor_token_ok', "bucket_id='reports'", 'search_path = public', 'create table if not exists profiles'] if w in s]
+bad = [w for w in ['auth.users for each row', 'on auth.users', 'public.vendor_token_ok', "bucket_id='reports'", 'search_path = public', 'search_path=public', 'create table if not exists profiles'] if w in s]
 if bad: sys.exit('残っている: %s' % bad)
-if re.search(r"(?<!test\.)(?<!public\.)\bpublic\.(?!profiles)", s): sys.exit('public. の参照が残っている')
+if re.search(r"\bpublic\.(?!profiles\b|role_presets\b)", s): sys.exit('public. の参照が残っている')
+if re.search(r"create table if not exists (public\.)?role_presets", s): sys.exit('role_presets を作ろうとしている')
 
 head = """-- テスト用の棚（schema test）。src/make_test_schema.py が本番の schema.sql から作った（2026-11-21 時点で固定。今後の本番の変更は入れない）
 create schema if not exists test;

@@ -4,8 +4,15 @@
 # 違うところ：データはテスト用の棚（schema test）、写真は reports-test、画面の上に「テスト用」の帯。ログインは本番と共通。
 import os
 os.makedirs('docs/test', exist_ok=True)
-BAR = ('<div style="position:sticky;top:0;z-index:999;background:#B4261A;color:#fff;font-weight:900;text-align:center;'
-       'padding:6px 8px;font-size:14px;letter-spacing:.05em">テスト用（本番とは別のデータです。自由に入れて・消して大丈夫）</div>')
+# 開いたらすぐテスト用と分かるように：上の赤い帯・画面のふちの赤い枠・うすい「テスト用」の透かし（2026-12-10）
+WM = ("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='160'>"
+      "<text x='20' y='100' transform='rotate(-20 130 80)' font-size='34' font-weight='900' fill='%23B4261A' "
+      "font-family='sans-serif'>テスト用</text></svg>")
+BAR = ('<div id="testBar" style="position:relative;background:#B4261A;color:#fff;font-weight:900;text-align:center;'
+       'padding:8px 8px;font-size:15px;letter-spacing:.05em">テスト用の台帳です（練習用。本番とは別のデータです。自由に入れて・消して大丈夫）</div>'
+       '<div aria-hidden="true" style="position:fixed;inset:0;border:5px solid #B4261A;pointer-events:none;z-index:2147483001"></div>'
+       '<div aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:2147482999;opacity:.07;'
+       'background-image:url(&quot;' + WM + '&quot;);background-repeat:repeat"></div>')
 
 def conv(name, reps):
     s = open('docs/' + name, encoding='utf-8').read()
@@ -24,8 +31,15 @@ conv('index.html', [
     ("sb=window.supabase.createClient(SB_URL,SB_KEY);", "sb=window.supabase.createClient(SB_URL,SB_KEY,{db:{schema:'test'}});", 1),
     ("schema:'public'", "schema:'test'", 1),
     ("<title>ワークス台帳</title>", "<title>【テスト用】ワークス台帳</title>", 1),
+    # テスト用では業者に知らせない（知らせる仕組みは本番の棚を見るので、本物の業者に届くおそれがある）
+    ("async function notifyOrder(oid,tries){\n  if(!sb||!sb.functions)return null;", "async function notifyOrder(oid,tries){\n  return null;", 1),
+    ("async function notifyAsk(pid,tries){\n  if(!sb||!sb.functions)return null;", "async function notifyAsk(pid,tries){\n  return null;", 1),
 ])
 OPT = "{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}"
 OPT2 = "{db:{schema:'test'},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}"
-conv('me.html', [(OPT, OPT2, 1), ("<title>発注と工程｜アンドワークス</title>", "<title>【テスト用】発注と工程</title>", 1)])
+conv('me.html', [(OPT, OPT2, 1),
+    ("{body:{token,proc:pid}}", "{body:{token,proc:pid,schema:'test'}}", 1),
+    ("&f=${encodeURIComponent(f.id)}`", "&f=${encodeURIComponent(f.id)}&s=test`", 1),
+    ("&i=${encodeURIComponent(x.id)}`", "&i=${encodeURIComponent(x.id)}&s=test`", 1),
+    ("<title>発注と工程｜アンドワークス</title>", "<title>【テスト用】発注と工程</title>", 1)])
 conv('order.html', [(OPT, OPT2, 1), ("<title>発注書</title>", "<title>【テスト用】発注書</title>", 1)])
