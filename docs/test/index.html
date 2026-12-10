@@ -1034,9 +1034,9 @@ function renderIdle(){
 }
 /* 発注を業者に知らせる（携帯の通知とメール）。保存が DB に届いてから送るので、まだ下書きと言われたら少し待ってやり直す */
 async function notifyOrder(oid,tries){
-  return null;
+  if(!sb||!sb.functions)return null;
   for(let i=0;i<(tries||5);i++){
-    let r=null; try{ const x=await sb.functions.invoke('notify-order',{body:{order_id:oid}}); r=x&&x.data; }catch(e){ r=null; }
+    let r=null; try{ const x=await sb.functions.invoke('notify-order',{body:{order_id:oid,schema:'test'}}); r=x&&x.data; }catch(e){ r=null; }
     if(r&&r.ok){ try{ DB.nlog=await fetchAll('notify_log'); }catch(e){} return r; }
     if(r&&r.reason&&r.reason!=='draft'&&r.reason!=='no_order')return r;
     await new Promise(z=>setTimeout(z,1500));
@@ -1045,9 +1045,9 @@ async function notifyOrder(oid,tries){
 }
 /* 打診を業者に知らせる。保存が DB に届いてから送るので、まだ届いていないと言われたら少し待ってやり直す */
 async function notifyAsk(pid,tries){
-  return null;
+  if(!sb||!sb.functions)return null;
   for(let i=0;i<(tries||5);i++){
-    let r=null; try{ const x=await sb.functions.invoke('notify-order',{body:{proc_id:pid}}); r=x&&x.data; }catch(e){ r=null; }
+    let r=null; try{ const x=await sb.functions.invoke('notify-order',{body:{proc_id:pid,schema:'test'}}); r=x&&x.data; }catch(e){ r=null; }
     if(r&&r.ok)return r; if(r&&r.reason&&r.reason!=='not_ready')return r;
     await new Promise(z=>setTimeout(z,1500));
   }

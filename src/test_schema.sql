@@ -2,6 +2,12 @@
 create schema if not exists test;
 set search_path = test, extensions;
 create or replace view test.profiles with (security_invoker = on) as select * from public.profiles;
+-- テスト用の棚を画面（anon・ログインした人）から使えるように。本文より先に渡し、本文の中の取り上げ（revoke）が後から効くようにする（2026-12-10）
+grant usage on schema test to anon, authenticated, service_role;
+grant all on all tables in schema test to anon, authenticated, service_role;
+grant all on all sequences in schema test to anon, authenticated, service_role;
+alter default privileges in schema test grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema test grant all on sequences to anon, authenticated, service_role;
 -- ワークス台帳 v4（旧称：Aチーム統合台帳） — Supabase (PostgreSQL) スキーマ
 -- 方針：
 --   * すべての表に org（所属：hq＝本部／fc_a..fc_d）。本部版では全行 'hq'。
@@ -1856,12 +1862,6 @@ end $$;
 revoke execute on function staff_user_invited(text) from public, anon;
 grant execute on function staff_user_invited(text) to authenticated;
 
--- テスト用の棚を画面（anon・ログインした人）から使えるように
-grant usage on schema test to anon, authenticated, service_role;
-grant all on all tables in schema test to anon, authenticated, service_role;
-grant all on all sequences in schema test to anon, authenticated, service_role;
-alter default privileges in schema test grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema test grant all on sequences to anon, authenticated, service_role;
 -- 所属（hq ほか）は本番と同じ行を入れておく（中身のデータは空）
 insert into test.orgs select * from public.orgs on conflict do nothing;
 reset search_path;

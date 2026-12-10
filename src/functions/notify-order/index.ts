@@ -15,14 +15,18 @@ Deno.serve(async (req) => {
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
     const auth = req.headers.get("Authorization") || "";
-    const { order_id, proc_id, status, test_mail } = await req.json();
+    const { order_id, proc_id, status, test_mail, schema } = await req.json();
+    // テスト用の台帳（schema test）から呼ばれたら、テスト用の棚の発注・業者・端末で知らせる。リンクはテスト用のページ、見出しに【テスト】（2026-12-10）
+    const sc = schema === "test" ? "test" : "public", T = sc === "test", tag = T ? "【テスト】" : "";
+    const site = T ? SITE + "test/" : SITE;
     if (!order_id && !proc_id && !status && !test_mail) return json({ ok: false, reason: "no_order" }, 400);
     // 呼んだ人として読む（読めない発注・役割の無い人は断る）
-    const me = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    const me = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { db: { schema: sc }, global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const { data: role } = await me.rpc("my_role");
     if (role !== "hq" && role !== "staff") return json({ ok: false, reason: "forbidden" }, 403);
-    const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-    const sec = async (n: string) => Deno.env.get(n) || ((await db.from("app_secrets").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) || "";
+    const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { db: { schema: sc }, auth: { persistSession: false } });
+    const dbp = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });   // 鍵（app_secrets）はいつも本番の棚
+    const sec = async (n: string) => Deno.env.get(n) || ((await dbp.from("app_secrets").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) || "";
     // 設定の画面から：メールの準備ができているか、テスト送信（管理者だけ）
     if (status || test_mail) {
       if (role !== "hq") return json({ ok: false, reason: "forbidden" }, 403);
@@ -56,7 +60,7 @@ Deno.serve(async (req) => {
     const { data: co } = await db.from("settings").select("value").eq("org", o.org).eq("key", "co").maybeSingle();
     const company = (co?.value as { name?: string } | null)?.name || "アンドワークス株式会社";
     const prop = c?.prop || "", term = o.start_date ? md(o.start_date) + (o.end_date && o.end_date !== o.start_date ? "〜" + md(o.end_date) : "") : "";
-    const link = isAsk ? `${SITE}me.html?t=${v.token}` : `${SITE}order.html?t=${o.token}`;
+    const link = isAsk ? `${site}me.html?t=${v.token}` : `${site}order.html?t=${o.token}`;
     if (isAsk && !v.token) return json({ ok: false, reason: "no_vendor" });
     const log: { org: string; order_id: string; proc_id: string; vendor_id: string; kind: string; ok: boolean; detail: string }[] = [];
     const lid = { order_id: isAsk ? "" : o.id, proc_id: isAsk ? o.id : "" };
@@ -69,8 +73,8 @@ Deno.serve(async (req) => {
       const { data: subs } = await db.from("vendor_push").select("id,endpoint,p256dh,auth").eq("vendor_id", v.id);
       pushTotal = (subs || []).length;
       const payload = JSON.stringify(isAsk
-        ? { title: `${company}：日程のご相談です`, body: `${prop}${term ? "（" + term + "）" : ""} ${o.kind || ""}\n「受けられる／都合が悪い」を押してください`, url: link }
-        : { title: isAfter ? `${company}：アフター対応の依頼が届きました` : `${company}：発注書が届きました`, body: `${prop}${term ? "（" + term + "）" : ""}\n内容を確かめて「承諾」を押してください`, url: link });
+        ? { title: `${tag}${company}：日程のご相談です`, body: `${prop}${term ? "（" + term + "）" : ""} ${o.kind || ""}\n「受けられる／都合が悪い」を押してください`, url: link }
+        : { title: tag + (isAfter ? `${company}：アフター対応の依頼が届きました` : `${company}：発注書が届きました`), body: `${prop}${term ? "（" + term + "）" : ""}\n内容を確かめて「承諾」を押してください`, url: link });
       for (const s of subs || []) {
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 24 * 3 });
@@ -89,13 +93,13 @@ Deno.serve(async (req) => {
     if (key && from) {
       if (!v.email) mail = "no_address";
       else {
-        const text = (isAsk
+        const text = (T ? "※ これはテスト用の台帳からの練習の連絡です。本物の発注ではありません。\n\n" : "") + (isAsk
           ? [`${v.full_name || v.name} 様`, "", `いつもお世話になっております。${company}です。`, "下記の日程でお願いできるか、リンク先で「受けられる／都合が悪い」を押してください。", "",
             `現場：${prop}`, `作業：${o.kind || ""}`, `日程：${term || "未定"}`, "", `ご返事はこちら：${link}`, "", company]
           : [`${v.full_name || v.name} 様`, "", `いつもお世話になっております。${company}です。`, (isAfter ? "下記のアフター対応（手直し・修繕）をお願いいたします。" : "下記の工事を発注いたします。") + "リンク先で内容をご確認のうえ、「承諾」を押してください。", "",
             `発注No：${o.no}`, `現場：${prop}`, `工期：${term || "未定"}`, "", `発注書：${link}`, "", company]).join("\n");
         const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ from, to: [v.email], subject: isAsk ? `【日程のご相談】${term} ${prop}` : `${isAfter ? "【アフター対応依頼】" : "【発注書】"}${o.no} ${prop}`, text }) });
+          body: JSON.stringify({ from, to: [v.email], subject: tag + (isAsk ? `【日程のご相談】${term} ${prop}` : `${isAfter ? "【アフター対応依頼】" : "【発注書】"}${o.no} ${prop}`), text }) });
         mail = r.ok ? "sent" : "failed";
         log.push({ org: o.org, ...lid, vendor_id: v.id, kind: "mail", ok: r.ok, detail: r.ok ? "" : "HTTP " + r.status });
       }

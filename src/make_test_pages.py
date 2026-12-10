@@ -31,9 +31,9 @@ conv('index.html', [
     ("sb=window.supabase.createClient(SB_URL,SB_KEY);", "sb=window.supabase.createClient(SB_URL,SB_KEY,{db:{schema:'test'}});", 1),
     ("schema:'public'", "schema:'test'", 1),
     ("<title>ワークス台帳</title>", "<title>【テスト用】ワークス台帳</title>", 1),
-    # テスト用では業者に知らせない（知らせる仕組みは本番の棚を見るので、本物の業者に届くおそれがある）
-    ("async function notifyOrder(oid,tries){\n  if(!sb||!sb.functions)return null;", "async function notifyOrder(oid,tries){\n  return null;", 1),
-    ("async function notifyAsk(pid,tries){\n  if(!sb||!sb.functions)return null;", "async function notifyAsk(pid,tries){\n  return null;", 1),
+    # 業者に知らせる：テスト用の棚の発注・業者・端末で知らせる（リンクはテスト用のページ、見出しに【テスト】。2026-12-10 北村さんの指示）
+    ("{body:{order_id:oid}}", "{body:{order_id:oid,schema:'test'}}", 1),
+    ("{body:{proc_id:pid}}", "{body:{proc_id:pid,schema:'test'}}", 1),
 ])
 OPT = "{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}"
 OPT2 = "{db:{schema:'test'},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}"
@@ -43,3 +43,12 @@ conv('me.html', [(OPT, OPT2, 1),
     ("&i=${encodeURIComponent(x.id)}`", "&i=${encodeURIComponent(x.id)}&s=test`", 1),
     ("<title>発注と工程｜アンドワークス</title>", "<title>【テスト用】発注と工程</title>", 1)])
 conv('order.html', [(OPT, OPT2, 1), ("<title>発注書</title>", "<title>【テスト用】発注書</title>", 1)])
+
+# 業者ページの携帯の通知の部品（テスト用のページの場所で動くように、同じものを置く。名前だけ【テスト】）
+import shutil, json
+for f in ['sw.js','icon-192.png','icon-512.png','apple-touch-icon.png']:
+    shutil.copyfile('docs/' + f, 'docs/test/' + f)
+m = json.load(open('docs/manifest.webmanifest', encoding='utf-8'))
+m['name'] = '【テスト】' + m['name']; m['short_name'] = 'テスト業者ページ'; m['theme_color'] = '#B4261A'
+open('docs/test/manifest.webmanifest', 'w', encoding='utf-8').write(json.dumps(m, ensure_ascii=False, indent=2) + '\n')
+print('docs/test/ の通知の部品', 'ok')
