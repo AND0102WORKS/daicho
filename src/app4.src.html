@@ -565,7 +565,7 @@ tr.badln td{background:#fff1ef}td .dng{display:block;color:#b3261e;font-size:10.
 .crtab{width:100%;border-collapse:collapse;font-size:12.5px}.crtab th{text-align:left;font-weight:600;color:var(--sub);font-size:11.5px;padding:4px 6px;border-bottom:1px solid var(--line)}.crtab td{padding:5px 6px;border-bottom:1px solid #EEF0F2;vertical-align:middle}.crtab td:first-child{width:120px;color:var(--sub)}.crtab td:first-child small{display:block;color:#8A6D1E;font-size:10.5px}
 .crop{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;border:1px solid transparent;cursor:pointer;min-height:30px}.crop.on{border-color:#8FB8A4;background:#F3F8F5}.crop .li{flex:1;height:28px;min-width:0}.crempty{color:var(--sub)}.crsame td{color:var(--sub)}.crtag{margin-left:8px;font-size:10.5px;border:1px solid var(--line);border-radius:4px;padding:0 5px}
 .nctext{white-space:pre-wrap;font-size:12px;padding:10px;margin:0}.ncsheet{border-collapse:collapse;font-size:11.5px}.ncsheet td{border:1px solid #E3E6E8;padding:2px 5px;white-space:nowrap}
-.pcol{border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:0 0 10px;font-size:12.5px}.pch{display:flex;align-items:center;gap:8px}.pch>span{color:var(--sub)}.pcw{color:var(--warn)}.pcmemo{margin-top:4px;color:var(--ink,#22303A)}
+.pcol{border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:0 0 10px;font-size:12.5px}.pch{display:flex;align-items:center;gap:8px}.pch>span{color:var(--sub)}.pcw{color:var(--warn)}.pcmemo{margin-top:4px;color:var(--ink,#22303A)}.pcfix{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
 .pcw2{overflow:auto;margin-top:8px;max-height:220px}.pcw2 table{border-collapse:collapse;font-size:12px}.pcw2 th,.pcw2 td{border:1px solid #E3E6E8;padding:3px 6px;white-space:nowrap;text-align:left}.pcw2 tr.hd td{background:var(--card2);font-weight:700}.pcw2 select{height:26px;font-size:11.5px;color:var(--sub);width:auto;min-width:0;max-width:108px;padding:0 18px 0 4px}.pcw2 td{max-width:120px;overflow:hidden;text-overflow:ellipsis}.pcw2 select.on{color:var(--acc);border-color:var(--acc);font-weight:700}
 .pcsv{display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap}.pcnt{display:flex;gap:6px;align-items:center;flex:1}.pcnt input{flex:1;height:28px}.pcnote{border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-top:10px;font-size:12.5px;background:var(--card2)}.pcnote small{color:var(--sub)}.padrop{padding:26px 16px;text-align:center;display:flex;flex-direction:column;align-items:center}
 .pdfmeta{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--card2);font-size:12.5px}
@@ -2394,11 +2394,18 @@ function pdfConfirm(cid,fname,lines,warn,meta,opt){
   const el=document.createElement('div'); el.className='ask'; let as='sell'; const cb=opt&&opt.onOk; let both=!cb&&lines.some(l=>l.cprice!=null);
   /* 読む列：表の見出しがある書類だけ。単価・金額らしい列が3つ以上あるときは、最初から開いて選んでもらう */
   const PR=opt&&opt.rows, hd0=PR?readHead(PR):null; let force=opt&&opt.force?opt.force:(hd0?{hi:hd0.hi,map:Object.assign({},hd0.map)}:null);
-  const pcl=opt&&opt.client?clientRec(opt.client):null; let pcOpen=!!(hd0&&!(opt&&opt.force)&&hd0.amb>=3), pcDirty=false, pcNote=pcl&&pcl.readRule&&pcl.readRule.note||'', pcSave=true;
+  const pcl=opt&&opt.client?clientRec(opt.client):null; let pcDirty=false, pcNote=pcl&&pcl.readRule&&pcl.readRule.note||'', pcSave=true;
+  /* 販売の単価を読んでいない：今の読み方に単価・金額の列が1つも無く、見出しには単価・金額らしい列がある（前に決めた読み方で「読まない」にしていた、など）。
+     そのまま取り込むと販売が 0円 になるので、知らせて、見出しどおりに読む列を候補として出す（押したときだけ変える） */
+  const noSell=()=>{ if(!force||!hd0||hd0.hi!==force.hi)return []; const ks=Object.values(force.map); if(ks.indexOf('price')>=0||ks.indexOf('amt')>=0)return [];
+    return Object.keys(hd0.map).filter(i=>['price','amt','unit'].indexOf(hd0.map[i])>=0&&(force.map[i]||'skip')==='skip'&&ks.indexOf(hd0.map[i])<0&&PR[force.hi][i]).sort((x,y)=>['price','amt','unit'].indexOf(hd0.map[x])-['price','amt','unit'].indexOf(hd0.map[y])); };
+  let pcOpen=!!(hd0&&((!(opt&&opt.force)&&hd0.amb>=3)||noSell().some(i=>hd0.map[i]!=='unit')));
   const colBar=()=>{ if(!force||!PR[force.hi])return ''; const H=PR[force.hi], used=opt.force&&!pcDirty, amb=hd0?hd0.amb:0;
     const samp=PR.slice(force.hi+1).filter(r=>!pdfIsHead(r)).slice(0,3).map(r=>{ const o=H.map(()=>''); r.forEach(c=>{ let bi=0,bd=1e9; H.forEach((h,i)=>{ const d=Math.abs((c.x+c.w/2)-(h.x+h.w/2)); if(d<bd){bd=d;bi=i;} }); o[bi]=o[bi]?o[bi]+' '+c.t:c.t; }); return o; });
     const pick=['name','qty','price','amt'].map(k=>{ const i=Object.keys(force.map).find(i=>force.map[i]===k); return i!=null&&H[i]?`${PKN(k)}＝「${esc(H[i].t)}」`:''; }).filter(Boolean).join('　');
     return `<div class="pcol${pcOpen?' open':''}"><div class="pch"><b>読む列</b><span>${used?`${esc(pcl.name)} の読み方（前に決めたもの）で読んだ`:pcDirty?'選んだ列で読み直した':amb>=3?`<b class="pcw">単価・金額らしい列が ${amb}つある。どの列を読むか選んでください</b>`:'見出しから決めた'}　${pick}</span><span class="grow"></span><button class="btn small" id="pcTg">${pcOpen?'たたむ':'読む列を変える'}</button></div>
+      ${(()=>{ const ns=noSell(); return ns.some(i=>hd0.map[i]!=='unit')?`<div class="pcfix"><b class="pcw">販売の単価を読んでいない（${used?'前に決めた読み方で、':''}${ns.map(i=>`「${esc(H[i].t)}」`).join('')}が「読まない」）。このままだと販売が 0円になる</b>
+        <button class="btn small" id="pcFix">見出しどおりに読む（${ns.map(i=>`${esc(H[i].t)}＝${PKN(hd0.map[i])}`).join('・')}）</button></div>`:''; })()}
       ${pcl&&pcl.readRule&&pcl.readRule.note&&!pcOpen?`<div class="pcmemo">指示：${esc(pcl.readRule.note)}</div>`:''}
       ${pcOpen?`<div class="pcw2"><table><thead><tr>${H.map((c,i)=>`<th><select data-pc="${i}" class="${['skip','other'].indexOf(force.map[i]||'skip')<0?'on':''}">${PKIND.map(([k,l])=>`<option value="${k}"${(force.map[i]||'skip')===k?' selected':''}>${l}</option>`).join('')}</select></th>`).join('')}</tr>
         <tr class="hd">${H.map(c=>`<td>${esc(c.t)}</td>`).join('')}</tr></thead><tbody>${samp.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
@@ -2419,7 +2426,9 @@ function pdfConfirm(cid,fname,lines,warn,meta,opt){
     if(bads.length)li.push(`<li><b>金額が書類と合わない行：${bads.length}行</b>（下の表の赤い行）${hit(bd)}<ul>${bads.slice(0,6).map(l=>`<li>${esc(l.name)}　読み取り ${yen(lamt(l))} ／ 書類 ${yen(l.damt)}（差 ${yen(lamt(l)-l.damt)}）</li>`).join('')}${bads.length>6?`<li>ほか ${bads.length-6}行</li>`:''}</ul></li>`);
     if(offs.length)li.push(`<li><b>チェックを外した行：${offs.length}行</b>　合計 ${yen(od)}${hit(-od)}<ul>${offs.slice(0,6).map(l=>`<li>${esc(l.name)}　${yen(lamt(l))}${hit(-lamt(l))}</li>`).join('')}${offs.length>6?`<li>ほか ${offs.length-6}行</li>`:''}</ul></li>`);
     if(sk.length)li.push(`<li><b>明細に入れなかった行：${sk.length}行</b>${hit(-sd)}<ul>${sk.slice(0,6).map(x=>`<li>${esc(x.t)}　${yen(x.v)}${hit(-x.v)}</li>`).join('')}</ul></li>`);
-    if(!li.length)li.push(`<li>行ごとの金額は書類と合っている。<b>読み取れていない行がある</b>か、合計の読み違いの可能性。元の書類で、金額が ${yen(Math.abs(d))} の行を探してください。</li>`);
+    const ns0=!li.length&&noSell().length&&!lines.some(l=>!l.off&&+l.price);
+    if(ns0)li.push(`<li><b>販売の単価の列を読んでいない</b>ので、販売が 0円になっている。上の「読む列」で、単価の列を「単価」にしてください。</li>`);
+    else if(!li.length)li.push(`<li>行ごとの金額は書類と合っている。<b>読み取れていない行がある</b>か、合計の読み違いの可能性。元の書類で、金額が ${yen(Math.abs(d))} の行を探してください。</li>`);
     else if(bd!==d&&-od!==d&&-sd!==d&&bd-od-sd!==d)li.push(`<li>上を直しても、まだ差が残る見込み。読み取れていない行が無いか、元の書類と行の数を見比べてください。</li>`);
     return `<div class="pdfwhy"><b>違っている所の手がかり</b>（読み取り − 書類 ＝ ${yen(d)}）<ul>${li.join('')}</ul></div>`; };
   const totBox=()=>{ if(!lines.length)return ''; const v=sum(), tax=Math.round(v*0.1);
@@ -2454,6 +2463,7 @@ function pdfConfirm(cid,fname,lines,warn,meta,opt){
     if(f==='on')l.off=!t.checked; else l[f]=(f==='qty'||f==='price'||f==='cprice')?(+t.value||0):t.value; if(f==='on'||f==='qty'||f==='price'||f==='cprice')draw(); });
   el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); return; }
     if(e.target.id==='pcTg'){ pcOpen=!pcOpen; draw(); return; }
+    if(e.target.id==='pcFix'){ noSell().forEach(i=>{ force.map[i]=hd0.map[i]; }); pcDirty=true; const r=pdfToLines(PR,force); lines=r.lines; dt=r.meta.tot||{}; if(meta)meta.skipped=r.meta.skipped; both=!cb&&lines.some(l=>l.cprice!=null); draw(); return; }
     if(e.target.id==='askYes'&&pcl&&pcSave&&(pcDirty||pcNote!==((pcl.readRule&&pcl.readRule.note)||''))){   /* 選んだ読み方と指示メモを、その依頼元に覚える */
       const cols={}; PR[force.hi].forEach((c,i)=>{ if(c.t)cols[c.t]=force.map[i]||'skip'; }); pcl.readRule={cols:pcDirty||!(pcl.readRule&&pcl.readRule.cols)?cols:pcl.readRule.cols,note:pcNote,at:fmtD(new Date())}; save(); }
     if(e.target.id==='askYes'){ const rows=lines.filter(l=>!l.off&&l.name).map(l=>Object.assign({name:l.name,spec:l.spec,qty:l.qty,unit:l.unit,memo:l.memo,src:'PDF'},both?{sell:l.price,price:+l.cprice||0}:{[as]:l.price}));
