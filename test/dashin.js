@@ -62,6 +62,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
     avOne='清掃'; avQ='リペア'; render(); }); await p.waitForTimeout(600);
   const rd=await p.$$eval('.avwrap td.av.free[data-ask^="リペア太郎|"]',a=>a.map(x=>x.dataset.ask)); const RD=rd[rd.length-3];
   await p.click(sel(RD)); await w(); await p.click(sel(RD)); await w();
+  const kb=await T('.askbox'), kn=await p.$$eval('.ask [data-askgo="ok"],.ask [data-askgo="ask"]',a=>a.length);
+  ok('タブ（清掃）と区分が合わない人：先に区分を選ぶ窓が出る（勝手に決めない）', kb.includes('どの工程を打診しますか')&&kn===0&&kb.includes('清掃')&&kb.includes('リペア補修'), kb.slice(0,120));
+  await p.click('.ask [data-askk="リペア補修"]'); await w();
   const at=await T('.askbox');
   await p.click('.ask [data-askgo="ok"]'); await p.waitForTimeout(600);
   const st=await p.evaluate(()=>({p1:DB.procs.find(x=>x.id==='P1').who, ask:DB.procs.find(x=>x.id==='P1').ask, rp:DB.procs.find(x=>x.id==='PRP1').who}));
@@ -71,6 +74,24 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const cd=await p.$$eval('.avwrap td.av.free[data-ask^="清掃花子|"]',a=>a.map(x=>x.dataset.ask)); const CD=cd[cd.length-3];
   await p.click(sel(CD)); await w(); await p.click(sel(CD)); await w();
   ok('打診中の人がいる工程に、別の人を入れようとすると「打診中です。入れ替えますか」と確かめる（黙って入れ替えない）', dl.length===1&&dl[0].includes('長沼俊介')&&dl[0].includes('打診中です')&&dl[0].includes('入れ替えますか'), dl);
+  // 内装の人が内装を承諾済みの同じ日に、空いている清掃の工程を打診する（清掃のタブで名前で探して押す）
+  await p.evaluate(()=>{ document.querySelectorAll('.ask').forEach(x=>x.remove());
+    const v0=DB.vendors.find(v=>v.name==='長沼俊介');
+    DB.vendors.push(Object.assign({},v0,{id:'VNA1',name:'内装次郎',full:'',defKind:'内装',kinds:'',token:''}));
+    const d=DB.procs.find(x=>x.id==='PRP1').date;
+    DB.procs.push({id:'PNA1',case:'C1302',kind:'内装',who:'内装次郎',date:d,amt:0,month:'',prog:'',ask:'受諾'});
+    DB.procs.push({id:'PCL2',case:'C1302',kind:'清掃',who:'',date:d,amt:0,month:'',prog:''});
+    avOne='清掃'; avQ='内装次郎'; render(); }); await p.waitForTimeout(600);
+  const nd=await p.$$eval('.avwrap td.av[data-ask^="内装次郎|"]',a=>a.map(x=>x.dataset.ask));
+  const ND='内装次郎|'+(await p.evaluate(()=>DB.procs.find(x=>x.id==='PNA1').date));
+  await p.click(sel(ND)); await w(); await p.click(sel(ND)); await w();
+  const kb2=await T('.askbox');
+  ok('清掃のタブで内装の人を押す：区分を選ぶ窓に「清掃 業者未定」と「内装 承諾済み」が並ぶ', kb2.includes('どの工程を打診しますか')&&/清掃\s*業者未定/.test(kb2)&&/内装\s*承諾済み/.test(kb2), kb2.slice(0,200));
+  await p.click('.ask [data-askk="清掃"]'); await w();
+  const at2=await T('.askbox');
+  await p.click('.ask [data-askgo="ask"]'); await p.waitForTimeout(1500);
+  const st2=await p.evaluate(()=>({cl:DB.procs.filter(x=>x.case==='C1302'&&x.kind==='清掃').map(x=>x.id+':'+x.who+':'+(x.ask||'')), na:DB.procs.find(x=>x.id==='PNA1')}));
+  ok('清掃を選んで打診する：空いていた清掃の工程に打診中で入る。内装の承諾はそのまま', at2.includes('この内容で工程に入れますか')&&st2.cl.includes('PCL2:内装次郎:打診中')&&st2.na.ask==='受諾'&&st2.na.who==='内装次郎', {st2,nd:nd.length});
   await p.evaluate(()=>{ document.querySelectorAll('.ask').forEach(x=>x.remove()); avQ='';
     // 業者が業者ページで承諾した（共有の保存から届いた）とき
     const p1=DB.procs.find(x=>x.id==='P1'); p1.ask='受諾'; p1.askAt=new Date().toISOString(); render(); }); await p.waitForTimeout(500);

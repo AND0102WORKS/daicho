@@ -575,6 +575,10 @@ tr.badln td{background:#fff1ef}td .dng{display:block;color:#b3261e;font-size:10.
 .pcsv{display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap}.pcnt{display:flex;gap:6px;align-items:center;flex:1}.pcnt input{flex:1;height:28px}.pcnote{border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-top:10px;font-size:12.5px;background:var(--card2)}.pcnote small{color:var(--sub)}.padrop{padding:26px 16px;text-align:center;display:flex;flex-direction:column;align-items:center}
 .pdfmeta{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--card2);font-size:12.5px}
 .pdfmeta label{display:flex;align-items:center;gap:6px;margin-top:5px}.pdfmeta label .li{flex:1;height:28px}.pdfmeta small{color:var(--sub);white-space:nowrap}
+.askk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.askkl{font-size:12px;color:var(--sub);margin-right:2px}
+.askkb{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 10px 5px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;font:inherit;font-size:13px;line-height:1.3}
+.askkb small{font-size:11px;color:var(--sub)}.askkb:hover{border-color:var(--sub)}
+.askkb.on{border-color:var(--acc);background:var(--card2);outline:1px solid var(--acc)}
 .askits{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;font-size:12.5px;line-height:1.6;max-height:180px;overflow:auto}.askits b{display:block;margin-bottom:2px}
 .prow.pflash{outline:3px solid #E0A21B;outline-offset:2px;border-radius:8px;transition:outline-color .3s}
 button.kk.has small{margin-left:6px;font-weight:400;font-size:10.5px;background:rgba(255,255,255,.75);border-radius:8px;padding:0 6px}
@@ -3899,12 +3903,42 @@ function avPick(cid,who,ds){
   if(avSel&&avSel.cid===cid&&avSel.who===who){ const s1=avSel.ds<ds?avSel.ds:ds, e1=avSel.ds<ds?ds:avSel.ds; avSel=null; avMark(); askSheet(cid,who,s1,e1); return; }
   avSel={cid,who,ds}; avMark();
 }
-function askSheet(cid,who,ds,de){
+/* 打診の窓の「区分」のボタン。その案件のその区分の工程が今どうなっているかを添える（人が見て選べるように） */
+function askKindNote(cid,who,k){
+  const ps=DB.procs.filter(p=>p.case===cid&&(isInsp(k)?isInsp(p.kind):p.kind===k)&&!p.order&&p.prog!=='完了');
+  if(!ps.length)return '工程を足す';
+  const f=ps.find(p=>!p.who); if(f)return '業者未定'+(f.date?' '+md(f.date):'');
+  const m=ps.find(p=>p.who===who); if(m)return (m.ask==='受諾'?'承諾済み':m.ask==='打診中'?'打診中':'入っている')+(m.date?' '+md(m.date):'');
+  return ps[0].who+' さん'+(ps[0].ask==='受諾'?'が承諾済み':ps[0].ask==='打診中'?'に打診中':'');
+}
+function askKindRow(cid,who,cands,vk,cur){
+  if(!cands.length)return '';
+  return `<div class="askk"><span class="askkl">区分</span>${cands.map(k=>`<button type="button" class="askkb${k===cur?' on':''}" data-askk="${esc(k)}" style="box-shadow:inset 4px 0 0 ${kcol(k)}">
+    <b>${esc(k)}</b><small>${esc(askKindNote(cid,who,k))}${vk.indexOf(k)<0?'・区分外の人':''}</small></button>`).join('')}</div>`;
+}
+/* 区分が決まらないとき（タブとその人の区分が合わない）：先に区分を選んでもらう。選ぶまで何も入れない */
+function askKindBox(c,v,who,ds,de,cands,vk){
+  const el=document.createElement('div'); el.className='ask';
+  el.innerHTML=`<div class="askbox" style="max-width:460px"><h4>どの工程を打診しますか</h4>
+    <p style="margin:4px 0 10px;font-size:14px;line-height:1.7"><b>${esc(who)}</b> さん　<b>${spanLabel({date:ds,end:de!==ds?de:''})}</b><br>${esc(c.prop||'')}</p>
+    ${askKindRow(c.id,who,cands,vk,'')}
+    <p class="note" style="margin:0 0 12px">開いている区分のタブ${avCur&&avCur!=='全部'?`（${esc(avCur)}）`:''}と ${esc(who)} さんの区分（${esc(vk.join('・')||'未設定')}）が合わないので、入れる区分を選んでください。<b>まだ何も入っていません。</b></p>
+    <div class="askbtn"><button class="btn small" data-askgo="undo">やめる</button></div></div>`;
+  document.body.appendChild(el);
+  el.onclick=e=>{ const kb=e.target.closest('[data-askk]'); if(kb){ el.remove(); askSheet(c.id,who,ds,de,kb.dataset.askk); return; }
+    if(e.target.closest('[data-askgo]'))el.remove(); };
+}
+function askSheet(cid,who,ds,de,pick){
   const c=byId()[cid], v=vendorOf(who); if(!c||!v)return; if(!de||de<ds)de=ds;
-  /* 入れる区分：いま開いている区分のタブ。ただし、その人がその区分の人でないとき（名前で探して出した・「全部」のタブ）は、その人の区分にする。
-     清掃のタブのまま、名前で探したリペアの人を押して、清掃の工程の人が入れ替わる事故があった */
-  const vk=avKinds().filter(k=>avMatch(v,k)), has=k=>DB.procs.some(p=>p.case===cid&&(isInsp(k)?isInsp(p.kind):p.kind===k)&&!p.order&&p.prog!=='完了');
-  const want=(avCur!=='全部'&&vk.indexOf(avCur)>=0)?avCur:(vk.find(has)||(isInsp(v.defKind)?KK.insp:v.defKind)||vk[0]||avCur);
+  /* 入れる区分は人が選ぶ（窓の上の「区分」のボタン）。最初から選んでおくのは、いま開いている区分のタブがその人の区分のときだけ
+     （「全部」のタブでその人の区分が1つのときも）。名前で探して出した人など、タブと区分が合わないときは選ぶまで入れない。
+     前は、合わないときにその人の区分を勝手に選んでいて、清掃のタブで内装の人に清掃を打診できなかった（内装に入った）。
+     清掃のタブのまま、名前で探したリペアの人を押して、清掃の工程の人が入れ替わる事故もあったので、黙って決めない */
+  const vk=avKinds().filter(k=>avMatch(v,k)), kOf=p=>isInsp(p.kind)?KK.insp:p.kind;
+  const openK=DB.procs.filter(p=>p.case===cid&&!p.order&&p.prog!=='完了'&&p.kind).map(kOf);
+  const cands=[...new Set([...(avCur&&avCur!=='全部'?[avCur]:[]),...openK,...vk])].filter(k=>k&&!avSkip(k));
+  const want=pick||((avCur!=='全部'&&vk.indexOf(avCur)>=0)?avCur:(avCur==='全部'&&vk.length===1?vk[0]:''));
+  if(!want)return askKindBox(c,v,who,ds,de,cands,vk);
   const same=p=>p.case===cid&&(isInsp(want)?isInsp(p.kind):p.kind===want);
   /* 入れる先：同じ区分でまだ発注していない工程（業者が空のものを先に）。押し直すたびに工程が増えないように、ある工程を入れ替える */
   const free=DB.procs.filter(p=>same(p)&&!p.order&&p.prog!=='完了');
@@ -3913,7 +3947,7 @@ function askSheet(cid,who,ds,de){
      !confirm(`この案件の「${tgt.kind}」は ${tgt.who} さん（${tgt.date?md(tgt.date):'日未定'}）${tgt.ask==='打診中'?'に打診中です':tgt.ask==='受諾'?'が承諾済みです':'に入っています'}。\n${who} さん・${md(ds)} に入れ替えますか？${tgt.ask?`（${tgt.who} さんの${tgt.ask==='打診中'?'打診':'承諾'}は無くなります）`:''}\n\n「キャンセル」にすると、入れ替えずに「${want}」の工程をもう1本足します。`))tgt=null;
   /* 同じ人が承諾済みの工程の日付を変えるとき：普通の窓ではなく、承諾済みの日程を変えるかを聞く */
   if(tgt&&askedOk(tgt)&&tgt.who===who){
-    if(tgt.date===ds&&(tgt.end||'')===(de!==ds?de:''))return;
+    if(tgt.date===ds&&(tgt.end||'')===(de!==ds?de:'')){ toast(`${who} さんは ${spanLabel(tgt)} の${tgt.kind}をもう承諾済み。ほかの工程を頼むなら、区分を選び直す`); return; }
     reaskBox(tgt,ds,de!==ds?de:'',g=>{ snap('ask:'+cid); tgt.date=ds; tgt.end=de!==ds?de:''; tgt.month='';
       if(g==='ask'){ tgt.ask='打診中'; tgt.askAt=new Date().toISOString(); }
       recalcPlan(c); save(); render();
@@ -3925,11 +3959,12 @@ function askSheet(cid,who,ds,de){
   /* この期間の、その人の別の現場と休み（止めはしない。知らせるだけ） */
   const B=byId(), clash=[]; for(let d=new Date(ds+'T00:00:00'), e=new Date(de+'T00:00:00'); d<=e; d.setDate(d.getDate()+1)){ const x=fmtD(d);
     if(isOff(who,x))clash.push(`${md(x)} は休み`);
-    DB.procs.filter(p=>p.who===who&&p.date&&p!==tgt&&onDay(p,x)).forEach(p=>clash.push(`${md(x)} に別の現場（${(B[p.case]||{}).prop||''}・${p.kind}）`)); }
+    DB.procs.filter(p=>p.who===who&&p.date&&p!==tgt&&onDay(p,x)).forEach(p=>clash.push(p.case===cid?`${md(x)} はこの現場の${p.kind}にも入っている`:`${md(x)} に別の現場（${(B[p.case]||{}).prop||''}・${p.kind}）`)); }
   const its=askItems(draft), reach=vReach(v);
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="askbox" style="max-width:460px"><h4>この内容で工程に入れますか</h4>
     <p style="margin:4px 0 10px;font-size:14px;line-height:1.7">${esc(draft.kind)}　<b>${esc(who)}</b> さん　<b>${spanLabel(draft)}</b><br>${esc(c.prop||'')}</p>
+    ${askKindRow(cid,who,cands,vk,want)}
     ${clash.length?`<p class="note" style="margin:0 0 8px;color:var(--warn)">${[...new Set(clash)].slice(0,4).map(esc).join('<br>')}${clash.length>4?'<br>ほか':''}</p>`:''}
     ${its.length?`<div class="askits"><b>${esc(who)} さんに伝わる内容（${esc(draft.kind)}の明細 ${its.length}件）</b>${its.slice(0,8).map(x=>`<div>・${esc(x)}</div>`).join('')}${its.length>8?`<div>ほか${its.length-8}件</div>`:''}</div>`
       :isInsp(draft.kind)?`<p class="note" style="margin:0 0 8px">この案件には「${esc(draft.kind)}」の明細がまだ無いので、打診では日程と物件が伝わる。この現場の全体の工事は、検査の発注書に載る（金額なし）。</p>`
@@ -3939,7 +3974,8 @@ function askSheet(cid,who,ds,de){
     <div class="askbtn" style="gap:6px"><button class="btn small" data-askgo="undo">やめる</button><span class="grow"></span>
       <button class="btn small" data-askgo="ok" title="打診は送らず、確定の工程として入れる">承諾済み</button><button class="btn primary" data-askgo="ask">打診する</button></div></div>`;
   document.body.appendChild(el);
-  el.onclick=e=>{ const b=e.target.closest('[data-askgo]'); if(!b)return; const g=b.dataset.askgo; el.remove();
+  el.onclick=e=>{ const kb=e.target.closest('[data-askk]'); if(kb){ if(kb.dataset.askk!==draft.kind){ el.remove(); askSheet(cid,who,ds,de,kb.dataset.askk); } return; }
+    const b=e.target.closest('[data-askgo]'); if(!b)return; const g=b.dataset.askgo; el.remove();
     if(g==='undo')return;   /* 何も入れていないので、閉じるだけ */
     snap('ask:'+cid);
     let p=tgt; if(!p){ DB.pseq++; p={id:'Q'+DB.pseq+DEV,case:cid,kind:want,who:'',date:'',amt:0,month:'',prog:'',askNew:1}; DB.procs.push(p); }
