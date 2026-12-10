@@ -50,6 +50,16 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('2回目は前に決めた読み方で読む（読む列はたたんで、指示メモを出す）', JSON.stringify(await prices())===JSON.stringify([1100,32000,5000,15000])&&(await T('.pcol')).includes('前に決めたもの')&&(await T('.pcol')).includes('指示：')&&!(await p.$('.pcol.open')), await T('.pcol'));
   await shot(4);
   await p.click('.dlg.ested #askNo'); await w();
+  // 前に決めた読み方が、販売の単価・金額の列を全部「読まない」にしている：知らせて、見出しどおりに読む候補を出す（押すまで変えない）
+  await p.evaluate(()=>{ clientRec('日本財託').readRule={cols:{'No':'skip','部位':'spec','工事内容':'name','数量':'qty','単位':'skip','オーナー単価':'skip','オーナー金額':'skip','入居者単価':'skip','借主負担額':'skip','管理会社 販売単価':'skip','販売金額':'skip','備考':'memo'},note:''}; });
+  await p.click('#pdfOpen'); await w(); await p.setInputFiles('#pdfFile',__dirname+'/samples/multi-sample.xlsx'); await p.waitForSelector('.dlg.ested',{timeout:20000}); await w();
+  const pc3=await T('.pcol');
+  ok('販売の単価を読まない読み方：知らせて「読む列」を開く', pc3.includes('販売の単価を読んでいない')&&!!(await p.$('.pcol.open #pcFix')), pc3.slice(0,160));
+  ok('押すまでは変えない（販売は0円）・手がかりにも出す', JSON.stringify(await prices())==='[0,0,0,0]'&&(await T('.pdfwhy')).includes('販売の単価の列を読んでいない'));
+  await shot(5);
+  await p.click('#pcFix'); await w();
+  ok('「見出しどおりに読む」で単価・金額・単位を読む', JSON.stringify(await prices())===JSON.stringify([1300,38000,6000,18000])&&!(await p.$('#pcFix'))&&(await T('.pdftot')).includes('書類の合計と合っている'), await prices());
+  await p.click('.dlg.ested #askNo'); await w();
   // ほかの書類（見出しが違う）には当てない
   await p.click('#pdfOpen'); await w(); await p.setInputFiles('#pdfFile',__dirname+'/samples/po-sample.xlsx'); await p.waitForSelector('.dlg.ested',{timeout:20000}); await w();
   ok('見出しの違う書類には当てない（いつもどおり読む）', !(await T('.dlg.ested')).includes('前に決めたもの'));
