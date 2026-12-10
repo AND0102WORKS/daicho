@@ -1,0 +1,47 @@
+// 案件ページ（案件情報）の「書類から読み取る」：今ある案件の空いている欄を書類から埋める。今の値と違う欄は人が選ぶ（./reset.sh のあとに node caseread.js。先に node mkirai.js）
+const {chromium}=require('playwright');const {spawn}=require('child_process');const {Client}=require('pg');
+(async()=>{
+  const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect(); const q=(s,p)=>c.query(s,p).then(r=>r.rows);
+  const one=async(s,p)=>(await q(s,p))[0];
+  await q(`update cases set prop='見本パークワンズ 1201',prop_code='053151-1201',cancel_date='2026-12-19',addr='',key_info='',madori='',meet_date=null,meet_time='',kisan=null where id='C1302'`);
+  const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
+  const b=await chromium.launch({args:['--no-proxy-server']}); const p=await b.newPage({viewport:{width:1440,height:900},deviceScaleFactor:+(process.env.DSF||1)});
+  const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',x=>x.accept());
+  const res=[]; const ok=(n,cnd,x)=>{ res.push(cnd); console.log((cnd?'OK  ':'NG  ')+n+(x!==undefined?'  '+JSON.stringify(x):'')); };
+  const T=s=>p.textContent(s).then(t=>t.replace(/\s+/g,' ')), w=()=>p.waitForTimeout(400), saved=()=>p.waitForTimeout(1800);
+  const shot=async n=>{ if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-'+n+'.png'}); };
+  const rowOf=async lab=>p.$$eval('.crtab tbody tr',(a,lab)=>{ const r=a.find(x=>x.children[0].childNodes[0].textContent.trim()===lab); if(!r)return null;
+    const ck=r.querySelector('input[type=radio]:checked'); return {cls:r.className,pick:ck?ck.value:'',txt:r.textContent.replace(/\s+/g,' ')}; },lab);
+  await p.goto('http://localhost:8787/'); await p.waitForTimeout(2200);
+  await p.click('[data-cpage="C1302"]'); await w(); await p.click('.cptabs [data-cptab="案件情報"]'); await w();
+  ok('案件情報の「物件」の見出しに「書類から読み取る」', !!(await p.$('#cpRead')));
+  await shot(0);
+  await p.click('#cpRead'); await w();
+  ok('窓が開く（どこにも送らない）', (await T('#crDrop')).includes('どこにも送らない'));
+  await p.setInputFiles('#crFile',__dirname+'/samples/irai-sample.pdf'); await p.waitForSelector('.crtab',{timeout:20000}); await p.waitForTimeout(800);
+  const ad=await rowOf('住所'), cn=await rowOf('解約日'), pr=await rowOf('物件名・号室'), cd=await rowOf('依頼元の物件コード');
+  ok('空いている欄（住所）は書類の値を最初から選ぶ', ad&&ad.cls==='crnew'&&ad.pick==='doc', ad);
+  ok('今の値と違う欄（解約日）は「今のまま」を最初に選ぶ', cn&&cn.cls==='crdiff'&&cn.pick==='cur'&&cn.txt.includes('今と違う'), cn);
+  ok('同じ値の欄は「同じ」で選ばない', pr&&pr.cls==='crsame'&&cd&&cd.cls==='crsame', [pr,cd]);
+  ok('左に書類を映す', !(await p.$eval('#crView',x=>x.hidden))&&!!(await p.$('#crPage canvas')));
+  await shot(1);
+  await p.click('#crYes'); await saved();
+  const r1=await one("select addr,key_info,cancel_date::text cd,meet_date::text md,meet_time,kisan::text ks,madori,prop,prop_code from cases where id='C1302'");
+  ok('選んだ値だけ入る（解約日は今のまま）', /見本町/.test(r1.addr)&&/メールボックス/.test(r1.key_info)&&r1.cd==='2026-12-19'&&r1.md==='2026-12-21'&&r1.meet_time==='10:00'&&r1.ks==='2027-01-10'&&r1.madori==='1LDK'&&r1.prop==='見本パークワンズ 1201', r1);
+  ok('書類から入れた欄に印', (await p.$$('.cpform .fromdoc')).length>=5, (await p.$$('.cpform .fromdoc')).length);
+  ok('住所・鍵情報の「未入力」が消える', !(await T('.cpsub')).includes('未入力'), await T('.cpsub'));
+  await shot(2);
+  // 違う値を選んで書き換える
+  await p.click('#cpRead'); await w();
+  await p.click('#crPasteOpen'); await p.fill('#crPasteTx','物件名：見本パークワンズ　号室：1201\n解約日：2026年12月20日\n'); await p.click('#crPasteGo'); await p.waitForSelector('.crtab'); await w();
+  const i=await p.$$eval('.crtab tbody tr',a=>a.find(x=>x.children[0].childNodes[0].textContent.trim()==='解約日').dataset.cri);
+  ok('違う欄だけなら「入れる」は0', !(await T('#crYes')).includes('（'), await T('#crYes'));
+  await p.check(`input[name="cr${i}"][value="doc"]`); await w();
+  await p.click('#crYes'); await saved();
+  ok('人が「書類の値」を選んだときだけ書き換わる', (await one("select cancel_date::text cd from cases where id='C1302'")).cd==='2026-12-20');
+  await p.fill('[data-cf="addr"]','東京都江東区見本町3-4-5 手直し'); await p.press('[data-cf="addr"]','Tab'); await saved();
+  ok('手で直した欄は印が外れる', !(await p.$eval('[data-cf="addr"]',x=>x.closest('div').classList.contains('fromdoc'))));
+  ok('画面のエラーなし', errs.length===0, errs);
+  await b.close(); srv.kill(); await c.end();
+  const ng=res.filter(x=>!x).length; console.log(ng?`NG ${ng}`:'ALL OK'); process.exit(ng?1:0);
+})();
