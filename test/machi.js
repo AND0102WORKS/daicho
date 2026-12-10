@@ -36,7 +36,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('.dlg.ested #askYes'); await w();
   const card=await T(`.ibx[data-i="${await p.$$eval('.ibx',a=>a.find(x=>x.querySelector('.ibh b').textContent.includes('見本パークワンズ')).dataset.i)}"]`);
   ok('読み取ると、ふつうの行になる：物件コードが同じ案件を選んであり、読み取った明細と金額が出る', card.includes('物件コードが同じ案件がある')&&card.includes('明細 6行・¥225,740（税抜）')&&card.includes('入れ直す'), card);
-  ok('見つからない発注書は、最初からは「新しい案件」を選ばない（選ぶまで取り込めない）', (await T('#ibsum')).includes('まだ選んでいないものが 1件')&&await p.$eval('#askYes',x=>x.disabled));
+  ok('見つからない発注書は、最初からは「新しい案件」を選ばない（選んでいないものは残す）', (await T('#ibsum')).includes('まだ選んでいないもの 1件'));
   { const i=await p.$$eval('.ibx',a=>a.find(x=>!x.classList.contains('ibwait')&&x.querySelector('.ibsel').value==='').dataset.i); await p.selectOption(`.ibx[data-i="${i}"] .ibsel`,'new'); await w(); }
   ok('下の数：くっつける 1件・新しい案件 1件・メールだけ 1件', (await T('#ibsum')).includes('くっつける 1件・新しい案件 1件')&&(await T('#ibsum')).includes('発注メールだけ届いている 1件'), await T('#ibsum'));
   await p.screenshot({path:__dirname+'/machi.png'});

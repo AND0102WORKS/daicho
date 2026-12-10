@@ -1844,7 +1844,7 @@ function inboxSheet(){
       const ad=o&&o.dataset?+o.dataset.add||0:0;
       wn.textContent=sl.value.startsWith('a:')?`追加の発注書として、この案件にくっつけます。受注額 ${yen(old)} はそのままで、追加受注が ${yen(ad)} → ${yen(ad+net)} になります（合計 ${yen(old+ad+net)}）。`
         :sl.value.startsWith('m:')&&net&&old&&old!==net?`この案件の受注額は ${yen(old)} で入っています。取り込むと、発注書の ${yen(net)} に変わります。`:''; });
-    el.querySelector('#ibsum').innerHTML=`くっつける ${m}件${ax?'・追加の発注書 '+ax+'件':''}・新しい案件 ${n}件${l?'・あとで '+l+'件':''}${wt?'・発注メールだけ届いている '+wt+'件（発注書を入れるまで取り込まない）':''}${un?'　<b style="color:var(--warn)">まだ選んでいないものが '+un+'件</b>':''}${dup?'　<b style="color:var(--warn)">同じ案件を2回選んでいます</b>':''}`; el.querySelector('#askYes').disabled=dup||!!un||!(m+n+ax); };
+    el.querySelector('#ibsum').innerHTML=`くっつける ${m}件${ax?'・追加の発注書 '+ax+'件':''}・新しい案件 ${n}件${l?'・あとで '+l+'件':''}${wt?'・発注メールだけ届いている '+wt+'件（発注書を入れるまで取り込まない）':''}${un?'　<b style="color:var(--warn)">まだ選んでいないもの '+un+'件</b>（今回は取り込まず、残しておきます。あとで選べます）':''}${dup?'　<b style="color:var(--warn)">同じ案件を2回選んでいます</b>':''}`; el.querySelector('#askYes').disabled=dup||!(m+n+ax); };   /* 選んだ分だけ取り込む。まだ選んでいないものは「あとで」と同じに残す */
   /* 発注書を読み取ったら、その依頼をふつうの「発注書が届いている」行に描き直す（まだデータベースには書かない。取り込むときに書く） */
   const redraw=i=>{ const bx=el.querySelector(`.ibx[data-i="${i}"]`); if(!bx)return; const t=document.createElement('div'); t.innerHTML=card(rows[i],i); bx.replaceWith(t.firstElementChild); sum(); };
   const readInto=(i,f)=>{ if(!f)return; const r=rows[i];
@@ -1877,7 +1877,7 @@ function inboxSheet(){
       mergeInboxRow(r,c); mrg++;
       if(stIdx(c.st)<stIdx(SK.won)){ c.st=SK.won; stMark(c,'依頼元の発注書をくっつけた'); adv++; } });   /* 発注書が付いたら「受注」に進める（人が選び直さなくてよい） */
     el.remove(); save(); render();
-    toast(`発注書を取り込んだ：いまある案件にくっつけた ${mrg}件${adv?`（うち ${adv}件を「受注」に進めた）`:''}${ext?`・追加の発注書 ${ext}件`:''}・新しい案件 ${add}件${gone?`（${gone}件は、ほかの人が先に取り込んでいた）`:''}`, undo); });
+    toast(`発注書を取り込んだ：いまある案件にくっつけた ${mrg}件${adv?`（うち ${adv}件を「受注」に進めた）`:''}${ext?`・追加の発注書 ${ext}件`:''}・新しい案件 ${add}件${gone?`（${gone}件は、ほかの人が先に取り込んでいた）`:''}${picks.filter(x=>x===''||x==='later').length?`。残した ${picks.filter(x=>x===''||x==='later').length}件は、帯の「確かめて取り込む」からあとで選べる`:''}`, undo); });
   document.body.appendChild(el); sum();
 }
 function inboxBanner(){

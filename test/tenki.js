@@ -43,7 +43,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('ずっと前（200日前）に完工した案件は候補に出さない', c6&&c6.opts.indexOf('m:TK5')<0, c6);
   const c5=by('見本ヒルズ');
   ok('ほかの会社の完工した案件は候補に出さない。見つからないときも「新しい案件」を最初から選ばない', c5&&c5.opts.indexOf('m:TK6')<0&&c5.v===''&&c5.t.includes('手で立てた案件が無いか確かめてください')&&c5.txt.includes('ほかの案件から選ぶ'), c5);
-  ok('選んでいないものがあると取り込めない', (await T('#ibsum')).includes('まだ選んでいないものが')&&await p.$eval('#askYes',x=>x.disabled));
+  ok('選んでいないものがあっても、選んだ分は取り込める（選んでいないものは残すと出る）', (await T('#ibsum')).includes('まだ選んでいないもの')&&(await T('#ibsum')).includes('残しておきます')&&!(await p.$eval('#askYes',x=>x.disabled)));
   await p.screenshot({path:__dirname+'/tenki1.png'});
   // 選ぶ：略した案件にくっつける・完工した案件にくっつける・見つからないものは新しい案件・残りはあとで
   for(const [k,v] of [['見本ガーデン','m:TK2'],['見本レジデンス 405','m:TK4'],['見本ヒルズ','new'],['見本レジデンス 406','later']]){
