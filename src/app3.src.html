@@ -609,7 +609,7 @@ td.av .chip{height:auto;margin:1px 0;cursor:pointer}
 .ob table{font-size:12.5px;margin-bottom:10px}
 .ob .amt{text-align:right;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;margin:0}
 .dlg.bulk{max-width:1500px;width:97vw;max-height:94vh;display:flex;flex-direction:column}.bkhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.bkbody{display:flex;gap:10px;min-height:0;flex:1}.bkview{flex:0 0 44%;border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:66vh;background:#fff;position:relative}.bkzoom{position:sticky;top:0;left:0;display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.9);z-index:2;width:max-content}.bkpage canvas,.bkpage img{display:block;max-width:none}
+.bkbody{display:flex;gap:10px;min-height:0;flex:1}.bkview{flex:0 0 44%;border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:66vh;background:#fff;position:relative}.bkzoom{position:sticky;top:0;left:0;display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.9);z-index:2;width:max-content}.bkpg{position:relative;width:100%;container-type:inline-size}.bkpage canvas,.bkpage img{display:block;width:100%;max-width:none}.bktl{position:absolute;inset:0;overflow:hidden;line-height:1}.bktl span{position:absolute;white-space:pre;color:transparent;transform-origin:0 0;cursor:text;user-select:text;-webkit-user-select:text}.bktl span::selection{background:rgba(40,90,200,.28);color:transparent}.bkocr{margin:4px 6px}
 .bktable{flex:1;overflow:auto;max-height:66vh}.bktable table{border-collapse:collapse;font-size:12.5px}.bktable th{position:sticky;top:0;background:var(--card);text-align:left;font-size:11.5px;color:var(--sub);padding:3px 4px;z-index:1;white-space:nowrap}.bktable td{padding:1px 2px}
 .bktable td input,.bktable td select{width:100%;height:28px;font-size:12.5px;padding:2px 6px;border-radius:6px}.bktable .bkn{color:var(--sub);font-size:11px;text-align:right;padding-right:4px}.bktable tr.dup input,.bktable tr.dup select{background:#F4F1E6;color:var(--sub)}.bktable tr.ng .bks{color:var(--warn)}.bktable .bks{white-space:nowrap;padding-left:6px}
 .dlg{background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:470px;width:100%;
@@ -2057,7 +2057,7 @@ async function ocrRows(src){
   const its=words.map(x=>({x:x.bbox.x0,y:-(x.bbox.y0+x.bbox.y1)/2,w:x.bbox.x1-x.bbox.x0,h:x.bbox.y1-x.bbox.y0,t:String(x.text).trim()}));
   /* OCR の癖を直す：桁区切りのカンマを点と読む（1.500／45,.000 → 1500／45000。小数の 42.5 はそのまま）、円記号を \ と読む */
   const fix=t=>t.replace(/[\\¥￥](?=\d)/g,'').replace(/(\d)[.,、，]{1,2}(?=\d{3}(?!\d))/g,'$1');
-  return itemsToRows(its,0.55,true).map(r=>{ r.forEach(c=>{ c.t=fix(c.t); }); return r; });
+  return itemsToRows(its,0.55,true).map(r=>{ r.forEach(c=>{ c.t=fix(c.t); }); r.ow=cv.width; r.oh=cv.height; return r; });   /* ow・oh＝読んだ絵の大きさ（書類の上に読んだ文字を重ねるのに使う） */
 }
 /* Excel・CSV → 行の配列。セルの列の位置を、そのまま横の位置として使う */
 let XLSXP=null;
@@ -3304,7 +3304,7 @@ function bulkForm(){
     if(t.id==='bkMore'){ for(let i=0;i<5;i++)bulkRows.push({}); drawRows(); return; }
     if(t.id==='bkClear'){ if(!bulkRows.some(r=>bulkState(r,'').k!=='blank')||confirm('表に入れた内容を、全部消しますか？')){ bulkRows=Array.from({length:15},()=>({})); drawRows(); } return; }
     if(t.id==='bkHide'){ g('#bkView').hidden=true; el.querySelector('.dlg').classList.remove('withview'); return; }
-    if(t.dataset&&t.dataset.bkz){ const pg=g('#bkPage'), z=Math.min(3,Math.max(0.5,(+pg.dataset.z||1)+(+t.dataset.bkz)*0.25)); pg.dataset.z=z; pg.querySelectorAll('canvas,img').forEach(x=>{ x.style.width=(z*100)+'%'; }); return; }
+    if(t.dataset&&t.dataset.bkz){ bkZoom(g('#bkPage'),+t.dataset.bkz); return; }
     if(t.id==='bkGo'){ const cl=client(), kind=g('#bkKind').value, rows=bulkRows.filter(r=>bulkState(r,cl).k==='ok'); if(!rows.length||!cl||!kind)return;
       if(!confirm(`${cl} の案件を ${rows.length}件、新しく立てますか？`))return;
       snap(); const made=[];
@@ -3315,15 +3315,33 @@ function bulkForm(){
       bulkRows=null; el.remove(); save(); render(); toast(`${cl} の案件を ${made.length}件 立てた`,undo); return; } });
   drawRows();
 }
-/* 一覧表を横に映す：画像はそのまま、PDF は1〜3ページを絵にして出す。読み取りはしない・どこにも送らない */
-async function bulkShow(file,view,page){
+/* 一覧表・書類を横に映す：画像はそのまま、PDF は1〜3ページを絵にして出す。どこにも送らない。
+   絵の上に、見えない文字を重ねる（なぞって選び、コピーして右の欄に貼れる）。
+   文字を持つ PDF は書類の文字そのもの。文字を持たない PDF・写真は、読み取りで読んだ文字（rows を渡されたとき。読み間違いもそのまま） */
+async function bulkShow(file,view,page,rows){
   view.hidden=false; view.closest('.dlg').classList.add('withview'); page.innerHTML='<p class="note">映しています…</p>'; page.dataset.z=1;
+  const box=el=>{ const w=document.createElement('div'); w.className='bkpg'; w.appendChild(el); const tl=document.createElement('div'); tl.className='bktl'; w.appendChild(tl); page.appendChild(w); return tl; };
+  const ocrLayer=(tl,rs)=>{ rs.forEach(r=>{ if(!r.ow)return; r.forEach(c=>{ const sp=document.createElement('span'), top=(-r.y)-c.h/2;
+    sp.textContent=c.t; sp.style.cssText=`left:${c.x/r.ow*100}%;top:${top/r.ow*100}cqw;font-size:${c.h/r.ow*100}cqw`; sp.dataset.w=c.w/r.ow; tl.appendChild(sp); }); }); };
+  let ocr=false;
   try{
     if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name||'')){ const {L,base}=await loadPdfJs(); const doc=await L.getDocument({data:new Uint8Array(await file.arrayBuffer()),cMapUrl:base+'cmaps/',cMapPacked:true}).promise; page.innerHTML='';
-      for(let n=1;n<=Math.min(doc.numPages,3);n++){ const pg=await doc.getPage(n), vp=pg.getViewport({scale:2}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height; cv.style.width='100%'; await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise; page.appendChild(cv); } }
-    else { const im=new Image(); im.src=URL.createObjectURL(file); im.style.width='100%'; page.innerHTML=''; page.appendChild(im); }
-  }catch(e){ page.innerHTML='<p class="note" style="color:var(--warn)">この一覧表は映せなかった。紙や別の画面で見ながら入れてください。</p>'; }
+      for(let n=1;n<=Math.min(doc.numPages,3);n++){ const pg=await doc.getPage(n), vp=pg.getViewport({scale:2}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height; await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+        const tl=box(cv), v1=pg.getViewport({scale:1}), W=v1.width;
+        let its=[]; try{ its=(await pg.getTextContent()).items.filter(i=>String(i.str).trim()); }catch(e){}
+        if(its.length>=8){ its.forEach(i=>{ const tx=L.Util.transform(v1.transform,i.transform), fh=Math.hypot(tx[2],tx[3]); if(!fh)return;
+            const sp=document.createElement('span'); sp.textContent=i.str; sp.style.cssText=`left:${tx[4]/W*100}%;top:${(tx[5]-fh)/W*100}cqw;font-size:${fh/W*100}cqw`; sp.dataset.w=(i.width||0)/W; tl.appendChild(sp); }); }
+        else if(rows&&rows.length){ const rs=rows.filter(r=>r.pg===n); if(rs.length){ ocrLayer(tl,rs); ocr=true; } } } }
+    else { const im=new Image(); im.src=URL.createObjectURL(file); page.innerHTML=''; const tl=box(im); if(rows&&rows.length){ ocrLayer(tl,rows); ocr=true; } }
+  }catch(e){ page.innerHTML='<p class="note" style="color:var(--warn)">この書類は映せなかった。紙や別の画面で見ながら入れてください。</p>'; return; }
+  /* 重ねた文字の横幅を、書類の文字の幅に合わせる（大きさは枠の幅に比例するので、拡大・縮小しても合ったまま） */
+  const fit=()=>{ page.querySelectorAll('.bktl').forEach(tl=>{ const PW=tl.clientWidth; if(!PW)return; const sps=[...tl.children], ws=sps.map(s=>s.getBoundingClientRect().width);
+    sps.forEach((s,k)=>{ const want=(+s.dataset.w||0)*PW; if(want>0&&ws[k]>0)s.style.transform=`scaleX(${want/ws[k]})`; }); }); };
+  page.querySelectorAll('img').forEach(im=>{ if(!im.complete)im.addEventListener('load',fit,{once:true}); }); fit();
+  if(ocr){ const nt=document.createElement('p'); nt.className='note bkocr'; nt.textContent='文字の無い書類なので、読み取った文字を重ねています（読み間違いもそのまま）'; page.prepend(nt); }
 }
+/* 映した書類の拡大・縮小 */
+function bkZoom(pg,d){ const z=Math.min(3,Math.max(0.5,(+pg.dataset.z||1)+d*0.25)); pg.dataset.z=z; pg.querySelectorAll('.bkpg').forEach(x=>{ x.style.width=(z*100)+'%'; }); }
 
 /* ================= 右ドロワー（入力） ================= */
 /* ================= 新しい案件を書類から読み取る =================
@@ -3426,7 +3444,7 @@ async function ncRead(src){
 async function ncShowDoc(doc,view,pg,dlg){ dlg.classList.add('ncdoc'); view.hidden=false; pg.dataset.z=1;
   if(doc.text!=null){ pg.innerHTML=`<pre class="nctext">${esc(doc.text)}</pre>`; return; }
   if(doc.kind==='sheet'){ pg.innerHTML=`<table class="ncsheet">${doc.raw.slice(0,80).map(r=>`<tr>${r.map(c=>`<td>${esc(c.t)}</td>`).join('')}</tr>`).join('')}</table>`; return; }
-  await bulkShow(doc.file,view,pg); }
+  await bulkShow(doc.file,view,pg,doc.raw); }
 /* 読み取った項目 → 案件の欄 */
 const NC_CF={prop:'prop',client:'client',addr:'addr',key:'keyInfo',madori:'madori',code:'propCode',cancel:'cancelDate',out:'outDate',meet:'meetDate',meetT:'meetTime',kisan:'kisan',want:'want'};
 let cpDoc=null;   /* 案件ページで、書類から入れた欄 {case, f:[欄]}。欄の左に印を出す */
@@ -3480,7 +3498,7 @@ function caseReadDoc(cid){
     if(t.id==='crPasteOpen'){ g('crPasteBox').hidden=!g('crPasteBox').hidden; if(!g('crPasteBox').hidden)g('crPasteTx').focus(); return; }
     if(t.id==='crPasteGo'){ const tx=g('crPasteTx').value; if(tx.trim())take(tx); return; }
     if(t.id==='crRedo'){ doc=null; g('crView').hidden=true; el.querySelector('.dlg').classList.remove('ncdoc','withview'); g('crDrop').hidden=false; draw(); return; }
-    if(t.dataset&&t.dataset.crz){ const pg=g('crPage'), z=Math.min(3,Math.max(0.5,(+pg.dataset.z||1)+(+t.dataset.crz)*0.25)); pg.dataset.z=z; pg.querySelectorAll('canvas,img').forEach(x=>{ x.style.width=(z*100)+'%'; }); return; }
+    if(t.dataset&&t.dataset.crz){ bkZoom(g('crPage'),+t.dataset.crz); return; }
     if(t.id==='crYes'){ const pick=rows.filter(x=>x.pick==='doc'&&x.v);
       if(!pick.length){ toast('入れるものが無い（「書類の値」を選んでください）'); return; }
       snap(); const f=[];
@@ -3562,7 +3580,7 @@ function newCaseForm(){
     if(t.id==='ncPasteOpen'){ g('ncPasteBox').hidden=!g('ncPasteBox').hidden; if(!g('ncPasteBox').hidden)g('ncPasteTx').focus(); return; }
     if(t.id==='ncPasteGo'){ const tx=g('ncPasteTx').value; if(tx.trim())take(tx); return; }
     if(t.id==='ncRedo'){ doc=null; g('ncView').hidden=true; el.querySelector('.dlg').classList.remove('ncdoc','withview'); g('ncDrop').hidden=false; drawCand(); drawLines(); return; }
-    if(t.dataset&&t.dataset.ncz){ const pg=g('ncPage'), z=Math.min(3,Math.max(0.5,(+pg.dataset.z||1)+(+t.dataset.ncz)*0.25)); pg.dataset.z=z; pg.querySelectorAll('canvas,img').forEach(x=>{ x.style.width=(z*100)+'%'; }); return; }
+    if(t.dataset&&t.dataset.ncz){ bkZoom(g('ncPage'),+t.dataset.ncz); return; }
     if(t.id==='ncFill'){ let n=0; doc.rows.forEach(x=>{ if(!x.on||!x.v)return; const f=g(x.f[2]); if(!f)return;
         if(f.tagName==='SELECT'&&![...f.options].some(o=>o.value===x.v))return; f.value=x.v; n++; const w=f.closest('[data-ncf]'); if(w)w.classList.add('fromdoc'); });
       if(n)doc.filled=n; drawCand(); warn(); toast(n?`${n}項目を欄に入れた。書類と見比べて確かめてください`:'入れるものが無い（チェックを入れてください）'); return; }
