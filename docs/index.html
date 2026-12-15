@@ -1799,7 +1799,7 @@ async function openInbox(){ /* v4：ログイン後に boot() が呼ぶ */ }
 async function reloadInbox(){
   if(!sb||!SESSION)return;
   try{
-    const rows=(await fetchAll('inbox')).filter(r=>orgOk('cases',r));   /* 見ているチームの分だけ */
+    const rows=await fetchAll('inbox');   /* 届いた依頼はチームを決める前のもの。本部の人はどのチームを見ていても出る（取り込むと、見ているチームの案件になる）。チームの人は DB が自分のチームの分だけ返す */
     INBOX=rows.map(r=>({_id:r.key,key:r.key,caseNo:r.case_no,client:r.client,orderNo:r.order_no,prop:r.prop,room:r.room,propCode:r.prop_code,
       recvDate:r.recv_date||'',net:r.net,tax:r.tax,gross:r.gross,estimate:r.estimate,plan:r.plan||'',moveIn:r.move_in||'',cancel:r.cancel||'',
       memo:r.memo,items:r.items,url:r.url,poLines:r.po_lines||undefined,mailOnly:!!r.mail_only}));

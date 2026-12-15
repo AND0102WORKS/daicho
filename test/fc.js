@@ -40,7 +40,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   t=await T('.orgmenu'); ok('押すと 全チーム・本部・A〜D が出る', ['全チーム','本部','Aチーム','Bチーム','Cチーム','Dチーム','別の会社','直営'].every(x=>t.includes(x)), t);
   await p.click('[data-orgsw="fc_b"]'); await w(1800);
   ok('B に切り替えると左上が Bチーム', (await T('#orgsw')).includes('Bチーム'));
-  t=await T('#main'); ok('B を見ているときは B の案件だけ', t.includes('Bハイツ')&&!t.includes('プレール')&&!t.includes('Cコーポ'), t.slice(0,300));
+  t=await T('#main table'); ok('B を見ているときは B の案件だけ', t.includes('Bハイツ')&&!t.includes('プレール')&&!t.includes('Cコーポ'), t.slice(0,300));
+  ok('届いた依頼（まだチームが決まっていない）は、どのチームを見ていても本部の人には出る', (await T('#main')).includes('依頼元の発注書が'));
   const n0=(await q("select count(*)::int n from cases where org='fc_b'"))[0].n;
   await p.evaluate(()=>{ DB.cases.unshift({id:'N9200'+DEV,client:'B管理',prop:'B新築 1F',kind:'清掃・修繕',st:'受付',live:true,ord:'未',sales:0}); save(); }); await w(1500);
   r=await one("select org from cases where prop='B新築 1F'"); ok('B を見ているときに立てた案件は B の所属になる', r&&r.org==='fc_b', r);
@@ -86,7 +87,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   t=(await s.textContent('#orgsw')).replace(/\s+/g,' ');
   ok('チームの人：左上は自分のチームの名前だけ（切り替えは無い）', t.includes('Bチーム（加盟店）')&&!t.includes('切り替え'), t);
   await s.click('#orgBtn'); await s.waitForTimeout(250); ok('チームの人：押してもメニューは出ない', !(await s.$('.orgmenu')));
-  t=(await s.textContent('#main')).replace(/\s+/g,' '); ok('チームの人：自分のチームの案件だけ', t.includes('Bハイツ')&&!t.includes('プレール'));
+  t=(await s.textContent('#main table')).replace(/\s+/g,' '); ok('チームの人：自分のチームの案件だけ', t.includes('Bハイツ')&&!t.includes('プレール'));
   await s.click('#tabs [data-t="master"]'); await s.waitForTimeout(450);
   ok('チームの人：設定にチームのタブは無い', !(await s.$('[data-mtab2="チーム"]')));
   ok('チームの人の画面でエラーが出ない', !s.errs.length, s.errs);
