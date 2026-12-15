@@ -54,10 +54,12 @@ Deno.serve(async (req) => {
       try { const { data: os } = await me.rpc("order_staff", { p_token: od.token }); isAfter = !!(os && (os as { after?: boolean }).after); } catch (_e) { /* 見出しだけの話。分からなければ普通の発注として知らせる */ }
     }
 
-    const { data: v } = await db.from("vendors").select("id,name,full_name,email,active,token").eq("org", o.org).eq("name", o.who).maybeSingle();
+    const { data: v } = await db.from("vendors").select("id,name,full_name,email,active,token").eq("name", o.who).maybeSingle();   // 業者は全チーム共通（名前は会社で1つ）
     if (!v || v.active === false) return json({ ok: false, reason: "no_vendor" });
     const { data: c } = await db.from("cases").select("prop").eq("id", o.case_id).maybeSingle();
-    const { data: co } = await db.from("settings").select("value").eq("org", o.org).eq("key", "co").maybeSingle();
+    // 事業者情報：チームに無ければ本部のもの
+    const coOf = async (org: string) => (await db.from("settings").select("value").eq("org", org).eq("key", "co").maybeSingle()).data;
+    const co = (await coOf(o.org)) || (o.org !== "hq" ? await coOf("hq") : null);
     const company = (co?.value as { name?: string } | null)?.name || "アンドワークス株式会社";
     const prop = c?.prop || "", term = o.start_date ? md(o.start_date) + (o.end_date && o.end_date !== o.start_date ? "〜" + md(o.end_date) : "") : "";
     const link = isAsk ? `${site}me.html?t=${v.token}` : `${site}order.html?t=${o.token}`;

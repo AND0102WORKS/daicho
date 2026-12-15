@@ -692,12 +692,31 @@ table.ln.m-発注[class*="fs-"] th.nmcol,table.ln.m-発注[class*="fs-"] td.nmco
 .hpst img.sm{max-width:min(520px,calc(100% - 36px))}
 .hptip{margin:14px 0 0;background:var(--card2);border-left:3px solid var(--acc);border-radius:6px;padding:10px 14px;font-size:13.5px;line-height:1.8}
 .hptb{width:100%;border-collapse:collapse;margin:14px 0 0;font-size:13.5px}.hptb th{text-align:left;font-size:12px;color:var(--sub);font-weight:700;border-bottom:1px solid var(--line);padding:7px 10px}.hptb td{border-bottom:1px solid var(--line2);padding:8px 10px;line-height:1.6;vertical-align:top}.hptb tr.te td{background:var(--card2)}
+/* チームの切り替え（本部の人）・今のチーム（チームの人）。チームが1つだけの会社では出ない */
+#orgsw:empty{display:none}
+.orgsw{position:relative}
+.orgbtn{width:100%;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 10px;font:700 13.5px inherit;font-family:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.orgbtn.ro{cursor:default}
+.orgbtn small{margin-left:auto;color:var(--sub);font-weight:500;font-size:11.5px;white-space:nowrap}
+.orgdot{flex:none;width:9px;height:9px;border-radius:50%;background:#888}
+.orgmenu{position:absolute;left:0;top:calc(100% + 6px);width:100%;box-sizing:border-box;min-width:180px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;z-index:60}
+.orgmenu .h{font-size:11.5px;color:var(--sub);padding:6px 10px 4px}
+.orgmenu button{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border:none;background:transparent;border-radius:7px;font-size:13.5px;font-family:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.orgmenu button:hover,.orgmenu button.on{background:var(--card2)}
+.orgmenu button .n{flex:1;display:flex;flex-direction:column}
+.orgmenu button .k{font-size:11px;color:var(--sub);margin-top:2px}
+.orgmenu .sep{border-top:1px solid var(--line2);margin:6px 0}
+.orgband{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin:0 0 10px;font-size:13px}
+body.slim .orgbtn span:not(.orgdot),body.slim .orgbtn small{display:none}
+body.slim .orgbtn{justify-content:center;padding:8px 0}
+@media (max-width:980px){ #orgsw{order:2} }
 .hpnav{display:flex;justify-content:space-between;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line2)}
 </style>
 </head>
 <body>
 <div class="top">
   <div class="brand">ワークス台帳 <small>案件管理 ＋ 完工予定 ＋ スケジュール管理 を1つに</small></div>
+  <div id="orgsw"></div>
   <div class="tabs" id="tabs"></div>
   <button type="button" id="menuFold"></button>
   <div class="src" id="src"></div>
@@ -717,6 +736,24 @@ const M={seed:'db',cases:[],procs:[],clients:[],vendors:[],off:{},
   termNote:{},asof:'Supabase'};
 const SB_URL='https://stcvyehefqnrxibanlxg.supabase.co', SB_KEY='sb_publishable_ZZelNGtUNXLpXs7j4Nd_zw_XFYwI3fx';
 let sb=null, SESSION=null, ME=null, ORG='hq';
+/* ---- 所属（チーム）。本部の人は左上で見るチームを切り替える（'*'＝全チームを見るだけ）。チームの人は自分のチームだけ ----
+   案件・工程・明細・発注・顧客・入金・支払・完了報告・請求書・アフター対応・材料は、見ているチームの分だけ読む。
+   業者・単価表は全チーム共通。設定はチームに無ければ本部のものを使う。番号（発注番号・請求書の番号）は会社で1本 */
+let ORGS=[];
+const ORG_ALL='*', ORG_TBL={cases:1,procs:1,lines:1,orders:1,clients:1,receipts:1,payments:1,reports:1,bills:1,afters:1,mats:1};
+const orgAll=()=>ORG===ORG_ALL;
+const orgNew=()=>orgAll()?'hq':ORG;   /* 新しい行の所属 */
+const orgOk=(t,r)=>!ORG_TBL[t]||orgAll()||!r||!r.org||r.org===ORG;
+const orgList=()=>ORGS.filter(o=>o.active!==false).sort((a,b)=>(+a.sort||0)-(+b.sort||0)||String(a.id).localeCompare(String(b.id)));
+const orgName=id=>id===ORG_ALL?'全チーム':((ORGS.find(o=>o.id===id)||{}).name||id||'');
+const orgMulti=()=>orgList().length>1;   /* チームが1つだけの会社では、切り替えもチームの列も出さない */
+function orgPick(){ if(!ME)return 'hq';
+  if(ME.role!=='hq')return ME.org||'hq';
+  let v=''; try{ v=localStorage.getItem('aw-org')||''; }catch(e){}
+  if(v===ORG_ALL&&orgMulti())return v;
+  if(v&&orgList().some(o=>o.id===v))return v;
+  return ME.org||'hq'; }
+function orgSwitch(id){ try{ localStorage.setItem('aw-org',id); }catch(e){} location.reload(); }
 let DB=null, undoStack=[];
 let reseeded=false;
 const DEV=(()=>{ try{ let d=localStorage.getItem('aw-dev'); if(!d){ d='-'+Math.random().toString(36).slice(2,5); localStorage.setItem('aw-dev',d);} return d; }catch(e){ return '-'+Math.random().toString(36).slice(2,5); } })();
@@ -774,7 +811,7 @@ function rowToRec(t,row){
 function recToRow(t,rec){
   const T=TABLES[t], row={};
   T.cols.forEach(c=>{ const j=REV[t][c]||c; let v=rec[j];
-    if(c==='org'){ row.org=rec.org||ORG; return; }
+    if(c==='org'){ row.org=rec.org||orgNew(); return; }
     if(v===undefined) return;
     if(T.dates.indexOf(c)>=0) v=(v&&/^\d{4}-\d{2}-\d{2}/.test(String(v)))?String(v).slice(0,10):null;
     else if((T.ts||[]).indexOf(c)>=0) v=v?String(v):null;   /* 日時。空は null */
@@ -816,7 +853,7 @@ const SKIP_KEY='inbox_skip:';
 async function fetchAll(t,select){
   const out=[]; let from=0; const step=1000;
   for(;;){ const {data,error}=await sb.from(t).select(select||'*').range(from,from+step-1); if(error)throw error; out.push(...(data||[])); if(!data||data.length<step)break; from+=step; }
-  return out;
+  return ORG_TBL[t]?out.filter(r=>orgOk(t,r)):out;
 }
 /* 職人が業者ページから出した予定：本人が出した日時・ひとこと・休みの希望（まだ認めていない日）。DB.offx[名前|月] */
 function offxSet(r){ if(!r||!r.who)return; const req=(r.req||[]).map(Number); if(!r.submitted_at&&!req.length&&!r.note)return;
@@ -825,7 +862,7 @@ function offxSet(r){ if(!r||!r.who)return; const req=(r.req||[]).map(Number); if
 async function offDecide(who,month,ok){
   const k=who+'|'+month, x=(DB.offx||{})[k]; if(!x||!(x.req||[]).length)return false;
   const cur=((DB.off[who]||{})[month])||[], days=ok?[...new Set([...cur,...x.req])].sort((a,b)=>a-b):cur.slice();
-  const {error}=await sb.from('days_off').upsert({org:ORG,who,month,days,req:[],req_note:'',req_at:null},{onConflict:'org,who,month'}); if(error)throw error;
+  const {error}=await sb.from('days_off').upsert({org:orgNew(),who,month,days,req:[],req_note:'',req_at:null},{onConflict:'org,who,month'}); if(error)throw error;
   (DB.off[who]=DB.off[who]||{})[month]=days; x.req=[]; x.reqNote='';
   const f=days.join(','); if(f)kvSaved.off[k]=f; else delete kvSaved.off[k];
   return true;
@@ -850,7 +887,7 @@ async function dbLoad(){
   paid.forEach(r=>{ if(+r.amount)DB.paid[r.who+'|'+r.month]=r.amount; });
   off.forEach(r=>{ if((r.days||[]).length)(DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).slice(); });
   DB.offx={}; off.forEach(offxSet);
-  settings.forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
+  settings.filter(r=>!r.org||r.org==='hq'||r.org===ORG).sort((a,b)=>(a.org==='hq'?0:1)-(b.org==='hq'?0:1)).forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
     else if(r.key==='vendor_from')DB.startFrom=typeof r.value==='string'?r.value:'';   /* 使い始めの日：これより前に作った案件は台帳の画面から隠し、業者ページにも出さない（データは消さない） */
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
     else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;
@@ -890,6 +927,7 @@ function save(){ if(typeof syncOrdersFromProcs==='function'){ try{ syncOrdersFro
 function dbSaveSoon(){ dbDirty=true; clearTimeout(dbSaveTimer); dbSaveTimer=setTimeout(dbSaveNow,400); }
 async function dbSaveNow(){
   if(!sb||!dbDirty)return; if(dbBusy){dbSaveSoon();return;}
+  if(orgAll()){ dbDirty=false; toast('「全チーム」は見るだけです。直すときは、左上でチームを選んでください（いまの変更は保存していません）'); return; }
   dbBusy=true; dbDirty=false;
   try{
     /* 画面側で id 無しで作られたマスタ行に id を振る */
@@ -913,19 +951,19 @@ async function dbSaveNow(){
     }
     /* 入金・支払済・休み・計上基準・見送り：変わったキーだけ書く。消したものは 0（休みは空）で上書きする */
     const cur=kvFlat();
-    const recv=kvChanged(cur.recv,kvSaved.recv).map(k=>{const [client,month]=kvSplit(k); return {org:ORG,client,month,amount:cur.recv[k]||0};});
-    const paid=kvChanged(cur.paid,kvSaved.paid).map(k=>{const [who,month]=kvSplit(k); return {org:ORG,who,month,amount:cur.paid[k]||0};});
-    const off=kvChanged(cur.off,kvSaved.off).map(k=>{const [who,month]=kvSplit(k); return {org:ORG,who,month,days:cur.off[k]?cur.off[k].split(',').map(Number):[]};});
-    const sets=kvChanged(cur.skip,kvSaved.skip).map(k=>({org:ORG,key:SKIP_KEY+k,value:!!cur.skip[k]}));
-    if(cur.basis!==kvSaved.basis)sets.push({org:ORG,key:'basis',value:cur.basis});
-    if(cur.pl!==kvSaved.pl&&DB.plItems)sets.push({org:ORG,key:'pl_items',value:DB.plItems});
-    if(cur.co!==kvSaved.co&&DB.co)sets.push({org:ORG,key:'co',value:DB.co});
-    if(cur.sts!==kvSaved.sts&&DB.sts)sets.push({org:ORG,key:'statuses',value:DB.sts});
-    if(cur.kinds!==kvSaved.kinds&&DB.kinds)sets.push({org:ORG,key:'kinds',value:DB.kinds});
-    if(cur.reps!==kvSaved.reps&&DB.reps)sets.push({org:ORG,key:'reps',value:DB.reps});
-    if(cur.ctypes!==kvSaved.ctypes&&DB.ctypes)sets.push({org:ORG,key:'case_types',value:DB.ctypes});
-    if(cur.vtypes!==kvSaved.vtypes&&DB.vtypes)sets.push({org:ORG,key:'vendor_types',value:DB.vtypes});
-    if(cur.afsts!==kvSaved.afsts&&DB.afsts)sets.push({org:ORG,key:'after_sts',value:DB.afsts});
+    const recv=kvChanged(cur.recv,kvSaved.recv).map(k=>{const [client,month]=kvSplit(k); return {org:orgNew(),client,month,amount:cur.recv[k]||0};});
+    const paid=kvChanged(cur.paid,kvSaved.paid).map(k=>{const [who,month]=kvSplit(k); return {org:orgNew(),who,month,amount:cur.paid[k]||0};});
+    const off=kvChanged(cur.off,kvSaved.off).map(k=>{const [who,month]=kvSplit(k); return {org:orgNew(),who,month,days:cur.off[k]?cur.off[k].split(',').map(Number):[]};});
+    const sets=kvChanged(cur.skip,kvSaved.skip).map(k=>({org:orgNew(),key:SKIP_KEY+k,value:!!cur.skip[k]}));
+    if(cur.basis!==kvSaved.basis)sets.push({org:orgNew(),key:'basis',value:cur.basis});
+    if(cur.pl!==kvSaved.pl&&DB.plItems)sets.push({org:orgNew(),key:'pl_items',value:DB.plItems});
+    if(cur.co!==kvSaved.co&&DB.co)sets.push({org:orgNew(),key:'co',value:DB.co});
+    if(cur.sts!==kvSaved.sts&&DB.sts)sets.push({org:orgNew(),key:'statuses',value:DB.sts});
+    if(cur.kinds!==kvSaved.kinds&&DB.kinds)sets.push({org:orgNew(),key:'kinds',value:DB.kinds});
+    if(cur.reps!==kvSaved.reps&&DB.reps)sets.push({org:orgNew(),key:'reps',value:DB.reps});
+    if(cur.ctypes!==kvSaved.ctypes&&DB.ctypes)sets.push({org:orgNew(),key:'case_types',value:DB.ctypes});
+    if(cur.vtypes!==kvSaved.vtypes&&DB.vtypes)sets.push({org:orgNew(),key:'vendor_types',value:DB.vtypes});
+    if(cur.afsts!==kvSaved.afsts&&DB.afsts)sets.push({org:orgNew(),key:'after_sts',value:DB.afsts});
     if(recv.length){const {error}=await sb.from('receipts').upsert(recv); if(error)throw error; kvSaved.recv=cur.recv;}
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
@@ -975,6 +1013,7 @@ function dbSubscribe(){
         if(mine&&i<0)return;                           /* 自分が消した行の反射 */
         logRemote({t,del:id});
         if(i>=0){arr.splice(i,1); delete recLast[dk]; renderIdle();} return; }
+      if(!orgOk(t,payload.new))return;   /* ほかのチームの行 */
       const rec=rowToRec(t,payload.new); const k=t+':'+rec.id, sg=sig(rec);
       if(recLast[k]===sg)return;                       /* 自分の書き込みの反射 */
       const i=arr.findIndex(r=>r.id===rec.id);
@@ -1069,16 +1108,16 @@ async function notifyAsk(pid,tries){
 /* 振込先を保存する（経理の印のある人だけ。印が無ければ DB が断る） */
 async function saveBank(vid,val){
   if(!sb||!vid)return false;
-  const {error}=await sb.from('vendor_bank').upsert({vendor_id:vid,org:ORG,bank:String(val||'').trim()},{onConflict:'vendor_id'});
+  const {error}=await sb.from('vendor_bank').upsert({vendor_id:vid,org:orgNew(),bank:String(val||'').trim()},{onConflict:'vendor_id'});
   if(error){ toast('振込先を保存できなかった（'+error.message+'）'); return false; }
   DB.bank=DB.bank||{}; DB.bank[vid]=String(val||'').trim(); return true;
 }
 /* 発注番号：サーバーの連番 */
 /* 請求書番号：月ごとの連番（R-2611-001）。サーバーが数えるので、2人が同時に作っても重ならない */
-async function allocBillNo(m){ const {data,error}=await sb.rpc('next_no',{p_org:ORG,p_name:'bill-'+m}); if(error)throw error; return 'R-'+m.slice(2,4)+m.slice(5,7)+'-'+String(+data).padStart(3,'0'); }
+async function allocBillNo(m){ const {data,error}=await sb.rpc('next_no',{p_org:'hq',p_name:'bill-'+m}); if(error)throw error; return 'R-'+m.slice(2,4)+m.slice(5,7)+'-'+String(+data).padStart(3,'0'); }
 /* 届いた依頼（メールだけ）に、人が読み取った発注書の金額と明細を書く。merged_case などほかの列には触らない */
-async function inboxFill(r){ const {error}=await sb.from('inbox').upsert({key:r.key,org:ORG,net:+r.net||0,tax:+r.tax||0,gross:+r.gross||0,po_lines:r.poLines||null},{onConflict:'key'}); if(error)throw error; }
-async function allocOrderNo(){ const {data,error}=await sb.rpc('next_no',{p_org:ORG,p_name:'order'}); if(error)throw error; return +data; }
+async function inboxFill(r){ const {error}=await sb.from('inbox').upsert({key:r.key,org:orgNew(),net:+r.net||0,tax:+r.tax||0,gross:+r.gross||0,po_lines:r.poLines||null},{onConflict:'key'}); if(error)throw error; }
+async function allocOrderNo(){ const {data,error}=await sb.rpc('next_no',{p_org:'hq',p_name:'order'}); if(error)throw error; return +data; }
 function purgeShared(){ /* v4 では不要（行単位の delete で消える） */ }
 function known(){ }
 
@@ -1121,7 +1160,7 @@ async function boot1(){
     if(!me||['hq','staff','viewer'].indexOf(me.role)<0){   /* 登録の無いメールアドレス：何も読み込まない */
       denied='このメールアドレスは台帳に登録されていません。管理者に登録を頼んでください（'+((SESSION.user&&SESSION.user.email)||'')+'）';
       alog('auth','not registered'); dbState=denied; toast(denied); try{ await sb.auth.signOut(); }catch(e){} SESSION=null; ME=null; dbState=denied; render(); return; }
-    ME=me; ORG=ME.org||'hq';
+    ME=me; try{ ORGS=await fetchAll('orgs'); }catch(e){ ORGS=[]; alog('orgs',(e&&e.message)||e); } ORG=orgPick();
     await dbLoad(); dbSubscribe(); bootFails=0; render();
     await reloadInbox();
   }catch(e){ bootFails++; ME=null; dbState='読み込めなかった：'+String((e&&e.message)||e)+'。ページを再読み込みしてください'; alog('boot ERR',(e&&e.message)||e); toast(dbState); render(); }
@@ -1760,7 +1799,7 @@ async function openInbox(){ /* v4：ログイン後に boot() が呼ぶ */ }
 async function reloadInbox(){
   if(!sb||!SESSION)return;
   try{
-    const rows=await fetchAll('inbox');
+    const rows=(await fetchAll('inbox')).filter(r=>orgOk('cases',r));   /* 見ているチームの分だけ */
     INBOX=rows.map(r=>({_id:r.key,key:r.key,caseNo:r.case_no,client:r.client,orderNo:r.order_no,prop:r.prop,room:r.room,propCode:r.prop_code,
       recvDate:r.recv_date||'',net:r.net,tax:r.tax,gross:r.gross,estimate:r.estimate,plan:r.plan||'',moveIn:r.move_in||'',cancel:r.cancel||'',
       memo:r.memo,items:r.items,url:r.url,poLines:r.po_lines||undefined,mailOnly:!!r.mail_only}));
@@ -3304,6 +3343,20 @@ const TABIC={
   check:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>' };
 const tabIcon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABIC[k]||''}</svg>`;
 try{ if(localStorage.getItem('aw-slim')==='1')document.body.classList.add('slim'); }catch(e){}
+/* ---- チームの切り替え：本部の人は見るチームを選ぶ（全チーム＝見るだけ）。チームの人は名前だけ ---- */
+let orgMenuOpen=false;
+const orgKindL=k=>k==='本部'?'本部':k==='別会社'?'別の会社':'直営';
+const orgCol=id=>(ORGS.find(o=>o.id===id)||{}).color||(id===ORG_ALL?'#777':'#888');
+function renderOrgSw(){
+  const el=document.getElementById('orgsw'); if(!el)return;
+  if(typeof ORGS==='undefined'||!ME||!orgMulti()){ el.innerHTML=''; return; }
+  const hq=ME.role==='hq';
+  const it=(id,n,k)=>`<button type="button" data-orgsw="${esc(id)}" class="${ORG===id?'on':''}"><span class="orgdot" style="background:${esc(orgCol(id))}"></span><span class="n">${esc(n)}<span class="k">${esc(k)}</span></span>${ORG===id?'✓':''}</button>`;
+  el.innerHTML=`<div class="orgsw"><button type="button" class="orgbtn${hq?'':' ro'}" id="orgBtn" title="${hq?'見るチームを切り替える':'あなたのチーム'}"><span class="orgdot" style="background:${esc(orgCol(ORG))}"></span><span>${esc(orgName(ORG))}</span>${hq?'<small>切り替え ▾</small>':''}</button>
+    ${hq&&orgMenuOpen?`<div class="orgmenu"><div class="h">見るチーム</div>${it(ORG_ALL,'全チーム','見るだけ・チームの列が付く')}<div class="sep"></div>${orgList().map(o=>it(o.id,o.name,orgKindL(o.kind))).join('')}</div>`:''}</div>`;
+}
+/* 全チームを見ているときの帯（見るだけ） */
+const orgBand=()=>typeof ORGS!=='undefined'&&orgAll()?`<div class="orgband"><b>全チーム</b>を見ています。ここでは見るだけで、直したり新しい案件を立てたりはできません。直すときは、左上でチームを選んでください。</div>`:'';
 function renderTabs(){
   /* タブの数字は運用中の案件ぶんだけ（案件単位で数える）。過去データの件数は要確認タブの中で見る */
   const B=byId(); const seen=new Set();
@@ -3311,6 +3364,7 @@ function renderTabs(){
   const n=seen.size;
   document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>
     `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}${k==='ledger'&&INBOX&&pendingInbox().length?`<i class="bdg" title="依頼元の発注書が届いている（まだ取り込んでいない件数）">${pendingInbox().length}</i>`:''}${k==='after'&&afOpen().length?`<i class="bdg">${afOpen().length}</i>`:''}</button>`).join('');
+  renderOrgSw();
   const slim=document.body.classList.contains('slim'), mf=document.getElementById('menuFold'); if(mf){ mf.textContent=slim?'≫':'≪ メニューをたたむ'; mf.title=slim?'メニューを開く':'メニューをたたんで、画面を広く使う'; }
   document.getElementById('src').innerHTML=(HIDE?'':`<button class="btn small" id="hideOn" title="押した時点にある案件をすべて画面から隠す。データは消えない。このブラウザだけ">今までの案件を隠す</button><br>`)+
     `運用中 ${DB.cases.filter(c=>c.live).length} 件／過去 ${DB.cases.filter(c=>!c.live).length} 件／工程 ${DB.procs.length} 件`+
@@ -3339,8 +3393,8 @@ function vLedger(){
       <select id="fStatus" title="ステータスで絞る">${optsL(['すべて',...STATUS],fStatus,
         {'すべて':'ステータス：すべて'})}</select>
       <input type="search" id="fQ" placeholder="物件名で探す" value="${esc(fQ)}" style="min-width:170px">
-      <button class="btn primary" id="addCase">＋ 案件を追加</button>
-      <button class="btn" id="bulkCase" title="依頼元の一覧表を見ながら、何件かをまとめて入れて、一度に案件にする">まとめて立てる</button>
+      <button class="btn primary" id="addCase"${orgAll()?' disabled title="全チームの画面では立てられない。左上でチームを選ぶ"':''}>＋ 案件を追加</button>
+      <button class="btn" id="bulkCase" title="依頼元の一覧表を見ながら、何件かをまとめて入れて、一度に案件にする"${orgAll()?' disabled':''}>まとめて立てる</button>
       ${canDl===false?'':'<button class="btn small" id="expCsv">CSVで出す</button>'}
     </div>
     <div class="kpi">
@@ -3351,13 +3405,13 @@ function vLedger(){
       <div class="k"><small>粗利率</small><b>${sales?((sales-cost)/sales*100).toFixed(1):'0.0'}%</b></div>
     </div>
     <div class="layout"><div class="main"><div class="tw"><table>
-      <thead><tr><th>顧客</th><th>物件</th><th>案件タイプ</th><th>ステータス</th><th>変えた</th>
+      <thead><tr>${orgAll()?'<th>チーム</th>':''}<th>顧客</th><th>物件</th><th>案件タイプ</th><th>ステータス</th><th>変えた</th>
         <th class="r">売上 <small style="font-weight:400">税抜</small></th><th class="r">原価 <small style="font-weight:400">税抜</small></th><th class="r">粗利率</th>
         <th>起算</th><th>希望<br><small>依頼元</small></th><th>完了予定<br><small>弊社</small></th>
         <th>完了</th><th>請求月</th></tr></thead>
       <tbody>${list.slice(0,400).map(c=>{
         const s=salesEx(c), k=costOf(c.id);
-        return `<tr class=""${selCase===c.id?'on':''}" data-c="${c.id}">
+        return `<tr class=""${selCase===c.id?'on':''}" data-c="${c.id}">${orgAll()?`<td style="white-space:nowrap"><span class="orgdot" style="display:inline-block;background:${esc(orgCol(c.org))};margin-right:6px"></span>${esc(orgName(c.org))}</td>`:''}
           <td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'（未設定）')}</span></td>
           <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis"><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a>${
             c.keyx==='有'?'<span class="st" style="margin-left:5px;background:#DCDCD2">鍵</span>':''}${
@@ -3657,6 +3711,7 @@ const NC_FIELDS=[['prop','物件名・号室','ncProp'],['client','顧客','ncCl
 /* 新しい案件：入力欄に入れて「案件を作る」を押したときだけ案件ができる（空の案件が増えないように）。
    上の「書類から読み取る」に依頼書・発注書・写真・Excel を落とすか、メールの文を貼ると、読んだ値を候補として出す（欄には人が入れる） */
 function newCaseForm(){
+  if(typeof orgAll==='function'&&orgAll()){ toast('全チームの画面では案件を立てられません。左上でチームを選んでください'); return; }
   const el=document.createElement('div'); el.className='ask'; let doc=null;   /* doc＝読み取った書類 {name,meta,lines,warn,kind,file,text} */
   el.innerHTML=`<div class="dlg ncdlg"><h4>新しい案件</h4>
     <div class="ncread" id="ncDrop"><div class="ncrd1"><b>書類から読み取る</b><span class="note" style="margin:0">依頼書・発注書・FAX の写真・Excel をここに落とす。読んだ値は候補として出すので、確かめてから欄に入れる。<b>書類はどこにも送らない・保存しない。</b></span></div>
@@ -4504,7 +4559,7 @@ function convertAll(){
 function mBar(oldN){
   const list=mTab==='顧客'||mTab==='単価';
   return `<div class="bar"><h2>設定</h2>
-    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],['ステータス','ステータス'],['案件タイプ','案件タイプ'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表'],['操作方法','操作方法']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
+    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],...(ME&&ME.role==='hq'?[['チーム','チーム']]:[]),['ステータス','ステータス'],['案件タイプ','案件タイプ'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表'],['操作方法','操作方法']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
     <button class="btn small" data-gotab="vendor" title="発注先（業者・職人）は、左のメニューの「協力業者」に移した">発注先は「協力業者」へ →</button><button class="btn small" data-gotab="client" title="顧客は、左のメニューの「顧客」に移した">顧客は「顧客」へ →</button>
     ${list?`<input type="search" id="mQ" placeholder="名前で探す" value="${esc(mQ)}" style="min-width:160px">
     <button class="btn small" id="addRow">＋ 行を足す</button>`:''}
@@ -4858,8 +4913,8 @@ const UROLE={hq:'管理者（全部できる）',staff:'スタッフ（入力で
 function usersLoad(){ if(!sb)return; STAFFN=null;   /* 利用者を直したら、選べる名前も読み直す */
   sb.rpc('staff_users',{}).then(({data,error})=>{ uErr=error?(error.message||'読めなかった'):''; uList=Array.isArray(data)?data:[]; if(tab==='master'&&mTab==='利用者')render();
     if(uAfter){ const em=uAfter; uAfter=''; if(uList.some(x=>x.email===em))uInvite(em); } }); }
-function userSave(email,name,role,fin,msg,then){
-  sb.rpc('staff_user_save',{p_email:email,p_name:name,p_role:role,p_fin:!!fin}).then(({error})=>{ if(error){ toast('保存できなかった（'+(error.message||error)+'）'); } else { toast(msg||'保存した'); if(then)then(); } usersLoad(); });
+function userSave(email,name,role,fin,msg,then,org){
+  (orgMulti()?sb.rpc('staff_user_save_org',{p_email:email,p_name:name,p_role:role,p_fin:!!fin,p_org:role==='hq'?'hq':(org||'hq')}):sb.rpc('staff_user_save',{p_email:email,p_name:name,p_role:role,p_fin:!!fin})).then(({error})=>{ if(error){ toast('保存できなかった（'+(error.message||error)+'）'); } else { toast(msg||'保存した'); if(then)then(); } usersLoad(); });
 }
 /* 招待：台帳のアドレスと、はじめての入り方（自分のメールアドレスを入れる → 届いたメールのリンクを開く）を送る。
    リンクには本人のメールアドレスを付けて、ログインの欄に最初から入るようにする。送ったら「招待済み」（role_presets.invited_at） */
@@ -4867,7 +4922,7 @@ const uState=u=>u.role==='none'?'stop':u.in?'use':u.invited?'inv':'non';
 const uLink=u=>location.origin+location.pathname+'?u='+encodeURIComponent(u.email);
 function uInviteMsg(u){
   const co=(DB.co&&DB.co.name)||(DB.cfg&&DB.cfg.company)||'';
-  return [`${u.name||u.email} さん`,'',`${co?co+'の':''}台帳（案件・工程・発注の管理）を使えるようにしました。`,`役割：${UROLE[u.role]||u.role}`,'',
+  return [`${u.name||u.email} さん`,'',`${co?co+'の':''}台帳（案件・工程・発注の管理）を使えるようにしました。`,`役割：${UROLE[u.role]||u.role}`,...(orgMulti()&&u.role!=='hq'?[`チーム：${orgName(u.org||'hq')}`]:[]),'',
     '▼ はじめての入り方','1. 下のリンクを開く',`2. メールアドレスの欄に「${u.email}」が入っているので、「ログイン用リンクを送る」を押す`,
     '3. このアドレスに届いたメールのリンクを開くと、台帳に入れます（見当たらないときは迷惑メールも見てください）','',uLink(u),'',
     '次からは、このリンクをブックマーク（ホーム画面に追加）しておくと便利です。','届いたログインのメールは、ほかの人に転送しないでください。'].join('\n');
@@ -4903,14 +4958,42 @@ function vUsers(){
   if(!(ME&&ME.role==='hq'))return '<p class="note">利用者の設定は、管理者だけが見られる。</p>';
   if(uList===null){ usersLoad(); return '<p class="note">読み込み中…</p>'; }
   const ro=(v,at)=>`<select ${at}>${Object.keys(UROLE).map(k=>`<option value="${k}"${v===k?' selected':''}>${UROLE[k]}</option>`).join('')}</select>`;
-  return `${uErr?`<p class="note" style="color:var(--warn)">${esc(uErr)}</p>`:''}<div class="tw" style="max-height:none"><table><thead><tr><th>名前</th><th>メールアドレス</th><th>役割</th><th>振込先を見られる（経理）</th><th>状態</th><th></th></tr></thead><tbody>
+  const og=(v,at)=>`<select ${at}>${(v&&!orgList().some(o=>o.id===v)?[{id:v,name:orgName(v)}]:[]).concat(orgList()).map(o=>`<option value="${esc(o.id)}"${(v||'hq')===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select>`;
+  return `${uErr?`<p class="note" style="color:var(--warn)">${esc(uErr)}</p>`:''}<div class="tw" style="max-height:none"><table><thead><tr><th>名前</th><th>メールアドレス</th><th>役割</th>${orgMulti()?'<th>チーム</th>':''}<th>振込先を見られる（経理）</th><th>状態</th><th></th></tr></thead><tbody>
     ${uList.map(u=>`<tr class="vrow" data-uem="${esc(u.email)}"><td><input type="text" data-uf="name" value="${esc(u.name||'')}" style="width:150px"></td><td>${esc(u.email)}${u.me?' <span class="st">自分</span>':''}</td>
-      <td>${u.me?esc(UROLE[u.role]||u.role):ro(u.role,'data-uf="role"')}</td><td><label class="chk"><input type="checkbox" data-uf="fin"${u.fin?' checked':''}${u.role==='none'?' disabled':''}> 見られる</label></td>
+      <td>${u.me?esc(UROLE[u.role]||u.role):ro(u.role,'data-uf="role"')}</td>${orgMulti()?`<td>${u.role==='hq'?'<span class="note" style="margin:0">本部（全チームを見る）</span>':og(u.org,'data-uf="org"')}</td>`:''}<td><label class="chk"><input type="checkbox" data-uf="fin"${u.fin?' checked':''}${u.role==='none'?' disabled':''}> 見られる</label></td>
       <td>${(k=>k==='stop'?'<span class="vst non"><i></i>停止</span>':k==='use'?'<span class="vst use"><i></i>利用中</span>':k==='inv'?`<span class="vst inv"><i></i>招待済み</span><br><small class="note">${md(String(u.invited).slice(0,10))} に送った・まだ入っていない</small>`:'<span class="vst non"><i></i>未招待</span><br><small class="note">登録済み・まだ案内を送っていない</small>')(uState(u))}</td>
       <td>${(k=>k==='non'?`<button class="btn small primary" data-uinvite="${esc(u.email)}">招待する</button>`:k==='inv'?`<button class="btn small" data-uinvite="${esc(u.email)}">もう一度送る</button>`:'')(uState(u))}</td></tr>`).join('')}
-    <tr><td><input type="text" id="uName" placeholder="名前" style="width:150px"></td><td><input type="text" id="uEmail" placeholder="メールアドレス" style="width:240px"></td><td>${ro('staff','id="uRole"')}</td>
+    <tr><td><input type="text" id="uName" placeholder="名前" style="width:150px"></td><td><input type="text" id="uEmail" placeholder="メールアドレス" style="width:240px"></td><td>${ro('staff','id="uRole"')}</td>${orgMulti()?`<td>${og(ORG!==ORG_ALL&&ORG!=='hq'?ORG:'','id="uOrg"')}</td>`:''}
       <td><label class="chk"><input type="checkbox" id="uFin"> 見られる</label></td><td colspan="2"><button class="btn small primary" id="uAdd">＋ 足して招待する</button></td></tr></tbody></table></div>
-    <p class="note">ここに登録したメールアドレスの人だけが、台帳に入れる（メールに届くリンクでログイン）。足したら「招待する」で、台帳のアドレスと入り方を送る。やめた人は「停止」にする（記録は残る）。振込先（協力業者の口座）は、「見られる」に印の付いた人にだけ出る。</p>`;
+    <p class="note">${orgMulti()?'「管理者」は本部の人で、全チームを見られる。スタッフ・閲覧だけの人は、選んだチームの案件・顧客だけが見える。':''}ここに登録したメールアドレスの人だけが、台帳に入れる（メールに届くリンクでログイン）。足したら「招待する」で、台帳のアドレスと入り方を送る。やめた人は「停止」にする（記録は残る）。振込先（協力業者の口座）は、「見られる」に印の付いた人にだけ出る。</p>`;
+}
+/* ---- 設定：チーム（本部の管理者だけ）。チームを足す・名前・種類（直営／別の会社）・本部の取り分・代表・色・使うか ----
+   チームの id は作ったら変えない（案件・顧客などの所属に入っている）。止めたチームは切り替えに出ない（データは消さない） */
+const ORG_COLS=['#3B6EA8','#5B8C5A','#A0763A','#7A5C99','#4C8C8C','#A05A5A','#6B7280'];
+function orgSave(o,msg){
+  const row={id:o.id,name:o.name,kind:o.kind,rate:+o.rate||0,rep:o.rep||'',sort:+o.sort||0,color:o.color||'',active:o.active!==false};
+  return sb.from('orgs').upsert(row,{onConflict:'id'}).then(({error})=>{ if(error){ toast('保存できなかった（'+(error.message||error)+'）'); return false; }
+    const i=ORGS.findIndex(x=>x.id===o.id); if(i>=0)ORGS[i]=Object.assign(ORGS[i],row); else ORGS.push(row); if(msg)toast(msg); render(); return true; });
+}
+function vTeams(){
+  if(!(ME&&ME.role==='hq'))return '<p class="note">チームの設定は、本部の管理者だけが見られる。</p>';
+  const all=ORGS.slice().sort((a,b)=>(+a.sort||0)-(+b.sort||0)||String(a.id).localeCompare(String(b.id)));
+  const kinds=[['本部','本部'],['直営','直営（会社の中）'],['別会社','別の会社（フランチャイズ）']];
+  const n=id=>DB.cases.filter(c=>c.org===id).length;
+  return `<div class="card" style="max-width:980px"><h3 class="cph">チーム</h3>
+    <p class="note" style="margin:0 0 10px">チームの人は、自分のチームの案件・顧客・金額だけが見える。本部の管理者は、左上の切り替えで全チームを見られる。業者と単価表は全チームで共通。<br>チームの人は、設定 →「利用者」でチームを選んで招待する。止めたチームは切り替えに出ない（データは消えない）。</p>
+    <div class="tw" style="max-height:none"><table><thead><tr><th>色</th><th>名前</th><th>種類</th><th class="r">本部の取り分</th><th>代表</th><th>並び順</th><th>使う</th>${orgAll()?'':'<th class="r">いま見ている案件</th>'}</tr></thead><tbody>
+    ${all.map(o=>`<tr data-org="${esc(o.id)}"><td><select data-of="color" style="color:${esc(o.color||'#888')}">${ORG_COLS.concat(o.color&&ORG_COLS.indexOf(o.color)<0?[o.color]:[]).map(c=>`<option value="${c}" style="color:${c}"${(o.color||'')===c?' selected':''}>●</option>`).join('')}</select></td>
+      <td><input type="text" data-of="name" value="${esc(o.name||'')}" style="width:150px"></td>
+      <td>${o.id==='hq'?'本部':`<select data-of="kind">${kinds.filter(k=>k[0]!=='本部').map(([v,l])=>`<option value="${v}"${(o.kind||'直営')===v?' selected':''}>${l}</option>`).join('')}</select>`}</td>
+      <td class="r">${o.id==='hq'?'':`<input type="number" data-of="rate" value="${esc(o.rate==null?0:o.rate)}" min="0" max="100" style="width:64px"> %`}</td>
+      <td><input type="text" data-of="rep" value="${esc(o.rep||'')}" style="width:110px"></td>
+      <td><input type="number" data-of="sort" value="${esc(o.sort||0)}" style="width:56px"></td>
+      <td>${o.id==='hq'?'':`<label class="chk"><input type="checkbox" data-of="active"${o.active!==false?' checked':''}> 使う</label>`}</td>${orgAll()?'':`<td class="r">${o.id===ORG?n(o.id)+' 件':''}</td>`}</tr>`).join('')}
+    <tr><td></td><td><input type="text" id="orgNewName" placeholder="例：Eチーム" style="width:150px"></td><td><select id="orgNewKind">${kinds.filter(k=>k[0]!=='本部').map(([v,l])=>`<option value="${v}"${v==='別会社'?' selected':''}>${l}</option>`).join('')}</select></td>
+      <td colspan="5"><button class="btn small primary" id="orgAdd">＋ チームを足す</button></td></tr></tbody></table></div>
+    <p class="note">本部の取り分は、チームが自分の顧客から受けた売上に掛かる率（月末の精算で使う。精算はこれから作る）。直営は 0%。</p></div>`;
 }
 /* ---- 発注単価マスタ ---- */
 /* 表記ゆれを吸収してから照合する。貼替／張替／貼り替え／張り替え は同じ扱い */
@@ -5257,6 +5340,7 @@ function vMaster0(){
   const oldN=DB.procs.filter(p=>p.kind&&PKINDS.indexOf(p.kind)<0).length;
   if(mTab==='事業者情報')return mBar(oldN)+vCo();
   if(mTab==='利用者')return mBar(oldN)+vUsers()+vReps();
+  if(mTab==='チーム')return mBar(oldN)+vTeams();
   if(mTab==='通知')return mBar(oldN)+vNotify();
   if(mTab==='ステータス')return mBar(oldN)+vSts()+vAfSts();
   if(mTab==='案件タイプ')return mBar(oldN)+vCtypes();
@@ -6888,7 +6972,7 @@ function withHidden(fn){
   try{ return fn(); } finally { Object.assign(DB,keep); DB._all=null; }
 }
 function paint(){
-  document.getElementById('main').innerHTML=(tab==='case'||tab==='order'?'':hideBar()+inboxBanner())+(
+  document.getElementById('main').innerHTML=orgBand()+(tab==='case'||tab==='order'?'':hideBar()+inboxBanner())+(
     tab==='case'?vCase():tab==='vendor'?vVendors():tab==='client'?vClients():tab==='ledger'?vLedger():tab==='order'?vOrder():tab==='proc'?vProc():tab==='board'?vBoard():tab==='kanko'?vKanko():tab==='insp'?vInsp():tab==='after'?vAfter():
     tab==='bill'?vBill():tab==='pay'?vPay():tab==='pl'?vPl():tab==='master'?vMaster():vCheck());
 }
@@ -7266,9 +7350,13 @@ document.addEventListener('click',e=>{
   if(e.target.id==='ntSend'){ const to=document.getElementById('ntTo').value.trim(); if(!to){ toast('送り先のメールアドレスを入れてください'); return; } e.target.disabled=true;
     sb.functions.invoke('notify-order',{body:{test_mail:to}}).then(x=>{ const r=(x&&x.data)||{}; toast(r.ok?`${to} にテストのメールを送った。届いているか確かめてください`:`送れなかった（${r.reason==='bad_address'?'メールアドレスの形が正しくない':r.detail||r.reason||'原因不明'}）`); if(tab==='master'&&mTab==='通知')render(); },()=>{ toast('送れなかった（通信の失敗）'); render(); }); return; }
   if(e.target.id==='coSave'){ const o={}; CO_F.forEach(([k])=>{ o[k]=document.getElementById('co_'+k).value.trim(); }); DB.co=o; save(); render(); toast('事業者情報を保存した'); return; }
+  if(e.target.id==='orgAdd'){ const nm=(document.getElementById('orgNewName').value||'').trim(); if(!nm){ toast('チームの名前を入れてください'); return; }
+    if(ORGS.some(o=>o.name===nm)){ toast('同じ名前のチームがある'); return; }
+    const kind=document.getElementById('orgNewKind').value, used=new Set(ORGS.map(o=>o.color));
+    orgSave({id:'fc_'+Date.now().toString(36),name:nm,kind,rate:kind==='別会社'?10:0,rep:'',sort:Math.max(0,...ORGS.map(o=>+o.sort||0))+1,color:ORG_COLS.find(c=>!used.has(c))||ORG_COLS[0],active:true},nm+' を足した'); return; }
   if(e.target.id==='uAdd'){ const em=document.getElementById('uEmail').value.trim(); if(!em||em.indexOf('@')<0){ toast('メールアドレスを入れてください'); return; }
-    const rl=document.getElementById('uRole').value;
-    userSave(em,document.getElementById('uName').value.trim(),rl,document.getElementById('uFin').checked,em+' を登録した',rl==='none'?null:()=>{ uAfter=em.toLowerCase(); }); return; }
+    const rl=document.getElementById('uRole').value, uo=document.getElementById('uOrg');
+    userSave(em,document.getElementById('uName').value.trim(),rl,document.getElementById('uFin').checked,em+' を登録した',rl==='none'?null:()=>{ uAfter=em.toLowerCase(); },uo?uo.value:''); return; }
   { const ui=e.target.closest&&e.target.closest('[data-uinvite]'); if(ui){ uInvite(ui.dataset.uinvite); return; } }
   { const hc=e.target.closest&&e.target.closest('[data-hpch]'); if(hc){ hpCh=hc.dataset.hpch; render(); window.scrollTo(0,0); return; } }
   { const mt=e.target.closest&&e.target.closest('[data-mtab2]'); if(mt){ mTab=mt.dataset.mtab2; mQ=''; if(mTab!=='事業者情報')coBack=''; if(mTab==='利用者')uList=null; if(mTab==='通知')ntSt=null; stEd=null; kEd=null; render(); return; } }
@@ -7306,6 +7394,9 @@ document.addEventListener('click',e=>{
   if(e.target.dataset&&e.target.dataset.trdel!=null&&cpCase){ const c=DB.cases.find(x=>x.id===cpCase); if(!c||!confirm('この記録を外しますか？'))return; setField(c.id,'troubles',troublesOf(c).filter((x,i)=>i!==+e.target.dataset.trdel)); render(); toast('記録を外した',undo); return; }
   if(e.target.id==='repReq'){ DB.reps={req:!!e.target.checked}; save(); render(); toast(e.target.checked?'営業担当が空の案件は、先に進めないようにした':'営業担当が空でも、先に進められるようにした'); return; }
   if(e.target.dataset&&e.target.dataset.plfy){ plFy=(plFy||+THIS_M.slice(0,4))+(+e.target.dataset.plfy); render(); return; }
+  { const ob=e.target.closest&&e.target.closest('#orgBtn'); if(ob){ if(ME&&ME.role==='hq'){ orgMenuOpen=!orgMenuOpen; renderOrgSw(); } return; } }
+  { const os=e.target.closest&&e.target.closest('[data-orgsw]'); if(os){ orgMenuOpen=false; if(os.dataset.orgsw!==ORG){ if(dbDirty){ clearTimeout(dbSaveTimer); dbSaveNow(); } orgSwitch(os.dataset.orgsw); } else renderOrgSw(); return; } }
+  if(orgMenuOpen&&!(e.target.closest&&e.target.closest('.orgsw'))){ orgMenuOpen=false; renderOrgSw(); }
   if(e.target.id==='menuFold'){ const on=document.body.classList.toggle('slim'); try{ localStorage.setItem('aw-slim',on?'1':''); }catch(x){} render(); return; }
   const t=e.target.closest('#tabs button'); if(t){tab=t.dataset.t;pendStart=null;render();return;}
   const cpl=e.target.closest('[data-cpage]'); if(cpl){ openCasePage(cpl.dataset.cpage); return; }
@@ -7687,10 +7778,15 @@ document.addEventListener('change',e=>{
   if(el.classList&&el.classList.contains('cfin')){cfAdd(el.files,el.dataset.k); el.value=''; return;}
   if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }
   if(el.id==='mTab'){mTab=el.value;mQ='';render();return;}
+  if(el.dataset&&el.dataset.of){ const tr=el.closest('tr[data-org]'), o=tr&&ORGS.find(x=>x.id===tr.dataset.org); if(!o)return; const f=el.dataset.of;
+    const v=f==='active'?!!el.checked:el.value; if(f==='name'&&!String(v).trim()){ toast('名前を入れてください'); render(); return; }
+    if(f==='active'&&!v&&!confirm(`${o.name} を止めますか？\n切り替えに出なくなります（案件などのデータは消えません。あとで戻せます）`)){ render(); return; }
+    orgSave(Object.assign({},o,{[f]:f==='name'?String(v).trim():v}),'チームを保存した'); return; }
   if(el.dataset&&el.dataset.uf){ const tr=el.closest('tr[data-uem]'), u=tr&&(uList||[]).find(x=>x.email===tr.dataset.uem); if(!u)return;
     const nm=tr.querySelector('[data-uf="name"]').value.trim(), rs=tr.querySelector('[data-uf="role"]'), role=rs?rs.value:u.role, fin=tr.querySelector('[data-uf="fin"]').checked;
     if(el.dataset.uf==='role'&&role==='none'&&!confirm(`${u.name||u.email} さんを停止する？\n台帳に入れなくなる（記録は残る。あとで戻せる）。`)){ render(); return; }
-    userSave(u.email,nm,role,fin); return; }
+    const os=tr.querySelector('[data-uf="org"]');
+    userSave(u.email,nm,role,fin,'',null,os?os.value:(u.org||'hq')); return; }
   if(el.id==='vBank'&&vpId){ saveBank(vpId,el.value).then(ok=>{ if(ok)toast('振込先を保存した'); }); return; }
   if(el.id==='klQ'){ klQ=el.value; renderSoon(); return; }
   if(el.dataset&&el.dataset.klf&&tab==='client'&&klId){ const c=DB.clients.find(x=>x.id===klId); if(!c)return; const f=el.dataset.klf; snap('client:'+c.id+':'+f);
