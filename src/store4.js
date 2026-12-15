@@ -15,7 +15,7 @@ let sb=null, SESSION=null, ME=null, ORG='hq';
    案件・工程・明細・発注・顧客・入金・支払・完了報告・請求書・アフター対応・材料は、見ているチームの分だけ読む。
    業者・単価表は全チーム共通。設定はチームに無ければ本部のものを使う。番号（発注番号・請求書の番号）は会社で1本 */
 let ORGS=[];
-const ORG_ALL='*', ORG_TBL={cases:1,procs:1,lines:1,orders:1,clients:1,receipts:1,payments:1,reports:1,bills:1,afters:1,mats:1};
+const ORG_ALL='*', ORG_TBL={cases:1,procs:1,lines:1,orders:1,clients:1,receipts:1,reports:1,bills:1,afters:1,mats:1};   /* 業者への支払・業者の休み・振込先は会社で1つ（本部） */
 const orgAll=()=>ORG===ORG_ALL;
 const orgNew=()=>orgAll()?'hq':ORG;   /* 新しい行の所属 */
 const orgOk=(t,r)=>!ORG_TBL[t]||orgAll()||!r||!r.org||r.org===ORG;
@@ -137,7 +137,7 @@ function offxSet(r){ if(!r||!r.who)return; const req=(r.req||[]).map(Number); if
 async function offDecide(who,month,ok){
   const k=who+'|'+month, x=(DB.offx||{})[k]; if(!x||!(x.req||[]).length)return false;
   const cur=((DB.off[who]||{})[month])||[], days=ok?[...new Set([...cur,...x.req])].sort((a,b)=>a-b):cur.slice();
-  const {error}=await sb.from('days_off').upsert({org:orgNew(),who,month,days,req:[],req_note:'',req_at:null},{onConflict:'org,who,month'}); if(error)throw error;
+  const {error}=await sb.from('days_off').upsert({org:'hq',who,month,days,req:[],req_note:'',req_at:null},{onConflict:'org,who,month'}); if(error)throw error;
   (DB.off[who]=DB.off[who]||{})[month]=days; x.req=[]; x.reqNote='';
   const f=days.join(','); if(f)kvSaved.off[k]=f; else delete kvSaved.off[k];
   return true;
@@ -227,8 +227,8 @@ async function dbSaveNow(){
     /* 入金・支払済・休み・計上基準・見送り：変わったキーだけ書く。消したものは 0（休みは空）で上書きする */
     const cur=kvFlat();
     const recv=kvChanged(cur.recv,kvSaved.recv).map(k=>{const [client,month]=kvSplit(k); return {org:orgNew(),client,month,amount:cur.recv[k]||0};});
-    const paid=kvChanged(cur.paid,kvSaved.paid).map(k=>{const [who,month]=kvSplit(k); return {org:orgNew(),who,month,amount:cur.paid[k]||0};});
-    const off=kvChanged(cur.off,kvSaved.off).map(k=>{const [who,month]=kvSplit(k); return {org:orgNew(),who,month,days:cur.off[k]?cur.off[k].split(',').map(Number):[]};});
+    const paid=kvChanged(cur.paid,kvSaved.paid).map(k=>{const [who,month]=kvSplit(k); return {org:'hq',who,month,amount:cur.paid[k]||0};});
+    const off=kvChanged(cur.off,kvSaved.off).map(k=>{const [who,month]=kvSplit(k); return {org:'hq',who,month,days:cur.off[k]?cur.off[k].split(',').map(Number):[]};});
     const sets=kvChanged(cur.skip,kvSaved.skip).map(k=>({org:orgNew(),key:SKIP_KEY+k,value:!!cur.skip[k]}));
     if(cur.basis!==kvSaved.basis)sets.push({org:orgNew(),key:'basis',value:cur.basis});
     if(cur.pl!==kvSaved.pl&&DB.plItems)sets.push({org:orgNew(),key:'pl_items',value:DB.plItems});
@@ -383,7 +383,7 @@ async function notifyAsk(pid,tries){
 /* 振込先を保存する（経理の印のある人だけ。印が無ければ DB が断る） */
 async function saveBank(vid,val){
   if(!sb||!vid)return false;
-  const {error}=await sb.from('vendor_bank').upsert({vendor_id:vid,org:orgNew(),bank:String(val||'').trim()},{onConflict:'vendor_id'});
+  const {error}=await sb.from('vendor_bank').upsert({vendor_id:vid,org:'hq',bank:String(val||'').trim()},{onConflict:'vendor_id'});
   if(error){ toast('振込先を保存できなかった（'+error.message+'）'); return false; }
   DB.bank=DB.bank||{}; DB.bank[vid]=String(val||'').trim(); return true;
 }

@@ -4819,7 +4819,12 @@ function vTeams(){
       <td>${o.id==='hq'?'':`<label class="chk"><input type="checkbox" data-of="active"${o.active!==false?' checked':''}> 使う</label>`}</td>${orgAll()?'':`<td class="r">${o.id===ORG?n(o.id)+' 件':''}</td>`}</tr>`).join('')}
     <tr><td></td><td><input type="text" id="orgNewName" placeholder="例：Eチーム" style="width:150px"></td><td><select id="orgNewKind">${kinds.filter(k=>k[0]!=='本部').map(([v,l])=>`<option value="${v}"${v==='別会社'?' selected':''}>${l}</option>`).join('')}</select></td>
       <td colspan="5"><button class="btn small primary" id="orgAdd">＋ チームを足す</button></td></tr></tbody></table></div>
-    <p class="note">本部の取り分は、チームが自分の顧客から受けた売上に掛かる率（月末の精算で使う。精算はこれから作る）。直営は 0%。</p></div>`;
+    <p class="note">本部の取り分は、チームが自分の顧客から受けた売上に掛かる率（月末の精算で使う。精算はこれから作る）。直営は 0%。</p></div>
+    <div class="card" style="max-width:980px;margin-top:12px"><h3 class="cph">顧客と案件をまとめて移す</h3>
+    <p class="note" style="margin:0 0 10px">あるところに入っている顧客と案件を、全部まとめて別のチームへ移す（案件につながる工程・明細・発注・写真・請求書・入金の記録も一緒に）。押すと、先に件数を確かめる窓が出る。1件ずつ移すときは、「顧客」の一覧のチームの列で選ぶ。</p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="omFrom">${all.map(o=>`<option value="${esc(o.id)}"${o.id==='hq'?' selected':''}>${esc(o.name)}</option>`).join('')}</select> に入っている顧客と案件を
+      <select id="omTo">${all.filter(o=>o.active!==false).map(o=>`<option value="${esc(o.id)}"${o.id==='fc_a'?' selected':''}>${esc(o.name)}</option>`).join('')}</select> へ
+      <button class="btn small primary" id="omGo">移す…</button></div></div>`;
 }
 /* ---- 発注単価マスタ ---- */
 /* 表記ゆれを吸収してから照合する。貼替／張替／貼り替え／張り替え は同じ扱い */
@@ -5412,6 +5417,30 @@ document.addEventListener('click',e=>{
   const ta=document.getElementById(b.dataset.for), t=tplsOf(b.dataset.cid)[+b.dataset.tpl]; if(!ta||!t)return; const blk=tplBlock(t);
   if(ta.value.includes(blk)){ ta.value=ta.value.replace(blk,'').replace(/\n{3,}/g,'\n\n').trim(); b.classList.remove('on'); }
   else { ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+blk; b.classList.add('on'); } });
+/* ---- 顧客のチーム（本部の管理者だけ）：変えると、顧客・案件・案件につながる記録・請求書・入金をまとめて移す（DB の move_client_org／move_org_all） ---- */
+const klOrgCol=()=>typeof ORGS!=='undefined'&&orgMulti()&&ME&&ME.role==='hq';
+const klOrgSel=c=>`<select data-klorg="${esc(c.id||'')}" title="この顧客のチーム。変えると、この顧客の案件などもまとめて移る">${(orgList().some(o=>o.id===(c.org||'hq'))?[]:[{id:c.org||'hq',name:orgName(c.org||'hq')}]).concat(orgList()).map(o=>`<option value="${esc(o.id)}"${(c.org||'hq')===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select>`;
+function orgMoveAsk(title,r,okLabel,go,cancel){
+  const el=document.createElement('div'); el.className='ask';
+  const row=(l,v)=>`<tr><td style="padding:7px 4px;border-bottom:1px solid var(--line2)">${l}</td><td class="r" style="padding:7px 4px;border-bottom:1px solid var(--line2)">${v}</td></tr>`;
+  el.innerHTML=`<div class="dlg" style="max-width:520px"><h4>${esc(title)}</h4>
+    <p class="note" style="margin:0 0 10px">次の記録が、まとめて移ります。移したあとは、そのチームの人と本部の人だけが見られます。</p>
+    <table style="width:100%;font-size:13.5px;border-collapse:collapse"><tbody>${r.clients!=null?row('顧客',`<b>${r.clients}件</b>`):''}${row('案件',`<b>${r.cases}件</b>（進行中 ${r.live}件）`)}${row('工程・明細・発注・写真など',`${r.rows}件`)}${row('請求書・入金の記録',`${(+r.bills||0)+(+r.recv||0)}件`)}</tbody></table>
+    <p class="note">あとで別のチームに移し直せます（データは消えません）。</p>
+    <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><span class="grow"></span><button class="btn small primary" id="askYes">${esc(okLabel)}</button></div></div>`;
+  el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); if(cancel)cancel(); } else if(e.target.id==='askYes'){ e.target.disabled=true; e.target.textContent='移しています…'; go().finally(()=>el.remove()); } });
+  document.body.appendChild(el);
+}
+async function orgMoveRun(fn,args,title,okLabel){
+  if(dbDirty){ clearTimeout(dbSaveTimer); await dbSaveNow(); }
+  const d=await sb.rpc(fn,Object.assign({},args,{p_dry:true}));
+  if(d.error){ toast('移せない：'+(d.error.message||d.error)); render(); return; }
+  orgMoveAsk(title,d.data||{},okLabel,async()=>{ const r=await sb.rpc(fn,Object.assign({},args,{p_dry:false}));
+    if(r.error){ toast('移せなかった：'+(r.error.message||r.error)); render(); return; }
+    toast('移した。読み直します'); setTimeout(()=>location.reload(),600); },()=>render());
+}
+function klMove(id,org){ const c=DB.clients.find(x=>x.id===id); if(!c)return;
+  orgMoveRun('move_client_org',{p_client:id,p_org:org},`${c.name} を ${orgName(org)} に移しますか`,orgName(org)+'に移す'); }
 function vClients(){
   const c0=klId?DB.clients.find(x=>x.id===klId):null; if(c0)return vClientPage(c0); klId='';
   const q=klQ.toLowerCase(), list=DB.clients.filter(c=>!q||(c.name+(c.full||'')+(c.contact||'')).toLowerCase().includes(q));
@@ -5422,11 +5451,11 @@ function vClients(){
   return `<div class="bar"><h2>顧客</h2><input type="search" id="klQ" placeholder="名前で探す" value="${esc(klQ)}" style="min-width:170px"><span class="grow"></span><button class="btn primary" id="klAdd">＋ 顧客を登録</button></div>
     <div class="kpi"><div class="k"><small>登録</small><b>${DB.clients.length}</b></div><div class="k"><small>進行中の案件</small><b>${S('open')}件</b></div><div class="k"><small>今月の請求（税込）</small><b>${yen(S('m'))}</b></div>
       <div class="k"><small>未入金（請求済み）</small><b style="color:#2B4C7E">${yen(S('un'))}</b></div><div class="k"><small>うち入金が遅れている</small><b style="color:${S('late')?'#A32A1E':'inherit'}">${yen(S('late'))}</b></div></div>
-    <div class="tw" style="max-height:calc(100vh - 230px)"><table><thead><tr><th>顧客</th><th>締め・入金</th><th class="r">進行中の案件</th><th class="r">今月の請求（税込）</th><th class="r">未入金</th><th>発注書の備考テンプレート</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr class="vrow" data-kl="${esc(r.c.id||'')}" data-kn="${esc(r.c.name)}" style="cursor:pointer"><td class="nm"><b>${esc(r.c.name)}</b>${r.c.full&&r.c.full!==r.c.name?`<small>${esc(r.c.full)}</small>`:''}</td>
+    <div class="tw" style="max-height:calc(100vh - 230px)"><table><thead><tr><th>顧客</th>${klOrgCol()?'<th>チーム</th>':''}<th>締め・入金</th><th class="r">進行中の案件</th><th class="r">今月の請求（税込）</th><th class="r">未入金</th><th>発注書の備考テンプレート</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr class="vrow" data-kl="${esc(r.c.id||'')}" data-kn="${esc(r.c.name)}" style="cursor:pointer"><td class="nm"><b>${esc(r.c.name)}</b>${r.c.full&&r.c.full!==r.c.name?`<small>${esc(r.c.full)}</small>`:''}</td>${klOrgCol()?`<td style="white-space:nowrap"><span class="orgdot" style="display:inline-block;background:${esc(orgCol(r.c.org||'hq'))};margin-right:6px"></span>${esc(orgName(r.c.org||'hq'))}</td>`:''}
       <td style="font-size:12px;color:var(--sub)">${klTerm(r.c.name)}</td><td class="r">${r.open?r.open+'件':'—'}</td><td class="r">${r.m?yen(r.m):'—'}</td>
       <td class="r">${r.un?yen(r.un):'—'}${r.late?`<small class="sub2" style="color:#A32A1E">うち遅れ ${yen(r.late)}</small>`:''}</td><td>${(r.c.tpls||[]).length?(r.c.tpls||[]).length+'件':'<span style="color:var(--sub)">—</span>'}</td></tr>`).join('')
-      ||'<tr><td colspan="6" class="note" style="padding:14px">当てはまる顧客はいない。</td></tr>'}</tbody></table></div>
+      ||`<tr><td colspan="${klOrgCol()?7:6}" class="note" style="padding:14px">当てはまる顧客はいない。</td></tr>`}</tbody></table></div>
     <p class="note">行を押すと、その顧客のページが開く（基本情報・取引条件・案件・請求と入金・発注書の備考テンプレート）。</p>`;
 }
 function vClientPage(c){
@@ -5442,7 +5471,7 @@ function vClientPage(c){
     body=`<div class="vgrid">
       <div class="card"><h3 class="cph">基本情報</h3><div class="fg cpform">
         ${F('名前（台帳での呼び名）',`<div class="vname"><b>${esc(nm)}</b><button class="btn small" id="klRename" title="案件・単価・請求書・入金の記録も、新しい名前に一緒に変わる">名前を変える</button></div>`,1)}
-        ${F('正式名称（請求書の宛名）',T('full','株式会社◯◯'),1)}${F('担当者',T('contact'))}${F('電話',T('phone'))}
+        ${klOrgCol()?F('チーム（変えると、この顧客の案件・請求書なども一緒に移る）',klOrgSel(c),1):''}${F('正式名称（請求書の宛名）',T('full','株式会社◯◯'),1)}${F('担当者',T('contact'))}${F('電話',T('phone'))}
         ${F('メール',T('mail'),1)}${F('住所',T('addr'),1)}</div></div>
       <div class="card"><h3 class="cph">取引条件</h3><div class="fg cpform">
         ${F('締日（月末は31）',`<input type="number" data-klf="close" value="${c.close||31}" min="1" max="31">`)}
@@ -7174,6 +7203,8 @@ document.addEventListener('click',e=>{
   if(e.target.id==='ntSend'){ const to=document.getElementById('ntTo').value.trim(); if(!to){ toast('送り先のメールアドレスを入れてください'); return; } e.target.disabled=true;
     sb.functions.invoke('notify-order',{body:{test_mail:to}}).then(x=>{ const r=(x&&x.data)||{}; toast(r.ok?`${to} にテストのメールを送った。届いているか確かめてください`:`送れなかった（${r.reason==='bad_address'?'メールアドレスの形が正しくない':r.detail||r.reason||'原因不明'}）`); if(tab==='master'&&mTab==='通知')render(); },()=>{ toast('送れなかった（通信の失敗）'); render(); }); return; }
   if(e.target.id==='coSave'){ const o={}; CO_F.forEach(([k])=>{ o[k]=document.getElementById('co_'+k).value.trim(); }); DB.co=o; save(); render(); toast('事業者情報を保存した'); return; }
+  if(e.target.id==='omGo'){ const f=document.getElementById('omFrom').value, t=document.getElementById('omTo').value; if(f===t){ toast('同じところへは移せない'); return; }
+    orgMoveRun('move_org_all',{p_from:f,p_to:t},`${orgName(f)} の顧客と案件を、全部 ${orgName(t)} に移しますか`,orgName(t)+'に移す'); return; }
   if(e.target.id==='orgAdd'){ const nm=(document.getElementById('orgNewName').value||'').trim(); if(!nm){ toast('チームの名前を入れてください'); return; }
     if(ORGS.some(o=>o.name===nm)){ toast('同じ名前のチームがある'); return; }
     const kind=document.getElementById('orgNewKind').value, used=new Set(ORGS.map(o=>o.color));
@@ -7605,6 +7636,7 @@ document.addEventListener('change',e=>{
   if(el.classList&&el.classList.contains('cfin')){cfAdd(el.files,el.dataset.k); el.value=''; return;}
   if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }
   if(el.id==='mTab'){mTab=el.value;mQ='';render();return;}
+  if(el.dataset&&el.dataset.klorg!=null){ klMove(el.dataset.klorg,el.value); return; }
   if(el.dataset&&el.dataset.of){ const tr=el.closest('tr[data-org]'), o=tr&&ORGS.find(x=>x.id===tr.dataset.org); if(!o)return; const f=el.dataset.of;
     const v=f==='active'?!!el.checked:el.value; if(f==='name'&&!String(v).trim()){ toast('名前を入れてください'); render(); return; }
     if(f==='active'&&!v&&!confirm(`${o.name} を止めますか？\n切り替えに出なくなります（案件などのデータは消えません。あとで戻せます）`)){ render(); return; }

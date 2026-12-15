@@ -91,6 +91,32 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('チームの人：設定にチームのタブは無い', !(await s.$('[data-mtab2="チーム"]')));
   ok('チームの人の画面でエラーが出ない', !s.errs.length, s.errs);
 
+  // ---- 顧客のチーム：1件ずつ移す・まとめて移す
+  await q("insert into receipts(org,client,month,amount) values ('hq','日本財託','2026-11',1000) on conflict do nothing");
+  await p.goto('http://localhost:8787/'); await w(1600);
+  await p.click('#tabs [data-t="client"]'); await w();
+  ok('顧客の一覧にチームの列（本部の管理者）', (await T('#main thead')).includes('チーム')&&(await T('tr[data-kl="CL1"]')).includes('本部'));
+  await p.click('tr[data-kl="CL1"]'); await w();
+  await p.selectOption('select[data-klorg="CL1"]','fc_c'); await w(900);
+  t=await T('.ask .dlg'); ok('チームを変えると件数を確かめる窓が出る', t.includes('日本財託 を Cチーム に移しますか')&&t.includes('案件')&&t.includes('1件'), t);
+  ok('確かめの窓の間は何も変わらない', (await one("select org from cases where id='C1302'")).org==='hq');
+  await p.click('#askNo'); await w(500);
+  ok('やめると元のまま', (await one("select org from clients where id='CL1'")).org==='hq'&&await p.$eval('select[data-klorg="CL1"]',e=>e.value)==='hq');
+  ok('顧客のページの基本情報にチームの欄', (await T('#main')).includes('チーム（変えると'));
+  await p.selectOption('select[data-klorg="CL1"]','fc_c'); await w(900); await p.click('#askYes'); await w(2500);
+  r=await q("select (select org from clients where id='CL1') cl,(select org from cases where id='C1302') cs,(select org from procs where id='P1') pr,(select org from receipts where client='日本財託') rc,(select client_id from cases where id='C1302') cid");
+  ok('移すと 顧客・案件・工程・入金がそのチームへ', r[0].cl==='fc_c'&&r[0].cs==='fc_c'&&r[0].pr==='fc_c'&&r[0].rc==='fc_c'&&r[0].cid==='CL1', r);
+  ok('移したあと読み直して、本部の画面から消える', !(await T('#main')).includes('日本財託')||(await T('#orgsw')).includes('本部'));
+  // まとめて：C の顧客と案件を全部 A へ
+  await p.click('#tabs [data-t="master"]'); await w(); await p.click('[data-mtab2="チーム"]'); await w();
+  await p.selectOption('#omFrom','fc_c'); await p.selectOption('#omTo','fc_a'); await p.click('#omGo'); await w(900);
+  t=await T('.ask .dlg'); ok('まとめて移す：件数の窓（顧客・案件）', t.includes('顧客')&&t.includes('案件')&&t.includes('Aチーム に移しますか'), t);
+  await p.click('#askYes'); await w(2500);
+  r=await q("select (select count(*)::int from cases where org='fc_c') c,(select count(*)::int from clients where org='fc_c') k,(select org from procs where id='P1') pr");
+  ok('まとめて移すと、元のところには何も残らない', r[0].c===0&&r[0].k===0&&r[0].pr==='fc_a', r);
+  r=await asB("select public.move_org_all('fc_a','fc_b',true)"); ok('チームの人は移せない', !!(r&&r.err), r);
+  ok('移すときにエラーが出ない', !p.errs.length, p.errs);
+
   // ---- チームが1つだけの会社では出さない
   await q("update orgs set active=false where id<>'hq'");
   const one1=await mk(null); await one1.goto('http://localhost:8787/'); await one1.waitForTimeout(1600);
