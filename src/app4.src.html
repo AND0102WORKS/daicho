@@ -452,7 +452,14 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 /* 工程を組む：工程の表の左の列に、区分・誰に・いつからいつまで を入れる（2段。上＝区分と業者、下＝開始〜終了） */
 .pcw table.bd thead th.nm,.pcw table.bd tbody th.nm,.avwrap table.bd tbody th.nm{width:456px}
 .pcw table.bd thead th.nm{text-align:left;padding:5px 8px;vertical-align:middle}
-.pmon{display:flex;align-items:center;gap:6px}.pmon b{font-size:14px;color:var(--ink)}.pmsub{display:block;font-size:10.5px;color:var(--sub);font-weight:400;margin-top:4px}
+.pmon{display:flex;align-items:center;gap:6px}
+.okline{display:inline-flex;gap:16px;align-items:baseline;font-size:13.5px;color:var(--sub);white-space:nowrap}.okline b{font-size:17px;color:var(--ink);margin-left:4px;font-variant-numeric:tabular-nums}.okline small{font-size:12px;margin-left:3px}
+.kneedh{font-size:13.5px;margin-right:4px;white-space:nowrap}
+.kneed .kk{background:var(--card);border:1.5px solid var(--line);color:var(--ink)}.kneed .kk:hover{border-color:var(--ink)}.kneed .kk.kko{border-style:dashed;color:var(--sub)}
+.pfbtn .pnext{margin-right:auto;font-size:14px}.pfbtn .pnext b{color:var(--acc)}.pfbtn .pnext small{color:var(--sub);margin-left:6px}
+.avq1{display:inline-flex;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);align-items:center;justify-content:center;font-size:12px;color:#fff;cursor:help}
+.cases .ci .cid{color:var(--sub)}
+#main .layout .cases .ci b{font-size:14.5px}#main .layout .cases .ci small{font-size:12.5px}.kneed .kk{font-size:13.5px;padding:5px 12px}.pmon b{font-size:14px;color:var(--ink)}.pmsub{display:block;font-size:10.5px;color:var(--sub);font-weight:400;margin-top:4px}
 .pmon{float:left;margin-right:12px}.pcw table.bd thead th.nm .pmsub{margin-top:7px}
 .pcw table.bd tbody th.nm{padding:5px 8px;vertical-align:middle;overflow:visible}
 .pcw tr.prw td{height:44px}
@@ -2730,7 +2737,7 @@ function siteInfo(c){
   return `<div class="siteinfo${na||nk?' miss':''}">
     <label>住所<input type="text" data-cinfo="addr" data-c="${c.id}" value="${esc(c.addr||'')}" placeholder="未入力：業者の地図に出ない" class="${na?'ng':''}"></label>
     <label>鍵情報<input type="text" data-cinfo="keyInfo" data-c="${c.id}" value="${esc(c.keyInfo||'')}" placeholder="未入力：キーボックスの場所・番号など" class="${nk?'ng':''}"></label>
-    <span class="note" style="margin:0" title="住所は業者ページの工程と発注書に出る。鍵情報は発注書と、業者ページの工程に出る。打診の段階では鍵情報は出ない">業者ページ・発注書に出る</span></div>`;
+    <span class="help" title="業者ページ・発注書に出る。住所は業者ページの工程と発注書に出る。鍵情報は発注書と、業者ページの工程に出る。打診の段階では鍵情報は出ない">？</span></div>`;
 }
 /* 表を広げる：明細の表を画面いっぱいにする（上の欄をかくす）。押した状態は、このブラウザで覚えておく */
 let budEdit=null;   /* 発注のタブ：鉛筆を押して、実行予算の単価を直している行 */
@@ -2756,7 +2763,7 @@ function orderPanel(c){
   const emb=tab==='case';   /* 案件ページの中：物件名は上に出ているので繰り返さない。住所・鍵が未入力のときだけ欄を出す */
   const head=emb?'':`<div class="card ohead">
     <div class="bar" style="margin:0;gap:8px">
-      <h3 style="font-size:16px;margin:0"><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a></h3>
+      <h3 style="font-size:18px;margin:0"><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a></h3>
       <span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span>
       ${stBadge(c.st)}
       <button class="btn small" data-open="${c.id}">台帳で開く</button>
@@ -3803,29 +3810,26 @@ function vProc(){
   if(sel){ if(!list.some(c=>c.id===pCase)) list=[sel,...list]; }
   else pCase=(list[0]||{}).id||null;
   const c=DB.cases.find(x=>x.id===pCase);
-  const mi=DB.cases.filter(x=>(x.ord||'未')==='未').length;
-  const noP=DB.cases.filter(x=>(x.ord||'未')==='未'&&!procsOf(x.id).length).length;
   const left=`<div class="cases">${list.slice(0,300).map(x=>`
     <button class="ci ${pCase===x.id?'sel':''}" data-pc="${x.id}">
       <span class="cl" style="background:${col(x.client)}">${esc(x.client||'—')}</span>
       <b>${esc(x.prop||'（物件未入力）')}</b>
-      <small>${(x.ord||'未')==='未'?'<span class="nf">発注 未</span>　':''}${esc(x.kind)}　${
+      <small>${(x.ord||'未')==='未'?'<span class="nf">発注 未</span>　':''}${
         procsOf(x.id).length?procsOf(x.id).length+'工程':'<span class="nf">工程なし</span>'}</small>
-      <small><i class="fdot r"></i>${x.kisan?md(x.kisan):'—'}　<i class="fdot b"></i>${x.want?md(x.want):'—'}　<i class="fdot y"></i>${
-        x.plan?md(x.plan):'—'}</small></button>`).join('')||'<p class="note">該当なし</p>'}
+      <small class="cid">${[['起算',x.kisan],['希望',x.want],['予定',x.plan]].filter(a=>a[1]).map(a=>a[0]+' '+md(a[1])).join('　')||'日付なし'}</small></button>`).join('')||'<p class="note">該当なし</p>'}
     ${list.length>300?'<p class="note">先頭300件</p>':''}</div>`;
   const idx=list.findIndex(x=>x.id===pCase);
   const nav=pHide?`<button class="btn small" id="pPrevCase" ${idx>0?'':'disabled'}>◀ 前の案件</button>
       <span class="note" style="margin:0">${idx>=0?(idx+1)+' / '+list.length:'—'}</span>
       <button class="btn small" id="pNextCase" ${idx>=0&&idx<list.length-1?'':'disabled'}>次の案件 ▶</button>`:'';
   return `<div class="bar"><h2>工程を組む</h2>
-      <button class="btn small" id="pHide" title="${pHide?'左の一覧を出す':'左の一覧を隠して工程表を広く使う'}">${pHide?'▶ 一覧を出す':'◀ 一覧を隠す'}</button>
+      <button class="btn small" id="pHide" title="${pHide?'左の一覧を出す':'左の一覧を隠して工程表を広く使う'}" aria-label="${pHide?'一覧を出す':'一覧を隠す'}">${pHide?'▶':'◀'}</button>
       <select id="pFilter" title="案件の絞り込み">${optsL(['発注前（未）','発注済・進行中','完工済','すべて'],pFilter,
         {'すべて':'案件：すべて'})}</select>
       <select id="pSort" title="並び替え">${optsL(SORTS,pSort,{})}</select>
-      <input type="search" id="pQ" placeholder="物件名で探す" value="${esc(pQ)}" style="width:150px">
+      <input type="search" id="pQ" placeholder="物件名" value="${esc(pQ)}" style="width:150px">
       ${nav}
-      <span class="note" style="margin:0" title="2026発注手配・完工予定（9月タブ）の発注列が「未」の行を取り込んである">発注前（未） <b style="color:var(--warn)">${mi}件</b>／工程なし ${noP}件</span></div>
+</div>
     <div class="layout">${pHide?'':left}<div class="main">${c?procPanel(c):'<div class="card">'+(pHide?'該当する案件がない。絞り込みか検索を変える。':'左で案件を選ぶ。')+'</div>'}</div></div>`;
 }
 /* 工程表に立てる旗：起算日＝赤、依頼元の完了希望日＝青、弊社の完了予定日＝黄 */
@@ -3888,7 +3892,7 @@ function avMark(){
   document.querySelectorAll('td.av.sel1').forEach(x=>x.classList.remove('sel1'));
   const h=document.querySelector('.avhelp');
   if(avSel){ const td=[...document.querySelectorAll('td.av[data-ask]')].find(x=>x.dataset.ask===avSel.who+'|'+avSel.ds); if(td)td.classList.add('sel1'); }
-  if(h){ h.classList.toggle('pick',!!avSel); h.textContent=avSel?`${avSel.who} さん ${md(avSel.ds)} から。終わりの日を押してください（同じ日をもう一度押すと1日だけ）。やり直しは Esc`:AVHELP; }
+  if(h){ h.classList.toggle('pick',!!avSel); if(avSel)h.textContent=`${avSel.who} さん ${md(avSel.ds)} から。終わりの日を押してください（同じ日をもう一度押すと1日だけ）。やり直しは Esc`; else h.innerHTML='<span class="avq1">？</span>'; }
 }
 const AVHELP='日付のマスを2回押す（開始日 → 完了日。1日だけなら同じマスを2回）。札に乗せると作業量。名前に乗せるとその月の量';
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&avSel){ avSel=null; avMark(); } });
@@ -4083,7 +4087,7 @@ function availRows(c,ps,m,D,y,mo){
   return {head:`<div class="avhead"><b>職人の予定表</b>
     <span class="seg">${[...all,'全部'].map(k=>`<button type="button" class="${k===one?'on':''}" data-avk="${esc(k)}">${esc(k)}</button>`).join('')}</span>
     <input type="search" id="avQ" class="avq" placeholder="名前で探す" value="${esc(avQ)}" title="業者・職人の名前で探す。入れている間は区分に関係なく全員から探す">
-    <span class="avhelp${avSel?' pick':''}">${avSel?`${esc(avSel.who)} さん ${md(avSel.ds)} から。終わりの日を押してください（同じ日をもう一度押すと1日だけ）。やり直しは Esc`:AVHELP}</span></div>`,
+    <span class="avhelp${avSel?' pick':''}" title="${AVHELP}">${avSel?`${esc(avSel.who)} さん ${md(avSel.ds)} から。終わりの日を押してください（同じ日をもう一度押すと1日だけ）。やり直しは Esc`:'<span class="avq1">？</span>'}</span></div>`,
     rows:(people.length?'':`<tr class="avrow"><th class="nm"></th><td colspan="${D}" class="note" style="padding:8px 10px;text-align:left">${qk?'その名前の業者・職人はいません':'この区分の業者は発注先マスタにいません'}</td></tr>`)+
     people.map(n=>{ const v=vendorOf(n), off=offDays(n,m), kd=[v.defKind,canInspect(v)&&!isInsp(v.defKind)?'検査も':''].filter(Boolean).join('・');
       return `<tr class="avrow"><th class="nm" data-tw="${esc(n)}|${m}">${esc(n)}<small>${v.sched?`<button class="lnk" data-avoff="${esc(n)}|${m}" title="この月の休みを入れる">休み${off.length}日 ✎</button>`:esc(kd||'外注')}</small></th>${days.map(d=>cell(n,d)).join('')}</tr>`; }).join('')};
@@ -4093,8 +4097,7 @@ function procPanel(c){
   const m=procMonth(c,ps), D=daysIn(m), y=+m.slice(0,4), mo=+m.slice(5,7);
   const sales=salesEx(c), cost=costOf(c.id);
   const head=`<tr><th class="nm"><div class="pmon"><button class="btn small" id="pPrev" title="前の月">◀</button><b>${y}年${mo}月</b><button class="btn small" id="pNext" title="次の月">▶</button>
-      <span class="help" title="表で開始日を押す→終了日を押すと期間が入る（同じ日を2回で1日だけ）。バーのドラッグは期間ごと移動。旗（起算日・完了希望・完了予定）は発注が届くと自動で立ち、日付は案件台帳で直せる">？</span></div>
-      <small class="pmsub">工程（区分・誰に・いつからいつまで）</small></th>${Array.from({length:D},(_,i)=>{
+      <span class="help" title="表で開始日を押す→終了日を押すと期間が入る（同じ日を2回で1日だけ）。バーのドラッグは期間ごと移動。旗（起算日・完了希望・完了予定）は発注が届くと自動で立ち、日付は案件台帳で直せる。マスの色：白＝空き、薄いだいだい＝その職人に別の現場がある、斜線＝休み。工程の帯の色は区分の色">？</span></div></th>${Array.from({length:D},(_,i)=>{
     const d=i+1,w=new Date(y,mo-1,d).getDay(), ds=iso(y,mo,d);
     return `<th class="${w===6?'sat':w===0?'sun':''} ${flagCls(c,ds)}"><b>${d}</b><small>${WD[w]}</small>${flagHtml(c,ds)}</th>`;}).join('')}</tr>`;
   const body=ps.map(p=>{
@@ -4125,10 +4128,11 @@ function procPanel(c){
     if(fs<lk)warn.push(`清掃 ${md(fs)} が工事 ${md(lk)} より前になっている`);}
   if(s.length&&v.length){const ls=s.map(endOf).sort().pop(), fv=v.map(p=>p.date).sort()[0];
     if(fv<ls)warn.push(`${esc(KK.insp)} ${md(fv)} が${esc(KK.clean)} ${md(ls)} より前になっている`);}
+  const todo=[];   /* 次にやること（短く）。ほかの注意（休み・別の現場・順番）は「要確認」の箱で出す */
   ps.forEach(p=>{
-    if(p.ask==='打診中')warn.push(`${p.who} さんに${p.kind}（${p.date?md(p.date):''}）を打診中。返事待ち`);
-    if(!p.who)warn.push(String(p.ask||'').startsWith('辞退')?`${p.kind}：${p.ask.slice(3)} さんが都合が悪いと返事。別の業者に打診する`:`${p.kind}の業者が決まっていない`);
-    else if(!p.date)warn.push(`${p.who}（${p.kind}）の日付が決まっていない`);
+    if(p.ask==='打診中')todo.push(`${p.who} さんの返事を待つ（${p.kind}${p.date?' '+md(p.date):''}）`);
+    if(!p.who)todo.push(String(p.ask||'').startsWith('辞退')?`${p.kind}：${p.ask.slice(3)} さんは都合が悪い。別の業者を選ぶ`:`${p.kind}の業者を選ぶ`);
+    else if(!p.date)todo.push(`${p.who}（${p.kind}）の日付を決める`);
     else{
       const offHit=SEN.indexOf(p.who)>=0?spanDays(p).find(d=>isOff(p.who,d)):null;
       if(offHit)warn.push(`${p.who} は ${md(offHit)} が休み`);
@@ -4143,11 +4147,11 @@ function procPanel(c){
         ${stBadge(c.st)}
         ${(c.ord||'未')==='未'?'<span class="flag">発注 未</span>':'<span class="st done">発注済</span>'}
         <span class="grow"></span>
-        <span class="okpi" title="税込 ${yen(inc(sales))}"><small>売上 税抜</small><b>${yen(sales)}</b></span>
-        <span class="okpi" title="${cost?'税込 '+yen(costIncOf(c.id)):''}"><small>原価 税抜</small><b>${cost?yen(cost):'<span style="color:var(--warn)">未入力</span>'}</b></span>
-        <span class="okpi" title="税込 ${yen(inc(sales)-costIncOf(c.id))}"><small>粗利 税抜</small><b>${yen(sales-cost)}</b><small>${sales?((sales-cost)/sales*100).toFixed(0)+'%':''}</small></span>
-        ${c.done?`<span class="okpi"><small>完工</small><b>${md(c.done)}</b></span>`:''}
-        <button class="btn small" data-open="${c.id}">案件台帳で開く</button></div>
+        <span class="okline" title="金額は税抜">
+          <span title="税込 ${yen(inc(sales))}">売上<b>${yen(sales)}</b></span>
+          <span title="発注済みの工程と注文済みの材料・経費（月次と同じ）。税込 ${yen(costIncOf(c.id))}">原価（発注済み）<b>${yen(cost)}</b></span>
+          <span title="税込 ${yen(inc(sales)-costIncOf(c.id))}">粗利<b>${yen(sales-cost)}</b><small>${sales?((sales-cost)/sales*100).toFixed(0)+'%':''}</small></span>
+          ${c.done?`<span>完工<b>${md(c.done)}</b></span>`:''}</span></div>
       ${siteInfo(c)}
       ${c.memo||c.items?`<p class="note omemo${oMemoOpen?' open':''}" title="${oMemoOpen?'押すとたたむ':'押すと全部見える'}">${
         c.memo?`<b>発注内容：</b>${esc(c.memo)}`:''}${c.memo&&c.items?'　':''}${c.items?`<b>削除／追加項目：</b>${esc(c.items)}`:''}</p>`:''}
@@ -4156,31 +4160,29 @@ function procPanel(c){
         const have=new Set(ps.map(x=>x.kind));
         const miss=nk.filter(k=>!have.has(k));
         const full=!miss.length; if(full)nk=kOrder();   /* 必要そうな工程が全部入っていても、足すボタンは出す（同じ区分を2社に頼むことがある） */
-        return `<div class="kneed"><span class="note" style="margin:0">${full?'工程を足す（同じ区分をもう1本でも）':guess?'必要そうな工程':'発注内容から読み取れない。工程を選ぶ'}</span>
+        return `<div class="kneed"><b class="kneedh" title="${full?'同じ区分をもう1本足すこともできる（2社に頼むとき）':guess?'発注内容から読み取った、必要そうな工程':'押した区分の工程が1本増える'}">${guess&&!full?'必要そうな工程':'工程を足す'}</b>
           ${nk.map(k=>have.has(k)
-            ? `<button class="kk has" data-addkind="${c.id}|${esc(k)}" style="background:${kcol(k)}" title="この区分の工程はもう ${ps.filter(p=>p.kind===k).length}本 ある。押すと、同じ区分の工程をもう1本足す（2社に頼むとき）">＋ ${esc(k)}<small>入力済 ${ps.filter(p=>p.kind===k).length}</small></button>`
-            : `<button class="kk" data-addkind="${c.id}|${esc(k)}" style="background:${kcol(k)}">＋ ${esc(k)}</button>`).join('')}
+            ? `<button class="kk has" data-addkind="${c.id}|${esc(k)}" title="この区分の工程はもう ${ps.filter(p=>p.kind===k).length}本 ある。押すと、同じ区分の工程をもう1本足す（2社に頼むとき）">＋ ${esc(k)}<small>入力済 ${ps.filter(p=>p.kind===k).length}</small></button>`
+            : `<button class="kk" data-addkind="${c.id}|${esc(k)}">＋ ${esc(k)}</button>`).join('')}
+          <button class="kk kko" id="addProc2" title="区分を決めずに、空の工程を1本足す">＋ その他</button>
           ${guess&&miss.length>1?`<button class="btn small primary" data-addkinds="${c.id}" title="発注内容から読み取った、まだ無い区分の工程をまとめて作る">足りない${miss.length}件をまとめて作る</button>`:''}</div>`;})()}
     </div>
     <div class="bar pbar">
       ${flagLine(c,m)}
-    ${ps.length?`<div class="legend" style="margin:0 0 0 auto"><span><i style="background:var(--card);border:1px solid var(--line)"></i>空き</span>
-      <span><i style="background:#FBEFE6"></i>その職人に別の現場がある</span>
-      <span><i style="background:repeating-linear-gradient(135deg,#F1EFEA,#F1EFEA 3px,#E8E5DE 3px,#E8E5DE 6px)"></i>休み</span>
-      ${[...new Set(ps.map(p=>p.kind))].map(k=>`<span><i style="background:${kcol(k)}"></i>${esc(k)}</span>`).join('')}</div>`:''}</div>
+</div>
     <div class="boardwrap pcw" style="max-height:none;margin-bottom:10px">
       <table class="bd" data-days="${D}" style="width:${456+86*D}px"><thead>${head}</thead><tbody>${body||
-        `<tr><th class="nm"><small>工程なし</small></th><td colspan="${D}" class="note" style="padding:8px 10px;text-align:left">工程がまだ1つも無い。下の「＋ 工程を足す」から、工事・清掃・鍵交換・検査を足していく。旗の日を目安に組む。</td></tr>`}</tbody></table></div>${availBlock(c,ps,m,D,y,mo)}
+        `<tr><th class="nm"><small>工程なし</small></th><td colspan="${D}" class="note" style="padding:8px 10px;text-align:left">工程がまだ無い。上の「工程を足す」から足す。</td></tr>`}</tbody></table></div>${availBlock(c,ps,m,D,y,mo)}
     <div class="card pfoot">
       <div class="pfbtn">
-        <button class="btn small" id="addProc2" title="区分を選ばずに、空の工程を1本足す">＋ 工程を足す</button>
         ${(()=>{const un=ps.filter(p=>!p.order&&!isStaffJob(p.kind)), ready=un.filter(p=>p.who&&p.date);
-          return `<button class="btn small ${ready.length?'primary':''}" data-ocopen="${c.id}"
+          const nx=todo.length?todo:!ps.length?['工程を足す']:ready.length?['発注書を作る（発注へ）']:[];
+          return `<span class="pnext">${nx.length?`次：<b>${esc(nx.slice(0,2).join('／'))}</b>${nx.length>2?`<small>ほか${nx.length-2}件</small>`:''}`:warn.length?'':'<span style="color:var(--ok)">問題なし</span>'}</span>
+          <button class="btn small ${ready.length?'primary':''}" data-ocopen="${c.id}"
             title="${ready.length?'業者と日程が決まった工程が'+ready.length+'件ある。発注の画面でその業者・期間が最初から入る':'工程に業者と日程を入れると、発注にそのまま引き継がれる'}">発注へ →${
             ready.length?`<span class="cnt">${ready.length}</span>`:''}</button>`;})()}
-        <button class="btn small ${(c.ord||'未')==='未'?'primary':''}" data-ord="${c.id}" title="${(c.ord||'未')==='未'?'台帳の外（電話・LINE など）で発注したときに押す。案件が「発注 済」になり、発注前の一覧から外れる。発注タブで発注を送付済にした場合は自動で済になるので押さなくてよい':'「発注 済」を取り消して、発注前（未）に戻す'}">${
-          (c.ord||'未')==='未'?'発注書を送った':'発注を取り消す'}</button>
-        ${warn.length?'':'<span class="note" style="margin:0;color:var(--ok)">この案件の工程に問題は見つからない。</span>'}
+        <button class="btn small" data-ord="${c.id}" title="${(c.ord||'未')==='未'?'台帳の外（電話・LINE など）で発注したときに押す。業者には何も送らない。案件が「発注 済」になり、発注前の一覧から外れる。台帳の発注で送った場合は自動で済になるので押さなくてよい':'「発注 済」を取り消して、発注前（未）に戻す'}">${
+          (c.ord||'未')==='未'?'発注済にする':'発注を取り消す'}</button>
       </div>
       ${ps.map(askLine).join('')}
       ${warn.length?`<div class="pfck">${[...new Set(warn)].map(w=>
