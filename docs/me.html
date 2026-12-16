@@ -678,7 +678,7 @@ async function openInfo(pid){
       ${d.plan?`<tr><th>完了予定</th><td>${md(d.plan)}</td></tr>`:''}
     </tbody></table>
     <div class="isec">作業の内容（${its.length}件）</div>
-    ${its.length?`<div class="aits" style="margin-top:0">${its.map(i=>`<div>・${mem&&i.kind?`<b>${esc(i.kind)}</b> `:''}${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}${i.memo?`<span class="imemo">${esc(i.memo)}</span>`:''}</div>`).join('')}</div>`
+    ${its.length?`<div class="aits" style="margin-top:0">${its.map(i=>`<div>・${mem&&i.kind?`<span style="font-weight:800">${esc(i.kind)}</span>　`:''}${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}${i.memo?`<span class="imemo">${esc(i.memo)}</span>`:''}</div>`).join('')}</div>`
       :'<div class="meta">内容の明細は、発注書でお知らせします</div>'}
     <div class="isec">この現場の工程</div>
     <div class="aits" style="margin-top:0">${ps.length?ps.map(x=>{ const a=String(x.start_date||'').slice(0,10), b=String(x.end_date||'').slice(0,10);
