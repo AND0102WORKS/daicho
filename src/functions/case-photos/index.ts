@@ -5,7 +5,7 @@
 //   GET  ?t=<token>&p=<proc>&i=<写真 id> → 写真そのもの（画像）
 //   GET  ?t=<token>&p=<proc>&f=<ファイル id> → 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ。一覧は RPC my_case_files
 //   POST {token, proc, del:<写真 id>} → 自分が入れた写真を外す {ok}（完了報告が承認される前だけ。登録と本体をまとめて消す）
-//   業者ページは保存領域を直接は見ない・消さない（ログインなしで保存領域を見られると、ほかの業者のフォルダ名が分かるため）
+//   業者ページは保存領域を直接は見ない・消さない（見る・外すはここを通す）
 // 写真の場所（path）や期限つきリンクは返さない：場所にはほかの業者のフォルダ名（＝その業者のリンク）が入っているため、画像はここを通して渡す。
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
