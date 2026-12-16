@@ -38,6 +38,20 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const ca=await one("select client,client_id from cases where id='C1302'"), rc=await one("select client,amount from receipts where client_id='"+cid+"'");
   ok('顧客名を変えると、案件・入金の記録も新しい名前になり、番号はそのまま', ca.client==='日本財託（新）'&&ca.client_id===cid&&rc.client==='日本財託（新）'&&rc.amount===100650, {ca,rc});
   ok('顧客名を変えても、業者への支払済みの記録は変わらない', (await one("select count(*)::int n from payments where who='長沼 俊介（新）'")).n===1);
+  // 名前を変える前の画面のままの人が、前の名前で保存したとき（2026-12-16）
+  await q("update procs set who='長沼俊介', memo='古い画面から' where id='P1'");
+  const st1=await one("select who,vendor_id from procs where id='P1'");
+  ok('前の名前で保存しても、番号は外れず、名前は今の名前に直る', st1.who==='長沼 俊介（新）'&&st1.vendor_id==='V1', st1);
+  await q("insert into procs(id,case_id,kind,who) values ('PN4','C1302','内装','長沼俊介')");
+  ok('前の名前で足した工程にも、番号が付く', (r=>r.who==='長沼 俊介（新）'&&r.vendor_id==='V1')(await one("select who,vendor_id from procs where id='PN4'")));
+  await q("update cases set client='日本財託', memo=memo where id='C1302'");
+  const st2=await one("select client,client_id from cases where id='C1302'");
+  ok('顧客も、前の名前で保存して番号が外れない', st2.client==='日本財託（新）'&&st2.client_id===cid, st2);
+  ok('業者ページの予定（my_schedule）が、そのあとも工程を返す', (await q("select * from my_schedule((select token from vendors where id='V1'),'2000-01-01','2100-01-01')")).some(r=>r.proc_id==='P1'));
+  await q("insert into vendors(id,name,full_name,type,def_kind) values ('V10','長沼俊介','','外注','内装')");
+  await q("insert into procs(id,case_id,kind,who) values ('PN5','C1302','内装','長沼俊介')");
+  ok('前の名前を別の業者が使い始めたら、その名前はその業者のもの', (await one("select vendor_id from procs where id='PN5'")).vendor_id==='V10'&&(await one("select vendor_id from procs where id='P1'")).vendor_id==='V1');
+  ok('前の名前の表は、ログインした人にも読めない', (await one("select has_table_privilege('authenticated','vendor_names','select') a, has_table_privilege('anon','client_names','select') b")).a===false);
   const mis=await one(`select (select count(*) from procs p join vendors v on v.id=p.vendor_id where v.name<>p.who)+(select count(*) from procs p where coalesce(who,'')<>'' and vendor_id is null and exists(select 1 from vendors v where v.name=p.who))
     +(select count(*) from cases c join clients x on x.id=c.client_id where x.name<>c.client) n`);
   ok('名前と番号の食い違いは 0 件', +mis.n===0, mis);
