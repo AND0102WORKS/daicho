@@ -17,6 +17,7 @@ from cases c
 left join lateral (select sum(coalesce(pr.amt,0)) filter (where o.id is null) as amt, sum(coalesce(pr.amt,0)) filter (where o.id is not null) as plan
     from procs pr left join orders o on o.id=pr.order_id and coalesce(pr.order_id,'')<>'' and o.st='下書き' where pr.case_id=c.id) p on true
 left join lateral (select sum(floor(coalesce(qty,0)*coalesce(price,0)+0.5)) as amt from mats where case_id=c.id and bought_date is not null) m on true;
+revoke all on case_money from anon, public;   -- ログインしていない人には出さない
 grant select on case_money to authenticated;
 
 -- 点検：発注に載っている明細の合計（＋承認済みの完了報告の追加金額）と、工程に入っている発注金額が合っているか。合わない行だけ出る（ふつうは0行）
@@ -27,4 +28,5 @@ join lateral (select
     (select sum(floor(coalesce(l.cost_qty,l.qty,0)*coalesce(l.price,0)+0.5)) from lines l where l.order_id=p.order_id)
     + coalesce((select sum(coalesce(r.extra,0)) from reports r where r.proc_id=p.id and r.st='承認'),0) as calc) x on true
 where coalesce(p.order_id,'')<>'' and x.calc is not null and x.calc<>coalesce(p.amt,0);
+revoke all on order_money_check from anon, public;   -- ログインしていない人には出さない
 grant select on order_money_check to authenticated;

@@ -656,12 +656,7 @@ do $$ begin
     if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='reports_vendor_insert') then
       execute $p$create policy reports_vendor_insert on storage.objects for insert to anon, authenticated
         with check (bucket_id='reports' and public.vendor_token_ok((storage.foldername(name))[1]))$p$; end if;
-    if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='reports_vendor_select') then
-      execute $p$create policy reports_vendor_select on storage.objects for select to anon
-        using (bucket_id='reports' and public.vendor_token_ok((storage.foldername(name))[1]))$p$; end if;
-    if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='reports_vendor_delete') then
-      execute $p$create policy reports_vendor_delete on storage.objects for delete to anon
-        using (bucket_id='reports' and public.vendor_token_ok((storage.foldername(name))[1]))$p$; end if;
+    -- 業者ページは保存領域を見ない・消さない（見る・外すは Edge Function case-photos を通す）。2026-12-16 に見る・消すの決まりは外した（下の段）
     if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='reports_staff_insert') then
       execute $p$create policy reports_staff_insert on storage.objects for insert to authenticated
         with check (bucket_id='reports' and (storage.foldername(name))[1]='staff' and public.my_role() in ('hq','staff'))$p$; end if;
@@ -2100,6 +2095,151 @@ end $$;
 revoke execute on function move_org_all(text,text,boolean) from public, anon;
 grant execute on function move_org_all(text,text,boolean) to authenticated;
 
+-- 2026-12-16 守りの見直し
+--  ① 利用を止めた人（役割 none など）には所属を返さない。所属が同じでも読めないように（データは変えない）
+create or replace function my_org() returns text language sql stable security definer set search_path = public as $$
+  select coalesce((select org from profiles where id = auth.uid() and role in ('hq','staff','viewer')), '') $$;
+--  ② 業者ページは写真の保存領域を直接は見ない・消さない（自分の写真を見る・外すは Edge Function case-photos を通す）。上げる（足す）だけはそのまま
+do $$ begin
+  if exists (select 1 from pg_namespace where nspname='storage') then
+    drop policy if exists reports_vendor_select on storage.objects;
+    drop policy if exists reports_vendor_delete on storage.objects;
+  end if; end $$;
+
+-- 2026-12-16 案件のメンバー（見るだけ）：発注していない業者にも、案件の住所・作業の内容・写真・「業者に見せる」ファイルを見せる。
+--  鍵情報と金額は出さない。写真を入れる・完了報告は出さない。足すだけ（表と関数を足す）
+--  表は直接触らせない（RLS を有効にして決まりを置かない）。読み書きは下の関数からだけ
+create table if not exists case_members (
+  id text primary key default ('CM'||substr(replace(gen_random_uuid()::text,'-',''),1,12)),
+  org text not null default 'hq' references orgs(id),
+  case_id text not null references cases(id) on delete cascade,
+  vendor_id text not null,
+  who text default '',            -- 足した人（利用者の名前）
+  created_at timestamptz default now(),
+  unique (case_id, vendor_id)
+);
+create index if not exists case_members_vendor_idx on case_members(vendor_id);
+alter table case_members enable row level security;
+
+-- 台帳：その案件のメンバー（足した業者）
+create or replace function staff_case_members(p_case text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when my_role() not in ('hq','staff','viewer') then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('vendor_id',m.vendor_id,'name',coalesce(v.name,''),'who',m.who,'at',m.created_at) order by m.created_at)
+    from case_members m join cases c on c.id=m.case_id left join vendors v on v.id=m.vendor_id
+    where m.case_id=p_case and (my_role()='hq' or c.org=my_org())),'[]'::jsonb) end $$;
+-- 台帳：メンバーに足す・外す（管理者・スタッフ）
+create or replace function staff_set_case_member(p_case text, p_vendor text, p_on boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare co text; nm text;
+begin
+  if my_role() not in ('hq','staff') then return false; end if;
+  select org into co from cases where id=p_case and (my_role()='hq' or org=my_org()); if co is null then return false; end if;
+  if p_on then
+    if not exists (select 1 from vendors where id=p_vendor and active) then return false; end if;
+    select name into nm from profiles where id=auth.uid();
+    insert into case_members(org,case_id,vendor_id,who) values (co,p_case,p_vendor,coalesce(nm,'')) on conflict (case_id,vendor_id) do nothing;
+  else
+    delete from case_members where case_id=p_case and vendor_id=p_vendor;
+  end if;
+  return true;
+end $$;
+-- 業者ページ：メンバーとして見られる現場（その業者の工程がある案件は除く。工程のほうに出るため）
+create or replace function my_member_cases(p_token text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('case_id',c.id,'prop',c.prop,'addr',c.addr,'done',c.done,
+      'procs',(select coalesce(jsonb_agg(jsonb_build_object('kind',q.kind,'start_date',q.start_date,'end_date',q.end_date,'prog',q.prog) order by q.start_date nulls last, q.id),'[]'::jsonb) from procs q where q.case_id=c.id))
+    order by c.done nulls first, m.created_at desc),'[]'::jsonb)
+  from vendors v join case_members m on m.vendor_id=v.id join cases c on c.id=m.case_id
+  where v.token=p_token and v.active and not exists (select 1 from procs p where p.case_id=c.id and p.who=v.name) $$;
+-- 業者ページ：メンバーとして見る案件の詳細（鍵情報・金額は出さない）。作業の内容は全部の区分
+create or replace function my_member_info(p_token text, p_case text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('prop',c.prop,'addr',c.addr,'client',c.client,
+    'madori',coalesce(nullif(c.madori,''), substring(coalesce(c.memo,'')||' '||coalesce(c.items,'')||' '||coalesce(c.prop,'') from '([1-4](?:SLDK|LDK|DK|K|R))')),
+    'plan',c.plan,'member',true,
+    'items',(select coalesce(jsonb_agg(jsonb_build_object('name',l.name,'spec',l.spec,'qty',coalesce(l.cost_qty,l.qty),'unit',coalesce(nullif(l.cost_unit,''),l.unit),'memo',l.memo,'kind',l.kind) order by l.no, l.id),'[]'::jsonb)
+       from lines l where l.case_id=c.id and not l.cut and l.qty>0),
+    'procs',(select coalesce(jsonb_agg(jsonb_build_object('kind',q.kind,'start_date',q.start_date,'end_date',q.end_date,'prog',q.prog,'mine',false) order by q.start_date nulls last, q.id),'[]'::jsonb)
+       from procs q where q.case_id=c.id),
+    'photos',(select count(*) from photos f where f.case_id=c.id))
+  from vendors v join case_members m on m.vendor_id=v.id join cases c on c.id=m.case_id
+  where v.token=p_token and v.active and m.case_id=p_case $$;
+-- 業者ページ：メンバーとして見る案件の「業者に見せる」ファイル
+create or replace function my_member_files(p_token text, p_case text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'kind',f.kind,'name',f.name,'size',f.size,'mime',f.mime) order by f.created_at),'[]'::jsonb)
+  from vendors v join case_members m on m.vendor_id=v.id join case_files f on f.case_id=m.case_id and f.share
+  where v.token=p_token and v.active and m.case_id=p_case $$;
+revoke execute on function staff_case_members(text), staff_set_case_member(text,text,boolean) from public, anon;
+grant execute on function staff_case_members(text), staff_set_case_member(text,text,boolean) to authenticated;
+revoke execute on function my_member_cases(text), my_member_info(text,text), my_member_files(text,text) from public;
+grant execute on function my_member_cases(text), my_member_info(text,text), my_member_files(text,text) to anon, authenticated;
+-- 2026-12-10 案件ごとのフォルダ（ファイルのタブで、その案件だけのフォルダを作る）。足すだけ
+-- cases.folders＝[{n,share}]（その案件だけのフォルダ。share＝業者・職人に見える）。全部の案件のフォルダは今までどおり settings の file_folders
+alter table cases add column if not exists folders jsonb;
+-- そのファイルが業者・職人に見えるか：案件のフォルダにその名前があれば、それで決める。無ければ全部の案件のフォルダ（設定）で決める
+create or replace function case_folder_share(p_case text, p_kind text) returns boolean
+language sql security definer stable set search_path=public as $$
+  select coalesce(
+    (select bool_or(coalesce((x->>'share')::boolean,false)) from cases c, jsonb_array_elements(case when jsonb_typeof(c.folders)='array' then c.folders else '[]'::jsonb end) x
+      where c.id=p_case and jsonb_typeof(c.folders)='array' and x->>'n'=p_kind),
+    (select file_folder_share(c.org,p_kind) from cases c where c.id=p_case),
+    false) $$;
+-- スタッフ：案件のフォルダを保存する。名前を変えたフォルダのファイルも一緒に変え、見えるかどうかを付け直す。直した数を返す（だめなら -1）
+create or replace function staff_save_case_folders(p_case text, p_list jsonb, p_renames jsonb) returns int
+language plpgsql security definer set search_path=public as $$
+declare c cases; n int;
+begin
+  if my_role() not in ('hq','staff') or jsonb_typeof(p_list)<>'array' then return -1; end if;
+  select * into c from cases where id=p_case; if not found then return -1; end if;
+  if my_role()<>'hq' and c.org<>my_org() then return -1; end if;
+  update cases set folders=p_list where id=p_case;
+  update case_files f set kind=p_renames->>f.kind where f.case_id=p_case and jsonb_typeof(p_renames)='object' and p_renames ? f.kind;
+  update case_files f set share=case_folder_share(f.case_id,f.kind) where f.case_id=p_case and f.share is distinct from case_folder_share(f.case_id,f.kind);
+  get diagnostics n = row_count; return n;
+end $$;
+revoke execute on function case_folder_share(text,text), staff_save_case_folders(text,jsonb,jsonb) from public, anon;
+grant execute on function staff_save_case_folders(text,jsonb,jsonb) to authenticated;
+-- ファイルを足す・直す・全部の案件のフォルダを保存するときも、案件のフォルダを見て決める
+create or replace function staff_add_file(p_case text, p_kind text, p_name text, p_path text, p_size bigint, p_share boolean, p_mime text) returns text
+language plpgsql security definer set search_path=public as $$
+declare c cases; w text; k text; nid text;
+begin
+  if my_role() not in ('hq','staff') then return null; end if;
+  select * into c from cases where id=p_case; if not found then return null; end if;
+  if my_role()<>'hq' and c.org<>my_org() then return null; end if;
+  if p_path is null or p_path not like 'staff/'||p_case||'/files/%' then return null; end if;
+  k := coalesce(nullif(p_kind,''),'その他');
+  select coalesce(nullif(name,''),email,'スタッフ') into w from profiles where id=auth.uid();
+  insert into case_files(org,case_id,kind,name,path,size,mime,share,who)
+  values(c.org,c.id,k,left(coalesce(nullif(p_name,''),'（名前なし）'),200),p_path,coalesce(p_size,0),coalesce(p_mime,''),
+         case_folder_share(c.id,k),coalesce(w,'スタッフ'))   -- 業者に見えるかどうかは、フォルダで決まる
+  on conflict (path) do nothing returning id into nid;
+  return nid;
+end $$;
+create or replace function staff_set_file(p_id text, p_kind text, p_name text, p_share boolean) returns boolean
+language plpgsql security definer set search_path=public as $$
+declare k text := coalesce(nullif(p_kind,''),'その他'); n int;
+begin
+  if my_role() not in ('hq','staff') then return false; end if;
+  update case_files f set kind=k, name=left(coalesce(nullif(p_name,''),'（名前なし）'),200),
+         share=case_folder_share(f.case_id,k)
+   where f.id=p_id and (my_role()='hq' or f.org=my_org());
+  get diagnostics n = row_count; return n>0;
+end $$;
+create or replace function staff_save_folders(p_list jsonb, p_renames jsonb) returns int
+language plpgsql security definer set search_path=public as $$
+declare o text := my_org(); n int;
+begin
+  if my_role()<>'hq' or jsonb_typeof(p_list)<>'array' then return -1; end if;
+  insert into settings(org,key,value) values(o,'file_folders',p_list) on conflict (org,key) do update set value=excluded.value;
+  -- 対象は、この設定を使っているチームの案件のファイル（チームの設定が無いチームは本部の設定を使う）
+  -- 名前を変えたのは全部の案件のフォルダ。同じ名前の「案件だけのフォルダ」のファイルは動かさない
+  update case_files f set kind=p_renames->>f.kind where org_of(f.org,'file_folders')=o and jsonb_typeof(p_renames)='object' and p_renames ? f.kind
+     and not exists(select 1 from cases c, jsonb_array_elements(case when jsonb_typeof(c.folders)='array' then c.folders else '[]'::jsonb end) x where c.id=f.case_id and jsonb_typeof(c.folders)='array' and x->>'n'=f.kind);
+  update case_files f set share=case_folder_share(f.case_id,f.kind) where org_of(f.org,'file_folders')=o and f.share is distinct from case_folder_share(f.case_id,f.kind);
+  get diagnostics n = row_count; return n;
+end $$;
 -- 2026-12-16 金額の計算をデータベース側の1か所に置く（足すだけ：見るだけの表＝view を2つ）。精算書・集計はここの数字を使う
 --  決まり：売上＝売上＋追加受注（税抜）／原価＝工程の発注金額の合計＋注文済みの材料・経費（数量×単価）／粗利＝売上−原価
 --  下書きの発注書（まだ業者に出していない）の分は原価に入れず、予定（cost_plan）に出す。発注書の無い工程の発注金額は原価に入れる（昔からの案件）
@@ -2119,6 +2259,7 @@ from cases c
 left join lateral (select sum(coalesce(pr.amt,0)) filter (where o.id is null) as amt, sum(coalesce(pr.amt,0)) filter (where o.id is not null) as plan
     from procs pr left join orders o on o.id=pr.order_id and coalesce(pr.order_id,'')<>'' and o.st='下書き' where pr.case_id=c.id) p on true
 left join lateral (select sum(floor(coalesce(qty,0)*coalesce(price,0)+0.5)) as amt from mats where case_id=c.id and bought_date is not null) m on true;
+revoke all on case_money from anon, public;   -- ログインしていない人には出さない
 grant select on case_money to authenticated;
 
 -- 点検：発注に載っている明細の合計（＋承認済みの完了報告の追加金額）と、工程に入っている発注金額が合っているか。合わない行だけ出る（ふつうは0行）
@@ -2129,4 +2270,5 @@ join lateral (select
     (select sum(floor(coalesce(l.cost_qty,l.qty,0)*coalesce(l.price,0)+0.5)) from lines l where l.order_id=p.order_id)
     + coalesce((select sum(coalesce(r.extra,0)) from reports r where r.proc_id=p.id and r.st='承認'),0) as calc) x on true
 where coalesce(p.order_id,'')<>'' and x.calc is not null and x.calc<>coalesce(p.amt,0);
+revoke all on order_money_check from anon, public;   -- ログインしていない人には出さない
 grant select on order_money_check to authenticated;
