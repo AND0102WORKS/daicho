@@ -1,8 +1,11 @@
 // 業者ページ：案件の写真を見る（現地調査など、ほかの人が入れた写真も）。
 // 呼び出しは業者ページのリンク（vendors.token）と工程 id。その業者の工程（打診中も含む）の案件の写真だけ返す。
 //   POST {token, proc}            → 写真の一覧 {photos:[{id,cat,phase,mine}]}
+//   proc の代わりに "M:<案件 id>" ＝ 案件のメンバー（発注していないが、会社が見せることにした業者）として見る
 //   GET  ?t=<token>&p=<proc>&i=<写真 id> → 写真そのもの（画像）
 //   GET  ?t=<token>&p=<proc>&f=<ファイル id> → 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ。一覧は RPC my_case_files
+//   POST {token, proc, del:<写真 id>} → 自分が入れた写真を外す {ok}（完了報告が承認される前だけ。登録と本体をまとめて消す）
+//   業者ページは保存領域を直接は見ない・消さない（見る・外すはここを通す）
 // 写真の場所（path）や期限つきリンクは返さない：場所にはほかの業者のフォルダ名（＝その業者のリンク）が入っているため、画像はここを通して渡す。
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -14,8 +17,12 @@ function client(schema: string | null) {
 }
 // その業者の、その工程の案件 id（無ければ null）
 async function caseOf(db: ReturnType<typeof client>["db"], token: string, proc: string) {
-  const { data: v } = await db.from("vendors").select("name,org").eq("token", token).eq("active", true).maybeSingle();
+  const { data: v } = await db.from("vendors").select("id,name,org").eq("token", token).eq("active", true).maybeSingle();
   if (!v) return null;
+  if (proc.startsWith("M:")) {   // 案件のメンバー（見るだけ）："M:<案件 id>"。会社がその案件のメンバーに足した業者だけ
+    const { data: m } = await db.from("case_members").select("case_id").eq("case_id", proc.slice(2)).eq("vendor_id", v.id).maybeSingle();
+    return m ? { case_id: m.case_id as string, name: v.name as string, org: v.org as string } : null;
+  }
   const { data: p } = await db.from("procs").select("case_id").eq("id", proc).eq("who", v.name).maybeSingle();
   return p ? { case_id: p.case_id as string, name: v.name as string, org: v.org as string } : null;
 }
@@ -47,9 +54,18 @@ Deno.serve(async (req) => {
       if (!blob) return new Response("not found", { status: 404, headers: cors });
       return new Response(blob, { headers: { ...cors, "Content-Type": blob.type || "image/jpeg", "Cache-Control": "private, max-age=3600" } });
     }
-    const { token, proc, schema } = await req.json();
-    const { db } = client(schema);
+    const { token, proc, schema, del } = await req.json();
+    const { db, bucket } = client(schema);
     const c = token && proc ? await caseOf(db, token, proc) : null;
+    if (del) {   // 自分が入れた写真を外す。決まり（承認前だけ）は DB の del_my_photo
+      if (!c) return json({ ok: false });
+      const { data: f } = await db.from("photos").select("path").eq("id", String(del)).eq("case_id", c.case_id).eq("who", c.name).maybeSingle();
+      if (!f) return json({ ok: false });
+      const { data: done } = await db.rpc("del_my_photo", { p_token: token, p_id: String(del) });
+      if (done !== true) return json({ ok: false });
+      await db.storage.from(bucket).remove([f.path]);
+      return json({ ok: true });
+    }
     if (!c) return json({ photos: [] });
     const { data: ph } = await db.from("photos").select("id,cat,phase,who,created_at").eq("case_id", c.case_id).order("created_at").limit(600);
     const hid = await hiddenCats(db, c.org);

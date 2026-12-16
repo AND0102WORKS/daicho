@@ -12,7 +12,12 @@ async function handle(body){
   if(op==='upload'){ const f=path.join(STORE,body.bucket,body.path); fs.mkdirSync(path.dirname(f),{recursive:true}); fs.writeFileSync(f,Buffer.from(body.b64,'base64')); return {path:body.path}; }
   if(op==='fn'&&body.name==='case-photos'){   // src/functions/case-photos と同じ確かめ方：その業者の工程の案件の写真だけ。場所（path）は返さない
     const b=body.body||{}; const v=await q('select name,org from vendors where token=$1 and active',[b.token]); if(!v.rows.length)return {photos:[]};
-    const p=await q('select case_id from procs where id=$1 and who=$2',[b.proc,v.rows[0].name]); if(!p.rows.length)return {photos:[]};
+    const p=String(b.proc||'').startsWith('M:')?await q('select m.case_id from case_members m join vendors v on v.id=m.vendor_id where v.token=$1 and v.active and m.case_id=$2',[b.token,String(b.proc).slice(2)])   // 案件のメンバー（見るだけ）
+      :await q('select case_id from procs where id=$1 and who=$2',[b.proc,v.rows[0].name]); if(!p.rows.length)return {photos:[]};
+    if(b.del){   // 自分が入れた写真を外す（Edge Function の POST {del} のまね）：登録を消してから本体も消す
+      const f=await q('select path from photos where id=$1 and case_id=$2 and who=$3',[b.del,p.rows[0].case_id,v.rows[0].name]); if(!f.rows.length)return {ok:false};
+      const d=await q('select del_my_photo($1,$2) r',[b.token,b.del]); if(d.rows[0].r!==true)return {ok:false};
+      try{ fs.unlinkSync(path.join(STORE,'reports',f.rows[0].path)); }catch(e){} return {ok:true}; }
     const ph=await q('select id,cat,phase,who from photos where case_id=$1 order by created_at',[p.rows[0].case_id]);
     const hs=await q("select value from settings where org=$1 and key='photo_cats'",[v.rows[0].org]), hv=hs.rows.length&&Array.isArray(hs.rows[0].value)?hs.rows[0].value:[], hid=hv.filter(x=>x&&x.hide).map(x=>x.n);   // 「社内だけ」の区分は渡さない（本人の写真は別）
     return {photos:ph.rows.filter(r=>r.who===v.rows[0].name||hid.indexOf(r.cat)<0).map(r=>({id:r.id,cat:r.cat,phase:r.phase,mine:r.who===v.rows[0].name}))}; }
@@ -59,11 +64,11 @@ pg.connect().then(()=>pg.query("select set_config('request.jwt.claim.sub','00000
     if(req.method==='GET'&&req.url.startsWith('/functions/v1/case-photos')){   // 画像そのもの（Edge Function の GET のまね）
       const u=new URL(req.url,'http://x'), g=k=>u.searchParams.get(k)||'';
       if(g('f')){   // 案件のファイル：「業者に見せる」が付いたものだけ
-        q('select f.path,f.mime from vendors v join procs p on p.who=v.name join case_files f on f.case_id=p.case_id and f.share where v.token=$1 and v.active and p.id=$2 and f.id=$3',[g('t'),g('p'),g('f')]).then(r=>{
+        q("select f.path,f.mime from vendors v join (select id,case_id,who from procs union all select 'M:'||m.case_id,m.case_id,v2.name from case_members m join vendors v2 on v2.id=m.vendor_id) p on p.who=v.name join case_files f on f.case_id=p.case_id and f.share where v.token=$1 and v.active and p.id=$2 and f.id=$3",[g('t'),g('p'),g('f')]).then(r=>{
           const f=r.rows.length&&path.join(STORE,'reports',r.rows[0].path);
           if(f&&fs.existsSync(f)){ res.setHeader('Content-Type',r.rows[0].mime||'application/octet-stream'); res.end(fs.readFileSync(f)); } else { res.statusCode=404; res.end(); } }).catch(()=>{ res.statusCode=404; res.end(); });
         return; }
-      q("select f.path from vendors v join procs p on p.who=v.name join photos f on f.case_id=p.case_id where v.token=$1 and v.active and p.id=$2 and f.id=$3 and (f.who=v.name or not exists (select 1 from settings s, jsonb_array_elements(s.value) x where s.org=v.org and s.key='photo_cats' and x->>'n'=f.cat and (x->>'hide')::boolean))",[g('t'),g('p'),g('i')]).then(r=>{
+      q("select f.path from vendors v join (select id,case_id,who from procs union all select 'M:'||m.case_id,m.case_id,v2.name from case_members m join vendors v2 on v2.id=m.vendor_id) p on p.who=v.name join photos f on f.case_id=p.case_id where v.token=$1 and v.active and p.id=$2 and f.id=$3 and (f.who=v.name or not exists (select 1 from settings s, jsonb_array_elements(s.value) x where s.org=v.org and s.key='photo_cats' and x->>'n'=f.cat and (x->>'hide')::boolean))",[g('t'),g('p'),g('i')]).then(r=>{
         const f=r.rows.length&&path.join(STORE,'reports',r.rows[0].path);
         if(f&&fs.existsSync(f)){ res.setHeader('Content-Type','image/jpeg'); res.end(fs.readFileSync(f)); } else { res.statusCode=404; res.end(); } }).catch(()=>{ res.statusCode=404; res.end(); });
       return; }
