@@ -4472,7 +4472,7 @@ function vKanko(){
       <select id="kMonth" title="表示する月">${MONTHS.map(m=>`<option value="${m}"${m===kMonth?' selected':''}>${mlab(m)}の完工予定</option>`).join('')}</select>
       <select id="kView" title="絞り込み">${optsL(['すべて','検査が未手配','手配が未完了','未完工'],kView,
         {'すべて':'絞り込み：なし'})}</select>
-      <span class="help" title="工事管理・検査の日程表としても使う。完工予定日は案件の最後の工程の日。「＋${esc(KK.insp)}」は清掃日と同じ日に検査の工程を入れる（担当と日付は「工程を組む」で決める）。「工程を見る」でその案件の工程タブへ飛ぶ。">？</span></div>
+      <span class="help" title="工事管理・検査の日程表としても使う。完工予定日は案件の最後の工程の日。検査は「工程を組む」で、ほかの工程と同じように足して発注する。「工程を見る」でその案件の工程タブへ飛ぶ。">？</span></div>
     <div class="kpi">
       <div class="k"><small>この月の完工予定</small><b>${all.length}件</b></div>
       <div class="k"><small>完工済</small><b>${all.filter(c=>c.done).length}件</b></div>
@@ -4488,7 +4488,7 @@ function vKanko(){
         return `<div class="kd ${ks.length?'has':''} ${w===0||w===6?'we':''}" title="${esc(ks.map(p=>((B[p.case]||{}).prop||'')+'（'+(p.who||'担当未定')+'）').join(' / '))}">
           <b>${d}</b><small>${WD[w]}</small><span>${ks.length||''}</span></div>`;}).join('')}</div>
       <p class="note">数字はその日の検査件数（担当の全員ぶん）。マスに乗せると、物件と担当が出る。検査が工程として入っている案件だけが出る。</p></div>`:
-      `<p class="note" style="margin:0 0 10px">この月の${esc(KK.insp)}はまだ無い。各行の「＋ ${esc(KK.insp)}」で足す。</p>`}
+      `<p class="note" style="margin:0 0 10px">この月の${esc(KK.insp)}はまだ無い（検査は「工程を組む」で、ほかの工程と同じように発注する）。</p>`}
     ${days.length?days.map(d=>{
       const ks=(kenDays[d]||[]).length;
       return `<div class="day"><h4>${md(d)}（${wdOf(d)}）　${byDay[d].length}件${
@@ -4501,7 +4501,7 @@ function vKanko(){
             ps.some(p=>p.who&&!p.date)?'<span class="flag" style="margin-left:6px">日付未定</span>':''}</span>
           <span style="color:var(--sub);font-size:12.5px">${esc(ps.filter(p=>p.who&&!isInsp(p.kind)).map(p=>p.who+(p.date?' '+spanLabel(p):'')).join('・')||'—')}</span>
           ${iv.length?`<span class="st done">検査 ${esc(iv[0].who||'担当未定')} ${md(iv[0].date)||'日未定'}</span>`
-            :`<button class="btn small lnkb" data-addins="${c.id}" title="清掃日と同じ日に${esc(KK.insp)}の工程を入れる">＋ ${esc(KK.insp)}</button>`}
+            :`<span class="note" style="margin:0">${esc(KK.insp)}なし</span>`}
           <button class="btn small" data-done="${c.id}">${c.done?'完工 '+md(c.done):'完工にする'}</button>
           <button class="btn small lnkb" data-pcopen="${c.id}">工程を見る →</button></div>`;}).join('')}
       </div>`;}).join(''):'<div class="card">この条件に当てはまる案件はない。</div>'}
@@ -4552,7 +4552,7 @@ function vInsp(){
       ${noDate.map(c=>`<div class="ck"><span class="t">日未定</span>${esc(c.prop)}　<button class="btn small" data-pcopen="${c.id}">工程</button></div>`).join('')}</div>`:''}
     ${noInsp.length?`<div class="card"><h3 style="font-size:14px;margin-bottom:6px">${mo}月完工予定なのに検査が入っていない</h3>
       ${noInsp.map(c=>`<div class="ck"><span class="t">検査なし</span><span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span>　${esc(c.prop)}　完工予定 ${md(planOf(c))}
-        　<button class="btn small" data-addins="${c.id}">${esc(KK.insp)}を足す</button></div>`).join('')}</div>`:''}`;
+        　<button class="btn small lnkb" data-pcopen="${c.id}">工程を見る →</button></div>`).join('')}</div>`:''}`;
 }
 
 /* ================= マスタ ================= */
