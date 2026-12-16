@@ -391,7 +391,8 @@ function setMode(m){ mode=m;
 let ALL=[], CTAB='', CQ='', AIT={};
 const JST={pend:['発注待ち','c-gry'],ask:['日程の相談','c-red'],wait:['承諾待ち','c-red'],soon:['これから','c-acc'],now:['作業中','c-blu'],due:['報告待ち','c-amb'],back:['差し戻し','c-red'],
   chk:['確認待ち','c-amb'],okd:['承認済み','c-grn'],billed:['請求済み','c-gry'],paid:['支払済み','c-gry'],done:['完了','c-gry'],tent:['仮の予定','c-acc']};
-const CTABS=[['ans','返事する',['ask','wait']],['pend','発注待ち',['pend']],['go','進行中',['now','soon','tent']],['rep','報告',['back','due','chk','okd']],['past','過去',['billed','paid','done']]];
+const CTABS=[['ans','返事する',['ask','wait']],['pend','発注待ち',['pend']],['go','進行中',['now','soon','tent']],['rep','報告',['back','due','chk','okd']],['past','過去',['billed','paid','done']],['mem','見るだけ',[]]];   /* 見るだけ＝会社が案件のメンバーに入れた現場（発注は無い） */
+let MEM=[];
 const tabOf=k=>CTABS.find(t=>t[2].indexOf(k)>=0)[0];
 async function loadAll(){
   if(!token||!ME)return;
@@ -399,6 +400,7 @@ async function loadAll(){
   const [rj,ro,ra,rb]=await Promise.all([sb.rpc('my_jobs',{p_token:token,p_from:fmt(a),p_to:fmt(b)}),sb.rpc('my_job_orders',{p_token:token}),sb.rpc('my_asks',{p_token:token}),sb.rpc('my_billing',{p_token:token})]);
   if(rj.error){ document.getElementById('homeView').innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; return; }
   JO={}; (ro.data||[]).forEach(x=>{ JO[x.proc_id]=x; }); ASKS=ra.data||[];
+  try{ const rm=await sb.rpc('my_member_cases',{p_token:token}); MEM=Array.isArray(rm.data)?rm.data:[]; }catch(e){ MEM=[]; }
   AIT={}; if(ASKS.length){ const ri=await sb.rpc('my_ask_items',{p_token:token}); (ri.data||[]).forEach(x=>{ AIT[x.proc_id]=x.items||[]; }); }
   const paidOf={}; ((rb.data&&rb.data.invoices)||[]).forEach(v=>(v.items||[]).forEach(i=>{ if(i.proc_id)paidOf[i.proc_id]=v; }));
   const today=fmt(new Date()), old14=(d=>{ d.setDate(d.getDate()-14); return fmt(d); })(new Date()), asked={}; ASKS.forEach(x=>{ asked[x.proc_id]=1; });
@@ -510,10 +512,18 @@ function drawAll(){
   if(!cv.hidden){
     if(!CTAB)CTAB=ans?'ans':repN?'rep':'go';
     const cnt={ans:ans,rep:repN};
-    document.getElementById('cchips').innerHTML=CTABS.map(([k,l])=>`<button type="button" class="${CTAB===k?'on':''}" data-ctab="${k}">${l}${cnt[k]?`<em>${cnt[k]}</em>`:''}</button>`).join('');
+    if(CTAB==='mem'&&!MEM.length)CTAB='go'; cnt.mem=MEM.length;
+    document.getElementById('cchips').innerHTML=CTABS.filter(([k])=>k!=='mem'||MEM.length).map(([k,l])=>`<button type="button" class="${CTAB===k?'on':''}" data-ctab="${k}">${l}${cnt[k]?`<em>${cnt[k]}</em>`:''}</button>`).join('');
     const ks=CTABS.find(t=>t[0]===CTAB)[2]; let l=ALL.filter(x=>ks.indexOf(x.k)>=0), html='';
     const ord=k=>ks.indexOf(k);
-    if(CTAB==='past'){
+    if(CTAB==='mem'){   /* 見るだけ：案件の詳細・写真だけ。完了報告や写真を入れる所は出さない */
+      html=MEM.map(m=>{ const ps=(m.procs||[]).map(x=>{ const a=String(x.start_date||'').slice(0,10); return esc(x.kind)+(a?' '+md(a):''); }).join('、');
+        return `<div class="job jc"><div class="jtop"><span class="jst" style="background:#EEF1F4;color:#4A5563">見るだけ</span>${m.done?'完了した現場':'メンバーとして見られる現場'}</div>
+          <div style="font-weight:900;font-size:16px;margin:6px 0 2px">${esc(m.prop||'')}</div>
+          ${m.addr?`<div class="meta">${esc(m.addr)}</div>`:''}${ps?`<div class="meta">工程：${ps}</div>`:''}
+          <button type="button" class="infob" data-info="M:${esc(m.case_id)}">案件の詳細・写真を見る</button></div>`; }).join('');
+      html+='<p class="hint">発注は届いていませんが、会社がこの現場のメンバーに入れた現場です。見るだけで、完了報告や写真を入れる所はありません。</p>';
+    } else if(CTAB==='past'){
       const q=CQ.trim().toLowerCase(); if(q)l=l.filter(x=>String(x.p.prop||'').toLowerCase().includes(q));
       l.sort((a,b)=>String(b.p.e||'').localeCompare(String(a.p.e||'')));
       html=`<input type="search" id="cq" placeholder="物件名で探す" value="${esc(CQ)}">`; let last='';
@@ -653,7 +663,8 @@ async function openInfo(pid){
   const body=document.getElementById('docBody');
   document.getElementById('docOk').hidden=true; document.getElementById('docPrint').hidden=true;
   body.innerHTML='<div class="empty">読み込み中…</div>'; document.getElementById('docm').hidden=false;
-  const {data:d,error}=await sb.rpc('my_case_info',{p_token:token,p_proc:pid});
+  const mem=String(pid).startsWith('M:');   /* 見るだけ（案件のメンバー） */
+  const {data:d,error}=mem?await sb.rpc('my_member_info',{p_token:token,p_case:String(pid).slice(2)}):await sb.rpc('my_case_info',{p_token:token,p_proc:pid});
   if(error||!d){ body.innerHTML='<div class="err">読み込めませんでした。「更新」を押して、もう一度試してください。</div>'; return; }
   const s=String(d.start_date||'').slice(0,10), e=String(d.end_date||'').slice(0,10), q=encodeURIComponent(d.addr||d.prop||'');
   const its=d.items||[], ps=d.procs||[];
@@ -663,11 +674,11 @@ async function openInfo(pid){
       <tr><th>住所</th><td>${d.addr?esc(d.addr):'<span class="noinfo">まだ登録されていません（会社に確認してください）</span>'}
         ${q?` <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${q}">地図</a>`:''}</td></tr>
       <tr><th>間取り</th><td>${esc(d.madori||'—')}</td></tr>
-      <tr><th>あなたの作業</th><td><b>${esc(d.kind||'')}</b>　${s?md(s)+(e&&e!==s?' 〜 '+md(e):''):'日程未定'}${d.ask==='打診中'?'　<span class="tag" style="background:var(--amber-bg)">打診中</span>':''}</td></tr>
+      ${mem?`<tr><th>あなた</th><td>見るだけ（会社がこの現場のメンバーに入れています）</td></tr>`:`<tr><th>あなたの作業</th><td><b>${esc(d.kind||'')}</b>　${s?md(s)+(e&&e!==s?' 〜 '+md(e):''):'日程未定'}${d.ask==='打診中'?'　<span class="tag" style="background:var(--amber-bg)">打診中</span>':''}</td></tr>`}
       ${d.plan?`<tr><th>完了予定</th><td>${md(d.plan)}</td></tr>`:''}
     </tbody></table>
     <div class="isec">作業の内容（${its.length}件）</div>
-    ${its.length?`<div class="aits" style="margin-top:0">${its.map(i=>`<div>・${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}${i.memo?`<span class="imemo">${esc(i.memo)}</span>`:''}</div>`).join('')}</div>`
+    ${its.length?`<div class="aits" style="margin-top:0">${its.map(i=>`<div>・${mem&&i.kind?`<span style="font-weight:800">${esc(i.kind)}</span>　`:''}${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}${i.memo?`<span class="imemo">${esc(i.memo)}</span>`:''}</div>`).join('')}</div>`
       :'<div class="meta">内容の明細は、発注書でお知らせします</div>'}
     <div class="isec">この現場の工程</div>
     <div class="aits" style="margin-top:0">${ps.length?ps.map(x=>{ const a=String(x.start_date||'').slice(0,10), b=String(x.end_date||'').slice(0,10);
@@ -676,7 +687,7 @@ async function openInfo(pid){
     <div class="isec">写真（${d.photos||0}枚）</div>
     <div id="infoPh">${d.photos?'<div class="meta">読み込み中…</div>':'<div class="meta">まだ写真はありません</div>'}</div>`;
   /* 図面・資料：会社が「業者に見せる」を付けたファイルだけ。本体は会社の窓口（Edge Function）を通して受け取る */
-  sb.rpc('my_case_files',{p_token:token,p_proc:pid}).then(({data})=>{ const fl=Array.isArray(data)?data:[], fb=document.getElementById('infoFl'); if(!fb||!fl.length)return;
+  (mem?sb.rpc('my_member_files',{p_token:token,p_case:String(pid).slice(2)}):sb.rpc('my_case_files',{p_token:token,p_proc:pid})).then(({data})=>{ const fl=Array.isArray(data)?data:[], fb=document.getElementById('infoFl'); if(!fb||!fl.length)return;
     const kb=n=>!(+n)?'':n<1048576?Math.max(1,Math.round(n/1024))+'KB':(Math.round(n/104857.6)/10)+'MB';
     const url=f=>`${SB_URL}/functions/v1/case-photos?t=${encodeURIComponent(token)}&p=${encodeURIComponent(pid)}&f=${encodeURIComponent(f.id)}`;
     fb.innerHTML=[...new Set(fl.map(f=>f.kind))].map(k=>{ const g=fl.filter(f=>f.kind===k);
@@ -722,7 +733,8 @@ const catOfKind=k=>PCK[KIND_PK[k]||KROLE[k]]||PCK.other||PCATS[0];
 const phLabel=(cat,ph)=>ph?(cat===PCK.fix?'是正':'施工')+ph:'';
 let PS=null;   /* 写真シート：{pid, cat, phase, ups:[{url,st,path,cat,phase,p,done}], mine:[登録済み]} */
 const today=()=>fmt(new Date());
-async function signed(paths){ if(!paths.length)return {}; const {data}=await sb.storage.from('reports').createSignedUrls(paths,3600); const m={}; (data||[]).forEach(x=>{ if(x.signedUrl)m[x.path]=x.signedUrl; }); return m; }
+/* 自分が入れた写真の画像も、会社の窓口（Edge Function）を通して受け取る。保存領域を直接は見ない */
+function signed(pid,list){ const m={}; (list||[]).forEach(x=>{ m[x.path]=`${SB_URL}/functions/v1/case-photos?t=${encodeURIComponent(token)}&p=${encodeURIComponent(pid)}&i=${encodeURIComponent(x.id)}`; }); return m; }
 async function openReport(pid){
   const p=ROWS[pid]; if(!p)return; const r=p.rep||{};
   RP={pid,keep:(r.photos||[]).slice(),ups:[]};
@@ -740,7 +752,7 @@ async function openReport(pid){
 /* 完了報告の中に、この工程で入れた写真を出す（入れ忘れに気づけるように） */
 async function repPhotos(pid){
   const box=document.getElementById('rPhotoNote'); if(!box)return;
-  let mine=[], urls={}; try{ const {data}=await sb.rpc('my_photos',{p_token:token,p_proc:pid}); mine=data||[]; urls=await signed(mine.map(x=>x.path)); }catch(e){}
+  let mine=[], urls={}; try{ const {data}=await sb.rpc('my_photos',{p_token:token,p_proc:pid}); mine=data||[]; urls=signed(pid,mine); }catch(e){}
   if(!RP||RP.pid!==pid)return;
   const g={}; mine.forEach(x=>{ const k=x.cat+(x.phase?'（'+phLabel(x.cat,x.phase)+'）':''); (g[k]=g[k]||[]).push(x); });
   box.innerHTML=(mine.length?`<div class="rpn">入れた写真　${mine.length}枚</div><div class="meta">${Object.entries(g).map(([k,xs])=>`${esc(k)} ${xs.length}枚`).join('　')}</div>
@@ -757,7 +769,7 @@ async function openPhotos(pid,fromRep){
 }
 async function loadMine(){
   const {data}=await sb.rpc('my_photos',{p_token:token,p_proc:PS.pid});
-  PS.mine=data||[]; PS.urls=await signed(PS.mine.map(x=>x.path)); drawPS();
+  PS.mine=data||[]; PS.urls=signed(PS.pid,PS.mine); drawPS();
 }
 function drawPS(){
   if(!PS)return;
@@ -1090,8 +1102,8 @@ document.addEventListener('click',async e=>{
   const rt=e.target.closest('[data-retry]'); if(rt&&PS){ upStart(PS.ups[+rt.dataset.retry]); drawPS(); return; }
   if(e.target.id==='pUp'&&PS){ PS.ups.filter(u=>u.st==='ng').forEach(upStart); drawPS(); return; }
   const dp=e.target.closest('[data-delph]'); if(dp&&PS&&!busy){ if(!confirm('この写真を外しますか？'))return; busy=true;
-    const {data}=await sb.rpc('del_my_photo',{p_token:token,p_id:dp.dataset.delph}); busy=false;
-    if(data===true)await sb.storage.from('reports').remove([dp.dataset.path]); else alert('外せませんでした（完了報告が承認済みの写真は外せません）');
+    let ok=false; try{ const r=await sb.functions.invoke('case-photos',{body:{token,proc:PS.pid,del:dp.dataset.delph}}); ok=!!(r.data&&r.data.ok); }catch(e){} busy=false;   /* 外すのも会社の窓口を通す（写真の登録と本体をまとめて消す） */
+    if(!ok)alert('外せませんでした（完了報告が承認済みの写真は外せません）');
     loadMine(); return; }
   if(e.target.id==='pClose'){ if(PS&&PS.ups.some(u=>u.st==='up')&&!confirm('まだ送信中の写真があります。閉じると送信が止まることがあります。閉じますか？'))return;
     const back=PS&&PS.back&&RP?RP.pid:''; document.getElementById('pm').hidden=true; PS=null;

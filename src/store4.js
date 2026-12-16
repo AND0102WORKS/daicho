@@ -143,6 +143,18 @@ async function offDecide(who,month,ok){
   const f=days.join(','); if(f)kvSaved.off[k]=f; else delete kvSaved.off[k];
   return true;
 }
+/* ---- 金額（案件ごとの売上・原価・粗利）はデータベースが計算する（case_money）。画面はその数字を出すだけ ----
+   MONEY[案件id]={s:売上（税抜・追加受注こみ）, c:原価, m:うち材料・経費, p:下書きの発注書の分（予定。原価に入れない）}。保存のあと・ほかの人が直したあとに読み直す。
+   まだ保存していない新しい案件（DB に行が無い）と、case_money の無い古い DB だけ、画面の側で同じ決まりで計算する */
+let MONEY=null, moneyTimer=null;
+async function moneyLoad(){
+  if(!sb)return false;
+  try{ const rows=await fetchAll('case_money','id,org,sales,cost,cost_mat,cost_plan'), m={};
+    rows.forEach(r=>{ if(orgOk('cases',r))m[r.id]={s:+r.sales||0,c:+r.cost||0,m:+r.cost_mat||0,p:+r.cost_plan||0}; });
+    const ch=JSON.stringify(m)!==JSON.stringify(MONEY); MONEY=m; return ch;
+  }catch(e){ alog('money',(e&&e.message)||e); return false; }
+}
+function moneySoon(){ clearTimeout(moneyTimer); moneyTimer=setTimeout(async()=>{ if(dbBusy||dbDirty){ moneySoon(); return; } if(await moneyLoad())renderIdle(); },200); }
 async function dbLoad(){
   const [cases,procs,lines,orders,vendors,clients,prices,recv,paid,off,settings,reports,invoices,bills,afters,mats]=await Promise.all([
     fetchAll('cases'),fetchAll('procs'),fetchAll('lines'),fetchAll('orders'),fetchAll('vendors'),fetchAll('clients'),fetchAll('prices'),
@@ -186,6 +198,7 @@ async function dbLoad(){
   if(typeof undoStack!=='undefined')undoStack.length=0; remoteLog.length=0;   /* 読み直す前の控えに戻すと、その間の他の人の変更を消してしまう */
   senRefresh(); if(typeof stApply==='function')stApply(); if(typeof kApply==='function')kApply();
   M.kensa=(DB.vendors.find(v=>isInsp(v.defKind))||{}).name||'';
+  await moneyLoad();
   dbState='読み込んだ '+new Date().toTimeString().slice(0,5);
   alog('load','cases='+DB.cases.length+' procs='+DB.procs.length+' lines='+DB.lines.length+' orders='+DB.orders.length);
 }
@@ -246,7 +259,7 @@ async function dbSaveNow(){
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
     if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
-    dbState='保存した '+new Date().toTimeString().slice(0,5);
+    dbState='保存した '+new Date().toTimeString().slice(0,5); moneySoon();
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);
     const em=String((e&&e.message)||e);
@@ -285,6 +298,7 @@ function dbSubscribe(){
   Object.keys(COLS).forEach(t=>{
     rtChan.on('postgres_changes',{event:'*',schema:'public',table:t},payload=>{
       const arr=DB[t]||[];
+      if(t==='cases'||t==='procs'||t==='mats'||t==='orders')moneySoon();   /* 金額に関わる行が変わったら、DB の計算を読み直す */
       if(payload.eventType==='DELETE'){ const id=payload.old&&payload.old.id; if(!id)return; const dk=t+':'+id;
         const mine=ownDel[dk]&&Date.now()-ownDel[dk]<60000; delete ownDel[dk];
         const i=arr.findIndex(r=>r.id===id);
@@ -347,6 +361,7 @@ async function dbResync(why){
         if((cur[k]||'')===(kvSaved.off[k]||'')&&(cur[k]||'')!==rv){ (DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).map(Number); if(rv)kvSaved.off[k]=rv; else delete kvSaved.off[k]; n++; } });
       if(JSON.stringify(DB.offx)!==was)n++; }catch(e){}
     alog('resync',why+' '+n);
+    if(await moneyLoad())n++;
     if(n){ senRefresh(); renderIdle(); }
   }catch(e){ alog('resync ERR',(e&&e.message)||e); }
   finally{ resyncBusy=false; }
