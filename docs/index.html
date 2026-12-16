@@ -5050,8 +5050,17 @@ function vTeams(){
     <tr><td></td><td><input type="text" id="orgNewName" placeholder="例：Eチーム" style="width:150px"></td><td><select id="orgNewKind">${kinds.filter(k=>k[0]!=='本部').map(([v,l])=>`<option value="${v}"${v==='別会社'?' selected':''}>${l}</option>`).join('')}</select></td>
       <td colspan="5"><button class="btn small primary" id="orgAdd">＋ チームを足す</button></td></tr></tbody></table></div>
     <p class="note">本部の取り分は、チームが自分の顧客から受けた売上に掛かる率（月末の精算で使う。精算はこれから作る）。直営は 0%。</p></div>
-    <div class="card" style="max-width:980px;margin-top:12px"><h3 class="cph">顧客と案件をまとめて移す</h3>
-    <p class="note" style="margin:0 0 10px">あるところに入っている顧客と案件を、全部まとめて別のチームへ移す（案件につながる工程・明細・発注・写真・請求書・入金の記録も一緒に）。押すと、先に件数を確かめる窓が出る。1件ずつ移すときは、「顧客」の一覧のチームの列で選ぶ。</p>
+    <div class="card" style="max-width:980px;margin-top:12px"><h3 class="cph">顧客を選んで、案件ごと別のチームへ移す</h3>
+    <p class="note" style="margin:0 0 10px">選んだ顧客と、その顧客の案件（工程・明細・発注・写真・請求書・入金の記録も一緒に）だけを移す。押すと、先に件数を確かめる窓が出る。${orgAll()?'':'ここに出るのは、左上で見ているチームの顧客。ほかのチームの顧客を移すときは、左上で「全チーム」かそのチームを選ぶ。'}</p>
+    ${(()=>{ const cl=DB.clients.slice().sort((a,b)=>String(a.org||'hq').localeCompare(String(b.org||'hq'))||a.name.localeCompare(b.name,'ja')); const n=c=>DB.cases.filter(x=>(x.org||'hq')===(c.org||'hq')&&x.client===c.name);
+      omSel=Object.fromEntries(Object.keys(omSel).filter(k=>cl.some(c=>c.id===k)).map(k=>[k,1]));
+      return cl.length?`<div class="tw" style="max-height:320px"><table><thead><tr><th style="width:34px"><input type="checkbox" id="omAll" title="全部選ぶ／外す"${cl.every(c=>omSel[c.id])?' checked':''}></th><th>顧客</th><th>今のチーム</th><th class="r">案件</th><th class="r">うち進行中</th></tr></thead><tbody>
+        ${cl.map(c=>{ const cs=n(c); return `<tr><td><input type="checkbox" data-omc="${esc(c.id)}"${omSel[c.id]?' checked':''}></td><td><b>${esc(c.name)}</b></td><td style="white-space:nowrap"><span class="orgdot" style="display:inline-block;background:${esc(orgCol(c.org||'hq'))};margin-right:6px"></span>${esc(orgName(c.org||'hq'))}</td><td class="r">${cs.length}件</td><td class="r">${cs.filter(x=>x.live&&!isDone(x)).length}件</td></tr>`; }).join('')}</tbody></table></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">選んだ顧客を <select id="omTo2">${all.filter(o=>o.active!==false).map(o=>`<option value="${esc(o.id)}"${o.id===omTo2?' selected':''}>${esc(o.name)}</option>`).join('')}</select> へ
+        <button class="btn small primary" id="omGo2">${Object.keys(omSel).length?Object.keys(omSel).length+'社を':''}移す…</button></div>`:'<p class="note" style="margin:0">ここに出せる顧客がいない。</p>'; })()}
+    </div>
+    <div class="card" style="max-width:980px;margin-top:12px"><h3 class="cph">チームの中身を全部まとめて移す</h3>
+    <p class="note" style="margin:0 0 10px">あるところに入っている顧客と案件を、全部まとめて別のチームへ移す（顧客の登録が無い案件も一緒に）。使い始めにだけ使う。押すと、先に件数を確かめる窓が出る。</p>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="omFrom">${all.map(o=>`<option value="${esc(o.id)}"${o.id==='hq'?' selected':''}>${esc(o.name)}</option>`).join('')}</select> に入っている顧客と案件を
       <select id="omTo">${all.filter(o=>o.active!==false).map(o=>`<option value="${esc(o.id)}"${o.id==='fc_a'?' selected':''}>${esc(o.name)}</option>`).join('')}</select> へ
       <button class="btn small primary" id="omGo">移す…</button></div></div>`;
@@ -5669,6 +5678,22 @@ async function orgMoveRun(fn,args,title,okLabel){
   orgMoveAsk(title,d.data||{},okLabel,async()=>{ const r=await sb.rpc(fn,Object.assign({},args,{p_dry:false}));
     if(r.error){ toast('移せなかった：'+(r.error.message||r.error)); render(); return; }
     toast('移した。読み直します'); setTimeout(()=>location.reload(),600); },()=>render());
+}
+/* 設定のチーム：選んだ顧客（何社でも）を、案件ごと別のチームへ。先に1社ずつ件数を数えて足し、確かめの窓を出す */
+let omSel={}, omTo2='';
+async function orgMoveMany(ids,org){
+  if(dbDirty){ clearTimeout(dbSaveTimer); await dbSaveNow(); }
+  const cl=ids.map(id=>DB.clients.find(c=>c.id===id)).filter(c=>c&&(c.org||'hq')!==org);
+  if(!cl.length){ toast('選んだ顧客は、もうそのチームに入っている'); return; }
+  const T={clients:cl.length,cases:0,live:0,rows:0,bills:0,recv:0};
+  for(const c of cl){ const d=await sb.rpc('move_client_org',{p_client:c.id,p_org:org,p_dry:true});
+    if(d.error){ toast(`${c.name} は移せない：`+(d.error.message||d.error)); return; }
+    ['cases','live','rows','bills','recv'].forEach(k=>{ T[k]+=+((d.data||{})[k])||0; }); }
+  const nm=cl.length<=3?cl.map(c=>c.name).join('・'):`${cl[0].name} ほか${cl.length-1}社`;
+  orgMoveAsk(`${nm} を ${orgName(org)} に移しますか`,T,orgName(org)+'に移す',async()=>{
+    for(const c of cl){ const r=await sb.rpc('move_client_org',{p_client:c.id,p_org:org,p_dry:false});
+      if(r.error){ toast(`${c.name} で止まった：`+(r.error.message||r.error)+'。ここまでの分は移っている。読み直します'); setTimeout(()=>location.reload(),1800); return; } }
+    omSel={}; toast('移した。読み直します'); setTimeout(()=>location.reload(),600); });
 }
 function klMove(id,org){ const c=DB.clients.find(x=>x.id===id); if(!c)return;
   orgMoveRun('move_client_org',{p_client:id,p_org:org},`${c.name} を ${orgName(org)} に移しますか`,orgName(org)+'に移す'); }
@@ -7506,6 +7531,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='ntSend'){ const to=document.getElementById('ntTo').value.trim(); if(!to){ toast('送り先のメールアドレスを入れてください'); return; } e.target.disabled=true;
     sb.functions.invoke('notify-order',{body:{test_mail:to}}).then(x=>{ const r=(x&&x.data)||{}; toast(r.ok?`${to} にテストのメールを送った。届いているか確かめてください`:`送れなかった（${r.reason==='bad_address'?'メールアドレスの形が正しくない':r.detail||r.reason||'原因不明'}）`); if(tab==='master'&&mTab==='通知')render(); },()=>{ toast('送れなかった（通信の失敗）'); render(); }); return; }
   if(e.target.id==='coSave'){ const o={}; CO_F.forEach(([k])=>{ o[k]=document.getElementById('co_'+k).value.trim(); }); DB.co=o; save(); render(); toast('事業者情報を保存した'); return; }
+  if(e.target.id==='omGo2'){ const ids=Object.keys(omSel), t=document.getElementById('omTo2').value; if(!ids.length){ toast('移す顧客を選ぶ'); return; } orgMoveMany(ids,t); return; }
   if(e.target.id==='omGo'){ const f=document.getElementById('omFrom').value, t=document.getElementById('omTo').value; if(f===t){ toast('同じところへは移せない'); return; }
     orgMoveRun('move_org_all',{p_from:f,p_to:t},`${orgName(f)} の顧客と案件を、全部 ${orgName(t)} に移しますか`,orgName(t)+'に移す'); return; }
   if(e.target.id==='orgAdd'){ const nm=(document.getElementById('orgNewName').value||'').trim(); if(!nm){ toast('チームの名前を入れてください'); return; }
@@ -7948,6 +7974,9 @@ document.addEventListener('change',e=>{
   if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }
   if(el.id==='mTab'){mTab=el.value;mQ='';render();return;}
   if(el.dataset&&el.dataset.klorg!=null){ klMove(el.dataset.klorg,el.value); return; }
+  if(el.dataset&&el.dataset.omc!=null){ if(el.checked)omSel[el.dataset.omc]=1; else delete omSel[el.dataset.omc]; render(); return; }
+  if(el.id==='omAll'){ omSel={}; if(el.checked)DB.clients.forEach(c=>{ if(c.id)omSel[c.id]=1; }); render(); return; }
+  if(el.id==='omTo2'){ omTo2=el.value; return; }
   if(el.dataset&&el.dataset.of){ const tr=el.closest('tr[data-org]'), o=tr&&ORGS.find(x=>x.id===tr.dataset.org); if(!o)return; const f=el.dataset.of;
     const v=f==='active'?!!el.checked:el.value; if(f==='name'&&!String(v).trim()){ toast('名前を入れてください'); render(); return; }
     if(f==='active'&&!v&&!confirm(`${o.name} を止めますか？\n切り替えに出なくなります（案件などのデータは消えません。あとで戻せます）`)){ render(); return; }

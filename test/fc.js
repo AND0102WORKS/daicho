@@ -115,6 +115,21 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('#askYes'); await w(2500);
   r=await q("select (select count(*)::int from cases where org='fc_c') c,(select count(*)::int from clients where org='fc_c') k,(select org from procs where id='P1') pr");
   ok('まとめて移すと、元のところには何も残らない', r[0].c===0&&r[0].k===0&&r[0].pr==='fc_a', r);
+  // 選んだ顧客だけ：A の3社のうち2社を D へ
+  await q("insert into clients(id,org,name) values ('CLX1','fc_a','えらぶ管理'),('CLX2','fc_a','のこす不動産') on conflict do nothing");
+  await q("insert into cases(id,org,client,prop,kind,st,live,ord,sales) values ('CX1','fc_a','えらぶ管理','えらぶハイツ 1','清掃のみ','受注',true,'未',10000),('CX2','fc_a','のこす不動産','のこすコーポ 2','清掃のみ','受注',true,'未',20000) on conflict do nothing");
+  await p.evaluate(()=>localStorage.setItem('aw-org','*')); await p.goto('http://localhost:8787/'); await w(1600);
+  await p.click('#tabs [data-t="master"]'); await w(); await p.click('[data-mtab2="チーム"]'); await w();
+  ok('設定のチーム：顧客を選ぶ表（今のチーム・案件の数）', (await T('#main')).includes('顧客を選んで、案件ごと別のチームへ移す')&&!!(await p.$('[data-omc="CLX1"]'))&&!!(await p.$('[data-omc="CL1"]')));
+  await p.click('#omGo2'); await w(300); ok('選ばずに押すと進まない', !(await p.$('.ask .dlg')));
+  await p.check('[data-omc="CLX1"]'); await w(300); await p.check('[data-omc="CL1"]'); await w(300);
+  ok('ボタンに選んだ数が出る', (await T('#omGo2')).includes('2社を'));
+  await p.selectOption('#omTo2','fc_c'); await p.click('#omGo2'); await w(1200);
+  t=await T('.ask .dlg'); ok('選んだ顧客だけの件数の窓（顧客 2件・案件 2件）', t.includes('Cチーム に移しますか')&&/顧客\s*2件/.test(t)&&/案件\s*2件/.test(t), t);
+  await p.click('#askYes'); await w(3000);
+  r=await q("select (select org from clients where id='CLX1') a,(select org from cases where id='CX1') ac,(select org from clients where id='CL1') b,(select org from cases where id='C1302') bc,(select org from clients where id='CLX2') k,(select org from cases where id='CX2') kc");
+  ok('選んだ2社とその案件だけ C へ移り、選ばなかった顧客は A のまま', r[0].a==='fc_c'&&r[0].ac==='fc_c'&&r[0].b==='fc_c'&&r[0].bc==='fc_c'&&r[0].k==='fc_a'&&r[0].kc==='fc_a', r);
+  await p.evaluate(()=>localStorage.setItem('aw-org','hq'));
   r=await asB("select public.move_org_all('fc_a','fc_b',true)"); ok('チームの人は移せない', !!(r&&r.err), r);
   ok('移すときにエラーが出ない', !p.errs.length, p.errs);
 
