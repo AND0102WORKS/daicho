@@ -460,6 +460,10 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 .vreqband.mine{background:var(--bg2,#FAFAF7);border-left-color:var(--line)}
 .vreqband .vreqi{display:inline-flex;align-items:center;gap:8px}.vreqband small{color:var(--sub);font-size:12.5px}
 .vreqfrom{background:#FAFAF7;border:1px solid var(--line2,#E6E4DA);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.otteams{display:flex;flex-wrap:wrap;gap:8px}.otteams button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer;color:var(--ink)}.otteams button.on{border:2px solid #2F4F3E;font-weight:700;padding:8px 15px}
+.otamt{font-size:20px;font-weight:700;padding:6px 0;font-variant-numeric:tabular-nums}
+.otsee{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.otsee>div{background:#FAFAF7;border:1px solid var(--line2,#E6E4DA);border-radius:10px;padding:10px 12px;font-size:13.5px}.otsee b{display:block;margin-bottom:3px}
+.otfrom{flex-basis:100%;background:#FAFAF7;border:1px solid var(--line2,#E6E4DA);border-radius:10px;padding:10px 14px;font-size:14px;margin:6px 0}.otfrom small{color:var(--sub);font-size:12.5px}
 .bseg2{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.bseg2 button{flex:1;border:0;background:#fff;padding:8px 6px;font-size:14px;cursor:pointer;color:var(--ink)}
 .bseg2 button.on{background:#2F4F3E;color:#fff;font-weight:600}
 .okline small.plan{margin-left:6px;color:var(--sub);border:1px dashed var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
@@ -766,14 +770,14 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 
 /* ---- 表と JS 項目の対応 ---- */
 const TABLES={
-  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles','st_why'],
-          map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
+  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles','st_why','from_order','from_org'],
+          map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind',fromOrder:'from_order',fromOrg:'from_org'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
   procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at'],
           map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
   lines: {cols:['id','org','case_id','no','name','spec','qty','unit','sell','price','kind','who','memo','cut','src','order_id','cost_qty','cost_unit','budget'],
           map:{case:'case_id',order:'order_id',cqty:'cost_qty',cunit:'cost_unit'}, dates:[], bools:['cut']},
-  orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token'],
-          map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
+  orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token','to_org'],
+          map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id',toOrg:'to_org'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
   vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by'],
           map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole',payBy:'pay_by'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
@@ -2964,11 +2968,11 @@ function orderPanel(c){
       ${ods.map(o=>{const a=orderAmt(o);
         return `<tr><td>${esc(o.no)}</td>
         <td><span class="cl" style="background:${kcol(o.kind)}">${esc(o.kind)}</span></td>
-        <td>${esc(o.who||'業者未定')}</td><td>${o.start?spanLabel({date:o.start,end:o.end}):'—'}</td>
+        <td>${o.toOrg?`<span class="orgdot" style="display:inline-block;margin-right:5px;background:${esc(orgCol(o.toOrg))}"></span>${esc(orgName(o.toOrg))}<small class="tx">チームに頼んだ</small>`:esc(o.who||'業者未定')}</td><td>${o.start?spanLabel({date:o.start,end:o.end}):'—'}</td>
         <td class="r">${yen(a)}</td><td class="r">${orderTaxable(o)?yen(inc(a)):`${yen(a)}<small class="tx">免税・消費税なし</small>`}</td>
         <td><span class="st ${OSTC[o.st]}">${esc(o.st)}</span>${o.st==='下書き'&&a?'<small class="tx" title="まだ業者に出していないので、原価には入っていない。「発注」を押すと入る">予定（原価に入れていない）</small>':''}</td>
-        <td><button class="btn small" data-osheet="${o.id}">発注書</button>
-          ${OSTS.indexOf(o.st)<OSTS.length-1?`<button class="btn small" data-onext="${o.id}" data-ost="${esc(o.st)}">${
+        <td>${o.toOrg?`<span class="note" style="margin:0 6px 0 0">${o.st==='完了'?esc(orgName(o.toOrg))+'が完工にした':esc(orgName(o.toOrg))+'が完工にすると「完了」になる'}</span><button class="btn small" data-otagain="${o.id}" title="頼んだチームの台帳に案件ができているか確かめる。無ければ作る">頼み直す</button>`:`<button class="btn small" data-osheet="${o.id}">発注書</button>`}
+          ${!o.toOrg&&OSTS.indexOf(o.st)<OSTS.length-1?`<button class="btn small" data-onext="${o.id}" data-ost="${esc(o.st)}">${
             o.st==='下書き'?'発注':o.st==='送付済'?'承諾':o.st==='承諾'?'完了':'請求済'}</button>`:''}
           <button class="btn small danger" data-odel="${o.id}">取消</button></td></tr>`;}).join('')}
     </tbody></table></div>`:'';
@@ -3068,6 +3072,7 @@ function askOrder(cid,who0,pid0){
   const f0=P(pick);
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="dlg"><h4>発注を作る</h4>
+    ${teamCan(c)?`<div class="bseg2" id="oqMode" style="margin:0 0 12px"><button type="button" class="on">業者に発注</button><button type="button" id="oqTeam">ほかのチームに頼む</button></div>`:''}
     <p class="note" style="margin:0 0 10px">${esc(c.prop||'現場')}　${ids.length}行
       ${yen(amt)}（税抜）／税込 ${yen(Math.round(amt*1.1))}${(z=>z.bs?`　／　実行予算の残り <b style="color:${z.bs-z.as<0?'var(--warn)':'var(--ok)'}">${yen(z.bs-z.as)}</b>（この発注の分は入っている）`:'')(zanCalc(c.id))}</p>
     <div class="fg">
@@ -3091,6 +3096,7 @@ function askOrder(cid,who0,pid0){
       <button class="btn small primary" id="askYes">発注を作る</button></div></div>`;
   document.body.appendChild(el);
   el.querySelector('#askNo').onclick=()=>el.remove();
+  if(el.querySelector('#oqTeam'))el.querySelector('#oqTeam').onclick=()=>{ el.remove(); askTeamOrder(cid,ids,{kind:f0.kind,start:f0.start,end:f0.end}); };
   /* 工程を選び直したら、業者・区分・期間をその工程の値に差し替える */
   el.querySelector('#oqProc').onchange=ev=>{
     const p=DB.procs.find(x=>x.id===ev.target.value), v=P(p);
@@ -3115,6 +3121,60 @@ function askOrder(cid,who0,pid0){
     if(f.end&&f.start&&f.end<=f.start)f.end='';
     el.remove(); createOrder(cid,ids,f);};
 }
+/* ---- チームどうしの発注：この案件の明細を、ほかのチームに頼む。頼むと、そのチームの台帳に案件が1件できる。
+   頼む側はふつうの発注（toOrg＝頼んだチーム）で、金額はこの案件の原価に入る。受けたチームが完工にすると、この発注が「完了」になる ---- */
+const teamCan=c=>orgMulti()&&!orgAll()&&c&&!c.fromOrder&&!(DB.cases.indexOf(c)<0);
+const teamTo=o=>o&&o.toOrg?o.toOrg:'';
+function askTeamOrder(cid,ids,f0){
+  const c=DB.cases.find(x=>x.id===cid); if(!c)return;
+  const sel=DB.lines.filter(l=>ids.indexOf(l.id)>=0), amt=Math.round(sel.reduce((a,l)=>a+lineAmt(l),0));
+  const teams=orgList().filter(o=>o.id!==ORG); let to='';
+  const el=document.createElement('div'); el.className='ask';
+  const draw=()=>{ const tn=to?orgName(to):'';
+    el.innerHTML=`<div class="dlg" style="max-width:640px;width:94vw"><h4>発注を作る</h4>
+    <div class="bseg2" style="margin:0 0 12px"><button type="button" id="otVendor">業者に発注</button><button type="button" class="on">ほかのチームに頼む</button></div>
+    <p class="note" style="margin:0 0 10px">${esc(c.prop||'現場')}　${ids.length}行を選んでいる</p>
+    <label class="fl">頼むチーム</label>
+    <div class="otteams">${teams.map(o=>`<button type="button" class="${to===o.id?'on':''}" data-otto="${esc(o.id)}"><span class="orgdot" style="background:${esc(orgCol(o.id))}"></span>${esc(o.name)}</button>`).join('')}</div>
+    <div class="fg" style="margin-top:10px">
+      <div><label class="fl">発注額（税抜）<span class="note" style="margin:0">選んだ行の原価の合計</span></label><div class="otamt">${yen(amt)}</div></div>
+      <div><label class="fl">職種</label><select id="otKind">${opts(PKINDS,f0.kind)}</select></div>
+      <div><label class="fl">着工日</label><input type="date" id="otS" value="${f0.start||''}"></div>
+      <div><label class="fl">完工日</label><input type="date" id="otE" value="${f0.end||''}"></div></div>
+    <label class="fl" style="margin-top:10px">${tn?esc(tn)+'に':'頼むチームに'}見える内容</label>
+    <div class="tw"><table><thead><tr><th>名称</th><th class="r">数量</th><th>単位</th><th class="r">単価</th></tr></thead><tbody>
+      ${sel.map(l=>`<tr><td>${esc(l.name)}${l.spec?`<small class="tx">${esc(l.spec)}</small>`:''}</td><td class="r">${l.costQty!=null&&l.costQty!==''?l.costQty:l.qty}</td><td>${esc(l.costUnit||l.unit||'')}</td><td class="r">${yen(+l.price||0)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="otsee"><div><b>見えるもの</b>物件名・住所・鍵情報、上の名称・数量・単位・単価、発注額、工期</div><div><b>見えないもの</b>顧客の名前、顧客への販売価格、ほかの行</div></div>
+    ${amt?'':'<p class="note" style="color:var(--warn);margin:8px 0 0">発注額が 0円。先に、選んだ行の原価（単価）を入れてください。</p>'}
+    <p class="note" style="margin:10px 0 0">頼むと、${tn?esc(tn):'そのチーム'}の台帳に案件が1件できます。${tn?esc(tn):'そのチーム'}が工程を組み、業者に発注します。この案件の原価には ${yen(amt)} が入ります。</p>
+    <div class="askbtn" style="margin-top:14px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes"${to&&amt?'':' disabled'}>${tn?esc(tn)+'に頼む':'チームを選ぶ'}</button></div></div>`; };
+  let keep={};
+  el.addEventListener('click',e=>{
+    const b=e.target.closest('[data-otto]'); if(b){ keep={k:el.querySelector('#otKind').value,s:el.querySelector('#otS').value,e:el.querySelector('#otE').value}; f0.kind=keep.k; f0.start=keep.s; f0.end=keep.e; to=b.dataset.otto; draw(); return; }
+    if(e.target.id==='askNo'){ el.remove(); return; }
+    if(e.target.id==='otVendor'){ el.remove(); askOrder(cid); return; }
+    if(e.target.id!=='askYes'||!to)return;
+    const f={kind:el.querySelector('#otKind').value,start:el.querySelector('#otS').value,end:el.querySelector('#otE').value};
+    if(!f.start){ toast('着工日を入れてください'); return; }
+    if(f.end&&f.end<f.start){ toast('完工日が着工日より前になっている'); return; }
+    e.target.disabled=true; el.remove(); createTeamOrder(cid,ids,to,f); });
+  draw(); document.body.appendChild(el);
+}
+async function createTeamOrder(cid,ids,to,f){
+  const c=DB.cases.find(x=>x.id===cid), tn=orgName(to); snap();
+  const n0=DB.orders.length;
+  await createOrder(cid,ids,{who:tn,kind:f.kind,start:f.start,end:f.end&&f.end>f.start?f.end:'',due:'',naiyo:DB.lines.filter(l=>ids.indexOf(l.id)>=0).map(l=>l.name).join('、'),memo:'',proc:''},true);
+  const o=DB.orders[DB.orders.length-1]; if(DB.orders.length===n0||!o)return;
+  o.toOrg=to; o.st='送付済'; o.sent=fmtD(new Date()); o.taxable=true; markOrdered(o);
+  save(); clearTimeout(dbSaveTimer); await dbSaveNow();
+  if(dbDirty){ toast('保存できなかったので、まだ頼めていない。もう一度保存されてから、発注の表の「頼み直す」を押してください'); render(); return; }
+  const {error}=await sb.rpc('team_order_send',{p_order:o.id});
+  render();
+  if(error){ toast(`${tn}に頼めなかった：${error.message}。発注の表の「頼み直す」を押してください`); return; }
+  toast(`${o.no} を ${tn} に頼んだ。${tn}の台帳に案件ができた`);
+}
+async function teamResend(oid){ const o=DB.orders.find(x=>x.id===oid); if(!o||!o.toOrg)return;
+  const {error}=await sb.rpc('team_order_send',{p_order:o.id}); toast(error?`頼めなかった：${error.message}`:`${orgName(o.toOrg)}の台帳に案件がある（頼んである）`); }
 /* 検査（AW検査）の発注書：金額は載せない。その現場の全体の工事（全部の明細・全部の工程）が分かるもの。検査の工程から作る */
 const inspFree=cid=>procsOf(cid).filter(p=>isInsp(p.kind)&&!p.order&&p.who);
 function askInspOrder(cid,pid){
@@ -3243,6 +3303,7 @@ function unacceptOrder(oid){
 function delOrder(oid){
   const o=DB.orders.find(x=>x.id===oid); if(!o)return;
   /* 取り消しの歯止め：完了報告が出ている発注は取り消せない。送ったあとの発注は、確かめてから */
+  if(o.toOrg&&!confirm(`${o.no} は ${orgName(o.toOrg)} に頼んであります。\nここで取り消しても、${orgName(o.toOrg)}の台帳にできた案件は残ります。取り消したことを ${orgName(o.toOrg)} に伝えてください。\n\n取り消しますか？`))return;
   const pids=DB.procs.filter(p=>p.order===oid).map(p=>p.id), reps=(DB.reports||[]).filter(r=>pids.indexOf(r.proc)>=0);
   if(reps.length||o.st==='完了'||o.st==='請求済'){ toast(`${o.no} は取り消せない：${reps.length?'完了報告が出ている':'状態が「'+o.st+'」になっている'}。取り消すと、報告と支払いの記録が宙に浮く`); return; }
   if(!confirm(o.st==='下書き'?`${o.no}（${o.who||'業者未定'}）を取り消しますか？\n明細は未発注に戻ります。`
@@ -6161,6 +6222,7 @@ function vCase(){
       <span class="stlast">${stLast(c)}<a data-sthist="1">${stHistOpen?'履歴を閉じる':'履歴を見る'}</a></span>
       ${stHistOpen?`<div style="flex-basis:100%">${stHistHtml(c)}</div>`:''}
       <div class="cpsub">${[`<a data-cptab="案件情報" title="案件情報で直す">${c.addr?esc(c.addr):'<span style="color:var(--warn)">住所 未入力</span>'}</a>`,`<a data-cptab="案件情報" title="鍵情報。案件情報で直す">${c.keyInfo?'鍵：'+esc(c.keyInfo):'<span style="color:var(--warn)">鍵情報 未入力</span>'}</a>`,mad.v?esc(mad.v)+(mad.guess?'（推測）':''):'',esc(c.kind||''),c.done?'完了 '+md(c.done):c.plan?'完了予定 '+md(c.plan):''].filter(Boolean).join('　／　')}</div>
+      ${c.fromOrder?`<div class="otfrom"><b><span class="orgdot" style="display:inline-block;margin-right:6px;background:${esc(orgCol(c.fromOrg))}"></span>${esc(orgName(c.fromOrg))}からの発注</b>　発注額 <b>${yen(+c.sales||0)}</b>（税抜）${c.kisan?`　工期 ${md(c.kisan)}${c.want&&c.want!==c.kisan?'〜'+md(c.want):''}`:''}<br><small>依頼元は「${esc(orgName(c.fromOrg))}」。元の顧客の名前と販売価格は出ません。完工にすると、${esc(orgName(c.fromOrg))}の発注が「完了」になります。</small></div>`:''}
       <div class="cptabs">${CPTABS.map(t=>`<button class="${t===cpTab?'on':''}" data-cptab="${t}">${t}${tn[t]?`<i>${tn[t]}</i>`:''}</button>`).join('')}</div></div>`;
   let body='';
   if(cpTab==='概要'){
@@ -6701,7 +6763,7 @@ const vPayLabel=who=>{ const t=vPayTerm(who); return `${t.close>=28?'月末':t.c
 function payItems(){
   const Rp={}; (DB.reports||[]).forEach(r=>{ Rp[r.proc]=r; }); const Iv={}; (DB.invoices||[]).forEach(v=>{ Iv[v.id]=v; });
   const today=fmtD(new Date()), B=byId(), O={}; DB.orders.forEach(o=>{ O[o.id]=o; });
-  return DB.procs.filter(p=>p.who&&(!isStaffJob(p.kind)||(isInsp(p.kind)&&+p.amt>0))).map(p=>{ const r=Rp[p.id], d=(r&&r.done)||p.end||p.date||''; if(!d)return null;
+  return DB.procs.filter(p=>p.who&&!(O[p.order]&&O[p.order].toOrg)&&(!isStaffJob(p.kind)||(isInsp(p.kind)&&+p.amt>0))).map(p=>{ const r=Rp[p.id], d=(r&&r.done)||p.end||p.date||''; if(!d)return null;
     const amt=r&&r.st==='承認'?(+r.base||0)+(+r.extra||0):(+p.amt||0); if(!amt&&!r)return null;
     const iv=r&&r.invoiceId?Iv[r.invoiceId]:null, m=iv?iv.month:closeMonthOf(d,vPayTerm(p.who).close), due=vPayDue(p.who,m);
     const st=iv?(iv.st==='支払済'?'use':(due&&due<today?'late':'wait')):(r&&r.st==='承認'?'doc':(r&&r.st==='報告済'?'chk':'non'));
@@ -7804,6 +7866,7 @@ document.addEventListener('click',e=>{
   const mks=e.target.closest('[data-mkstmt]'); if(mks){makeStatement(mks.dataset.mkstmt);return;}
   if(e.target.closest('.omemo')){oMemoOpen=!oMemoOpen; render(); return;}
   const onx=e.target.closest('[data-onext]'); if(onx){nextOrderSt(onx.dataset.onext,onx.dataset.ost);return;}
+  const ota=e.target.closest('[data-otagain]'); if(ota){teamResend(ota.dataset.otagain);return;}
   const odl=e.target.closest('[data-odel]'); if(odl){delOrder(odl.dataset.odel);return;}
   const pc=e.target.closest('[data-pc]'); if(pc){pCase=pc.dataset.pc;pShift=0;selProc=null;pendStart=null;render();return;}
   if(e.target.id==='pHide'){pHide=!pHide;render();return;}
