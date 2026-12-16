@@ -461,6 +461,7 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 .pcw table.bd thead th.nm,.pcw table.bd tbody th.nm,.avwrap table.bd tbody th.nm{width:456px}
 .pcw table.bd thead th.nm{text-align:left;padding:5px 8px;vertical-align:middle}
 .pmon{display:flex;align-items:center;gap:6px}
+.okline small.plan{margin-left:6px;color:var(--sub);border:1px dashed var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
 .okline{display:inline-flex;gap:16px;align-items:baseline;font-size:13.5px;color:var(--sub);white-space:nowrap}.okline b{font-size:17px;color:var(--ink);margin-left:4px;font-variant-numeric:tabular-nums}.okline small{font-size:12px;margin-left:3px}
 .kneedh{font-size:13.5px;margin-right:4px;white-space:nowrap}
 .kneed .kk{background:var(--card);border:1.5px solid var(--line);color:var(--ink)}.kneed .kk:hover{border-color:var(--ink)}.kneed .kk.kko{border-style:dashed;color:var(--sub)}
@@ -870,6 +871,18 @@ async function offDecide(who,month,ok){
   const f=days.join(','); if(f)kvSaved.off[k]=f; else delete kvSaved.off[k];
   return true;
 }
+/* ---- 金額（案件ごとの売上・原価・粗利）はデータベースが計算する（case_money）。画面はその数字を出すだけ ----
+   MONEY[案件id]={s:売上（税抜・追加受注こみ）, c:原価, m:うち材料・経費, p:下書きの発注書の分（予定。原価に入れない）}。保存のあと・ほかの人が直したあとに読み直す。
+   まだ保存していない新しい案件（DB に行が無い）と、case_money の無い古い DB だけ、画面の側で同じ決まりで計算する */
+let MONEY=null, moneyTimer=null;
+async function moneyLoad(){
+  if(!sb)return false;
+  try{ const rows=await fetchAll('case_money','id,org,sales,cost,cost_mat,cost_plan'), m={};
+    rows.forEach(r=>{ if(orgOk('cases',r))m[r.id]={s:+r.sales||0,c:+r.cost||0,m:+r.cost_mat||0,p:+r.cost_plan||0}; });
+    const ch=JSON.stringify(m)!==JSON.stringify(MONEY); MONEY=m; return ch;
+  }catch(e){ alog('money',(e&&e.message)||e); return false; }
+}
+function moneySoon(){ clearTimeout(moneyTimer); moneyTimer=setTimeout(async()=>{ if(dbBusy||dbDirty){ moneySoon(); return; } if(await moneyLoad())renderIdle(); },200); }
 async function dbLoad(){
   const [cases,procs,lines,orders,vendors,clients,prices,recv,paid,off,settings,reports,invoices,bills,afters,mats]=await Promise.all([
     fetchAll('cases'),fetchAll('procs'),fetchAll('lines'),fetchAll('orders'),fetchAll('vendors'),fetchAll('clients'),fetchAll('prices'),
@@ -912,6 +925,7 @@ async function dbLoad(){
   if(typeof undoStack!=='undefined')undoStack.length=0; remoteLog.length=0;   /* 読み直す前の控えに戻すと、その間の他の人の変更を消してしまう */
   senRefresh(); if(typeof stApply==='function')stApply(); if(typeof kApply==='function')kApply();
   M.kensa=(DB.vendors.find(v=>isInsp(v.defKind))||{}).name||'';
+  await moneyLoad();
   dbState='読み込んだ '+new Date().toTimeString().slice(0,5);
   alog('load','cases='+DB.cases.length+' procs='+DB.procs.length+' lines='+DB.lines.length+' orders='+DB.orders.length);
 }
@@ -971,7 +985,7 @@ async function dbSaveNow(){
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
     if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts;}
-    dbState='保存した '+new Date().toTimeString().slice(0,5);
+    dbState='保存した '+new Date().toTimeString().slice(0,5); moneySoon();
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);
     const em=String((e&&e.message)||e);
@@ -1010,6 +1024,7 @@ function dbSubscribe(){
   Object.keys(COLS).forEach(t=>{
     rtChan.on('postgres_changes',{event:'*',schema:'public',table:t},payload=>{
       const arr=DB[t]||[];
+      if(t==='cases'||t==='procs'||t==='mats'||t==='orders')moneySoon();   /* 金額に関わる行が変わったら、DB の計算を読み直す */
       if(payload.eventType==='DELETE'){ const id=payload.old&&payload.old.id; if(!id)return; const dk=t+':'+id;
         const mine=ownDel[dk]&&Date.now()-ownDel[dk]<60000; delete ownDel[dk];
         const i=arr.findIndex(r=>r.id===id);
@@ -1072,6 +1087,7 @@ async function dbResync(why){
         if((cur[k]||'')===(kvSaved.off[k]||'')&&(cur[k]||'')!==rv){ (DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).map(Number); if(rv)kvSaved.off[k]=rv; else delete kvSaved.off[k]; n++; } });
       if(JSON.stringify(DB.offx)!==was)n++; }catch(e){}
     alog('resync',why+' '+n);
+    if(await moneyLoad())n++;
     if(n){ senRefresh(); renderIdle(); }
   }catch(e){ alog('resync ERR',(e&&e.message)||e); }
   finally{ resyncBusy=false; }
@@ -1241,7 +1257,9 @@ const matsOf=cid=>(DB.mats||[]).filter(m=>m.case===cid);
 const matBud=m=>Math.round((+m.qty||0)*(+m.budget||0));
 const matAmt=m=>m.bought?Math.round((+m.qty||0)*(+m.price||0)):0;
 const matSee=m=>m.bought?matAmt(m):matBud(m);   /* 見込み：注文済みは実際の額、まだなら予定の額 */
-const matCost=cid=>matsOf(cid).reduce((a,m)=>a+matAmt(m),0);
+/* 案件の売上・原価・粗利は、データベースが計算した数字（MONEY＝case_money）を出す。画面で計算するのは、まだ保存していない新しい案件だけ（決まりは同じ） */
+const moneyOf=id=>(typeof MONEY!=='undefined'&&MONEY&&MONEY[id])||null;
+const matCost=cid=>{ const z=moneyOf(cid); return z?z.m:matsOf(cid).reduce((a,m)=>a+matAmt(m),0); };
 /* 材料の単価の呼び出し：前に買ったことのある品名（いちばん新しい注文の単価・買う先・単位）→ 無ければ単価表の原価 */
 const matKey=x=>String(x||'').normalize('NFKC').replace(/[\s　]/g,'').toLowerCase();
 function matRecall(name,skipId){
@@ -1255,9 +1273,12 @@ function matRecall(name,skipId){
 const matSweep=()=>{ const ls=new Set((DB.lines||[]).map(l=>l.id)), cs=new Set(DB.cases.map(c=>c.id)); DB.mats=(DB.mats||[]).filter(m=>cs.has(m.case)&&(!m.line||ls.has(m.line))); };
 /* 案件No：通販の注文画面（Amazon ビジネスの「発注番号」、モノタロウの「参照番号」など）に入れる番号。案件の id の数字から作る */
 const caseCode=c=>{ const m=/^[A-Z]+(\d+)/.exec(String((c&&c.id)||'')); return m?'AW-'+m[1]:''; };
-const procCost=id=>procsOf(id).reduce((a,p)=>a+(+p.amt||0),0);   /* 発注（業者へ）の分だけ */
+/* 下書きの発注書（まだ業者に出していない）に付いた工程。その発注金額は原価に数えず「予定」に出す。業者に出した（送付済）ときから原価。発注書の無い工程の金額は原価に数える */
+const isDraftProc=p=>!!(p&&p.order)&&((DB.orders||[]).find(o=>o.id===p.order)||{}).st==='下書き';
+const procCost=id=>{ const z=moneyOf(id); return z?z.c-z.m:procsOf(id).reduce((a,p)=>a+(isDraftProc(p)?0:(+p.amt||0)),0); };
+const planCost=id=>{ const z=moneyOf(id); return z?z.p:procsOf(id).reduce((a,p)=>a+(isDraftProc(p)?(+p.amt||0):0),0); };   /* 発注（業者へ）の分だけ */
 const costOf=id=>procCost(id)+matCost(id);
-const salesEx=c=>(+c.sales||0)+(+c.add||0);
+const salesEx=c=>{ const z=c&&c.id?moneyOf(c.id):null; return z?z.s:(+c.sales||0)+(+c.add||0); };
 const salesOf=c=>inc(salesEx(c));
 const grossOf=c=>salesEx(c)-costOf(c.id);
 /* 税抜を大きく、税込を小さく */
@@ -1267,7 +1288,7 @@ const vendorTaxable=nm=>{ const v=(DB.vendors||[]).find(x=>x.name===nm); return 
 const orderTaxable=o=>!o||o.taxable!==false;
 const taxed=(v,taxable)=>taxable?inc(v):Math.round(+v||0);
 /* 原価の税込：工程ごとに発注先の課税区分で足す */
-const costIncOf=id=>procsOf(id).reduce((a,p)=>a+taxed(p.amt,vendorTaxable(p.who)),0)+inc(matCost(id));
+const costIncOf=id=>procsOf(id).reduce((a,p)=>a+(isDraftProc(p)?0:taxed(p.amt,vendorTaxable(p.who))),0)+inc(matCost(id));
 const planOf=c=>c.done||c.plan||'';
 /* 案件の並び替え。起算日・完了希望日は空欄を後ろに回す */
 const SORTS=['起算日が近い順','完了希望日が近い順','完了予定が近い順','受注が古い順','新しい順'];
@@ -1756,6 +1777,8 @@ function issues(){
       if(c.live&&String(p.ask||'').startsWith('辞退')&&!p.who) out.push({k:'打診を断られた',c:c.id,t:`${c.prop}`,d:`${p.ask.slice(3)} さんは ${p.date?md(p.date)+' の':''}${p.kind}の都合が悪い。別の人に打診する`});
       if(p.who&&!p.date) out.push({k:'予定日なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}に予定日が入っていない`});
       if(p.who&&!p.amt&&!isStaffJob(p.kind)) out.push({k:'金額なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}に発注金額が入っていない`});
+      if(c.live&&p.who&&+p.amt>0&&!p.order&&!isStaffJob(p.kind)) out.push({k:'発注書なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}（${yen(p.amt)}）に発注書が無い。依頼するときは発注書を作る`});
+      if(isDraftProc(p)&&p.date&&p.date<fmtD(new Date())){ const o=DB.orders.find(x=>x.id===p.order); out.push({k:'まだ出していない発注',c:c.id,t:`${c.prop}`,d:`発注書 ${o?o.no:''}（${p.who||'業者未定'}・${yen(p.amt)}）が下書きのまま、着工日 ${md(p.date)} を過ぎた。原価に入っていない。業者に出したら「発注」を押す`}); }
     });
     const k=ps.filter(p=>isSeko(p.kind)&&p.date), s=ps.filter(p=>p.kind===KK.clean&&p.date);
     const v=ps.filter(p=>isInsp(p.kind)&&p.date);
@@ -2808,7 +2831,7 @@ function orderPanel(c){
   const ms=matsOf(c.id), kidsOf=id=>ms.filter(m=>m.line===id), orph=ms.filter(m=>!ls.some(l=>l.id===m.line));
   const mBud=ms.reduce((a,m)=>a+matBud(m),0), mAct=ms.reduce((a,m)=>a+matAmt(m),0), mSee=ms.reduce((a,m)=>a+matSee(m),0);
   const Z=zanLast=zanCalc(c.id);
-  const pcost=costOf(c.id), freeCost=Math.round(free.reduce((a,l)=>a+lineAmt(l),0))+(mSee-mAct);   /* まだ注文していない材料は、予定の額で見込みに入れる */
+  const pcost=costOf(c.id), freeCost=Math.round(free.reduce((a,l)=>a+lineAmt(l),0))+(mSee-mAct)+planCost(c.id);   /* まだ注文していない材料は、予定の額で見込みに入れる */
   const emb=tab==='case';   /* 案件ページの中：物件名は上に出ているので繰り返さない。住所・鍵が未入力のときだけ欄を出す */
   const head=emb?'':`<div class="card ohead">
     <div class="bar" style="margin:0;gap:8px">
@@ -2912,7 +2935,7 @@ function orderPanel(c){
       const kc=M==='見積'?ls.reduce((a,l)=>a+lineBud(l),0)+mBud:Math.round(cost)+mSee, kp=sellSum-kc;
       const kpi=`<span class="sumk" id="sumK"><small>販売</small><b title="税込 ${yen(inc(sellSum))}">${sellSum?yen(sellSum):'—'}</b><small>${M==='見積'?'予定原価':'原価'}</small><b>${kc?yen(kc):'—'}</b><small>粗利</small><b style="color:${kp<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(kp)):'—'}</b>${sellSum?`<small style="margin-left:4px">${Math.round(kp/sellSum*1000)/10}%</small>`:''}</span>`;
       const lab=`<td colspan="5" class="lab">合計（税抜）　${ls.length}行${kpi}${ms.length?`<small class="mbk" title="材料・経費の子明細 ${ms.length}行。予定の合計 ${yen(mBud)}／注文済みの合計 ${yen(mAct)}。注文済みの分が、案件の原価（案件台帳・月次）に入る">うち材料・経費 予定 ${yen(mBud)}・注文済 ${yen(mAct)}</small>`:''}${nosales?`<small class="w" title="請求・月次・案件台帳の売上は「受注金額」を使う。明細の販売の合計は自動では入らない">受注金額が未入力（このままだと請求は ¥0）</small><button class="btn small" data-won="${c.id}" style="margin-left:8px">受注を確定する</button>`:''}${diff?`<small class="w" title="受注金額 ${yen(c.sales)}${+c.add?`＋追加受注 ${yen(c.add)}`:''} と、明細の販売の合計 ${yen(sellSum)} がちがう。請求・月次は受注金額のほうを使う。選ぶまで受注金額は変わらない">明細の合計と受注金額が ${yen(Math.abs(diff))} ちがう</small><button class="btn small" data-wonfix="${c.id}" style="margin-left:8px" title="金額の入れ間違い・値引きの直し。受注金額を ${yen(Math.round(sellSum)-(+c.add||0))} にする">受注金額を直す</button>${diff>0?`<button class="btn small" data-wonadd="${c.id}" style="margin-left:6px" title="あとから工事が増えた。受注金額 ${yen(c.sales)} はそのまま、追加受注に ${yen(diff)} を足す">追加受注にする</button>`:''}`:''}${
-        sb_&&caseP!==rowP?`<small class="cprof" title="${sales?'売上':'明細の販売計'} ${yen(sb_)} −（発注済みの原価 ${yen(pcost)} ＋ 未発注の明細の原価 ${yen(freeCost)}）">案件の粗利（見込み） <b style="color:${caseP<0?'var(--warn)':'var(--ok)'}">${yen(caseP)}</b> ${Math.round(caseP/sb_*1000)/10}%</small>`:''}</td>`;
+        sb_&&caseP!==rowP?`<small class="cprof" title="${sales?'売上':'明細の販売計'} ${yen(sb_)} −（発注済みの原価 ${yen(pcost)} ＋ 未発注の明細・下書きの発注書の原価 ${yen(freeCost)}）">案件の粗利（見込み） <b style="color:${caseP<0?'var(--warn)':'var(--ok)'}">${yen(caseP)}</b> ${Math.round(caseP/sb_*1000)/10}%</small>`:''}</td>`;
       if(M==='発注'){ const bs=ls.reduce((a,l)=>a+lineBud(l),0)+mBud, as=Math.round(cost)+mAct;
         return `<tr class="sumrow">${lab}<td class="gs" colspan="2"></td><td class="r gs" title="実行予算の合計">${bs?yen(bs):'—'}</td><td class="gc" colspan="3"></td><td class="r gc" title="実際原価の合計">${as?yen(as):'—'}</td><td class="r gp" style="color:${bs-as<0?'var(--warn)':'var(--ok)'}" title="実行予算 − 実際原価">${bs||as?yen(bs-as):'—'}</td><td class="r gp" style="color:${rowP<0?'var(--warn)':'var(--ok)'}">${sellSum?yen(Math.round(rowP)):'—'}</td><td colspan="2"></td></tr>`; }
       const bsum=kc;
@@ -2941,7 +2964,7 @@ function orderPanel(c){
         <td><span class="cl" style="background:${kcol(o.kind)}">${esc(o.kind)}</span></td>
         <td>${esc(o.who||'業者未定')}</td><td>${o.start?spanLabel({date:o.start,end:o.end}):'—'}</td>
         <td class="r">${yen(a)}</td><td class="r">${orderTaxable(o)?yen(inc(a)):`${yen(a)}<small class="tx">免税・消費税なし</small>`}</td>
-        <td><span class="st ${OSTC[o.st]}">${esc(o.st)}</span></td>
+        <td><span class="st ${OSTC[o.st]}">${esc(o.st)}</span>${o.st==='下書き'&&a?'<small class="tx" title="まだ業者に出していないので、原価には入っていない。「発注」を押すと入る">予定（原価に入れていない）</small>':''}</td>
         <td><button class="btn small" data-osheet="${o.id}">発注書</button>
           ${OSTS.indexOf(o.st)<OSTS.length-1?`<button class="btn small" data-onext="${o.id}" data-ost="${esc(o.st)}">${
             o.st==='下書き'?'発注':o.st==='送付済'?'承諾':o.st==='承諾'?'完了':'請求済'}</button>`:''}
@@ -3157,11 +3180,40 @@ function nextOrderSt(oid,seen){
   const o=DB.orders.find(x=>x.id===oid); if(!o)return;
   if(seen&&o.st!==seen){ render(); toast(`${o.no} は「${o.st}」に変わっていた。画面を更新したので、もう一度確かめてから押してください`); return; }
   const i=OSTS.indexOf(o.st); if(i<0||i>=OSTS.length-1)return;
+  if(OSTS[i+1]==='完了'&&!arguments[2]){ const ps=DB.procs.filter(p=>p.order===oid&&!(DB.reports||[]).some(r=>r.proc===p.id)); if(ps.length){ askDoneBy(o,ps,seen); return; } }
   snap(); o.st=OSTS[i+1];
   if(o.st==='送付済') o.sent=fmtD(new Date());
   markOrdered(o);
   save(); render(); toast(`${o.no} を ${o.st} にした`, undo);
   if(o.st==='送付済')tellVendor(o);
+}
+/* 業者から完了報告が来ない発注（アプリを使わない業者・電話で確かめた）を、社内の人が「完了」にする：
+   終わったことを確かめた人・完了日・追加金額を入れる。承認済みの完了報告と同じに扱い、支払の一覧・支払明細書に流れる */
+function askDoneBy(o,ps,seen){
+  const el=document.createElement('div'); el.className='ask'; const me=(ME&&ME.name)||'', base=orderAmt(o);
+  el.innerHTML=`<div class="dlg" style="max-width:460px"><h4>工事が終わったことを確かめましたか　${esc(o.no||'')}</h4>
+    <p class="note" style="margin:0 0 10px">${esc(o.who||'業者未定')}　${esc(o.kind||'')}　発注金額 ${yen(base)}（税抜）<br>業者からの完了報告がまだ無い発注です。ここで入れると、社内で確かめた完了として、支払に回ります。</p>
+    <div class="fg">
+      <div><label class="fl">完了日</label><input type="date" id="dbDate" value="${fmtD(new Date())}"></div>
+      <div><label class="fl">確かめた人</label><input type="text" id="dbWho" value="${esc(me)}"></div>
+      <div><label class="fl">追加金額（税抜。無ければ 0）</label><input type="number" id="dbExtra" value="0" step="100"></div>
+      <div><label class="fl">追加の理由</label><input type="text" id="dbNote" value=""></div>
+    </div>
+    <div class="askbtn" style="margin-top:14px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="dbYes">完了にする</button></div></div>`;
+  document.body.appendChild(el);
+  el.querySelector('#askNo').onclick=()=>el.remove();
+  el.querySelector('#dbYes').onclick=()=>{
+    const d=el.querySelector('#dbDate').value, who=el.querySelector('#dbWho').value.trim(), ex=Math.round(+el.querySelector('#dbExtra').value||0), note=el.querySelector('#dbNote').value.trim();
+    if(!d){ toast('完了日を入れる'); return; } if(!who){ toast('確かめた人を入れる'); return; } if(ex&&!note){ toast('追加金額の理由を入れる'); return; }
+    el.remove(); nextOrderSt(o.id,seen,true);
+    if(o.st!=='完了')return;
+    ps.forEach((p,ix)=>{ if((DB.reports||[]).some(r=>r.proc===p.id))return;
+      (DB.reports=DB.reports||[]).push({id:'R'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),org:p.org||o.org,proc:p.id,case:p.case,who:p.who||o.who||'',done:d,
+        note:`社内で確かめた完了（${who}）`,base:ix===0?base:0,extra:ix===0?ex:0,extraNote:ix===0?note:'',photos:[],st:'承認',reply:'',approvedAt:new Date().toISOString(),invoiceId:''});
+      p.prog='完了'; });
+    syncOrderAmt(o.id); save(); render();
+    toast(`${o.no} を完了にした（${who} が確かめた${ex?`・追加 ${yen(ex)} を発注金額に足した`:''}）。支払の一覧に出る`);
+  };
 }
 /* 発注したら、業者に知らせる（携帯の通知・メール）。どちらも届かない業者は、リンクをコピーして知らせるよう案内する */
 const vReach=v=>{ const n=v&&v.id?((DB.pushN||{})[v.id]||0):0; return {n,mail:!!(v&&v.email)}; };
@@ -4233,7 +4285,7 @@ function procPanel(c){
         <span class="grow"></span>
         <span class="okline" title="金額は税抜">
           <span title="税込 ${yen(inc(sales))}">売上<b>${yen(sales)}</b></span>
-          <span title="発注済みの工程と注文済みの材料・経費（月次と同じ）。税込 ${yen(costIncOf(c.id))}">原価（発注済み）<b>${yen(cost)}</b></span>
+          <span title="発注済みの工程と注文済みの材料・経費（月次と同じ）。税込 ${yen(costIncOf(c.id))}">原価（発注済み）<b>${yen(cost)}</b>${planCost(c.id)?`<small class="plan" title="下書きの発注書の分。業者に出すと原価に入る">予定 ${yen(planCost(c.id))}</small>`:''}</span>
           <span title="税込 ${yen(inc(sales)-costIncOf(c.id))}">粗利<b>${yen(sales-cost)}</b><small>${sales?((sales-cost)/sales*100).toFixed(0)+'%':''}</small></span>
           ${c.done?`<span>完工<b>${md(c.done)}</b></span>`:''}</span></div>
       ${siteInfo(c)}
@@ -5998,7 +6050,7 @@ function vCase(){
   if(CPTABS.indexOf(cpTab)<0)cpTab='概要';
   const ps=procsOf(c.id).slice().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')), ls=linesOf(c.id), ods=ordersOf(c.id);
   const sales=salesEx(c), cost=costOf(c.id), costI=costIncOf(c.id);
-  const sellSum=ls.reduce((a,l)=>a+lineSell(l),0), freeCost=Math.round(ls.filter(l=>!l.order).reduce((a,l)=>a+lineAmt(l),0));
+  const sellSum=ls.reduce((a,l)=>a+lineSell(l),0), planC=planCost(c.id), freeCost=Math.round(ls.filter(l=>!l.order).reduce((a,l)=>a+lineAmt(l),0))+planC;
   const ph=loadCasePhotos(c.id), phN={}; (ph||[]).forEach(r=>{ phN[r.cat]=(phN[r.cat]||0)+1; });
   const phByProc={}; (ph||[]).forEach(r=>{ if(r.proc_id)phByProc[r.proc_id]=(phByProc[r.proc_id]||0)+1; });
   const reps=(DB.reports||[]).filter(r=>r.case===c.id);
@@ -6030,7 +6082,7 @@ function vCase(){
     </tbody></table></div>`:'<p class="note">工程がまだ無い。「工程を組む」から足す。</p>'}</div>`;
     body=`<div class="cpgrid4">
         <div class="card"><small>売上（税抜）</small><b>${yen(sb_)}</b><small>${sales?'税込 '+yen(inc(sales)):'明細の販売計（売上は未入力）'}</small></div>
-        <div class="card"><small>原価（発注済み${freeCost?'＋見込み':''}）</small><b>${yen(ct)}</b><small>発注済み ${yen(cost)}${freeCost?'　未発注の明細 '+yen(freeCost):''}</small></div>
+        <div class="card"><small>原価（発注済み${freeCost?'＋見込み':''}）</small><b>${yen(ct)}</b><small>発注済み ${yen(cost)}${freeCost-planC?'　未発注の明細 '+yen(freeCost-planC):''}${planC?'　下書きの発注書（予定） '+yen(planC):''}</small></div>
         <div class="card"><small>粗利${freeCost||!sales?'（見込み）':''}</small><b style="color:${sb_-ct<0?'var(--warn)':'var(--ok)'}">${sb_?yen(sb_-ct):'—'}</b></div>
         <div class="card"><small>粗利率</small><b>${sb_?Math.round((sb_-ct)/sb_*1000)/10+'%':'—'}</b></div></div>
       <div class="card"><h3 class="cph">次にやること</h3>
@@ -7779,11 +7831,12 @@ document.addEventListener('click',e=>{
     if(i2){i2.focus();i2.select();} return;}
   const od=e.target.closest('[data-ord]');
   if(od){const c=DB.cases.find(x=>x.id===od.dataset.ord);
-    if(c){snap();
-      if((c.ord||'未')==='未'){c.ord='済'; if(STATUS.indexOf(c.st)<STATUS.indexOf(SK.ordered)){ c.st=SK.ordered; stMark(c,'発注済みにした'); }}
+    if(c){snap(); let dn=0;
+      if((c.ord||'未')==='未'){c.ord='済'; if(STATUS.indexOf(c.st)<STATUS.indexOf(SK.ordered)){ c.st=SK.ordered; stMark(c,'発注済みにした'); }
+        ordersOf(c.id).filter(o=>o.st==='下書き').forEach(o=>{ o.st='送付済'; o.sent=fmtD(new Date()); dn++; }); }   /* 下書きの発注書も「出した」にする（業者には何も送らない）。ここから原価に入る */
       else c.ord='未';
       save(); render();
-      toast(c.ord==='済'?`${c.prop||'案件'} を発注済にした（工程を組むの一覧から外れる）`:`${c.prop||'案件'} を発注前に戻した`, undo);}
+      toast(c.ord==='済'?`${c.prop||'案件'} を発注済にした（工程を組むの一覧から外れる）${dn?`。下書きの発注書 ${dn}件も発注済みにして、原価に入れた（業者には送っていない）`:''}`:`${c.prop||'案件'} を発注前に戻した`, undo);}
     return;}
   const d2=e.target.closest('[data-done2]');
   if(d2){const c=DB.cases.find(x=>x.id===d2.dataset.done2);
