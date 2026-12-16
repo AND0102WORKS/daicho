@@ -143,13 +143,13 @@ async function offDecide(who,month,ok){
   return true;
 }
 /* ---- 金額（案件ごとの売上・原価・粗利）はデータベースが計算する（case_money）。画面はその数字を出すだけ ----
-   MONEY[案件id]={s:売上（税抜・追加受注こみ）, c:原価, m:うち材料・経費}。保存のあと・ほかの人が直したあとに読み直す。
+   MONEY[案件id]={s:売上（税抜・追加受注こみ）, c:原価, m:うち材料・経費, p:下書きの発注書の分（予定。原価に入れない）}。保存のあと・ほかの人が直したあとに読み直す。
    まだ保存していない新しい案件（DB に行が無い）と、case_money の無い古い DB だけ、画面の側で同じ決まりで計算する */
 let MONEY=null, moneyTimer=null;
 async function moneyLoad(){
   if(!sb)return false;
-  try{ const rows=await fetchAll('case_money','id,org,sales,cost,cost_mat'), m={};
-    rows.forEach(r=>{ if(orgOk('cases',r))m[r.id]={s:+r.sales||0,c:+r.cost||0,m:+r.cost_mat||0}; });
+  try{ const rows=await fetchAll('case_money','id,org,sales,cost,cost_mat,cost_plan'), m={};
+    rows.forEach(r=>{ if(orgOk('cases',r))m[r.id]={s:+r.sales||0,c:+r.cost||0,m:+r.cost_mat||0,p:+r.cost_plan||0}; });
     const ch=JSON.stringify(m)!==JSON.stringify(MONEY); MONEY=m; return ch;
   }catch(e){ alog('money',(e&&e.message)||e); return false; }
 }
@@ -295,7 +295,7 @@ function dbSubscribe(){
   Object.keys(COLS).forEach(t=>{
     rtChan.on('postgres_changes',{event:'*',schema:'public',table:t},payload=>{
       const arr=DB[t]||[];
-      if(t==='cases'||t==='procs'||t==='mats')moneySoon();   /* 金額に関わる行が変わったら、DB の計算を読み直す */
+      if(t==='cases'||t==='procs'||t==='mats'||t==='orders')moneySoon();   /* 金額に関わる行が変わったら、DB の計算を読み直す */
       if(payload.eventType==='DELETE'){ const id=payload.old&&payload.old.id; if(!id)return; const dk=t+':'+id;
         const mine=ownDel[dk]&&Date.now()-ownDel[dk]<60000; delete ownDel[dk];
         const i=arr.findIndex(r=>r.id===id);
