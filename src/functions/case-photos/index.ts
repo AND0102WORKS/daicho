@@ -1,6 +1,7 @@
 // 業者ページ：案件の写真を見る（現地調査など、ほかの人が入れた写真も）。
 // 呼び出しは業者ページのリンク（vendors.token）と工程 id。その業者の工程（打診中も含む）の案件の写真だけ返す。
 //   POST {token, proc}            → 写真の一覧 {photos:[{id,cat,phase,mine}]}
+//   proc の代わりに "M:<案件 id>" ＝ 案件のメンバー（発注していないが、会社が見せることにした業者）として見る
 //   GET  ?t=<token>&p=<proc>&i=<写真 id> → 写真そのもの（画像）
 //   GET  ?t=<token>&p=<proc>&f=<ファイル id> → 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ。一覧は RPC my_case_files
 //   POST {token, proc, del:<写真 id>} → 自分が入れた写真を外す {ok}（完了報告が承認される前だけ。登録と本体をまとめて消す）
@@ -16,8 +17,12 @@ function client(schema: string | null) {
 }
 // その業者の、その工程の案件 id（無ければ null）
 async function caseOf(db: ReturnType<typeof client>["db"], token: string, proc: string) {
-  const { data: v } = await db.from("vendors").select("name,org").eq("token", token).eq("active", true).maybeSingle();
+  const { data: v } = await db.from("vendors").select("id,name,org").eq("token", token).eq("active", true).maybeSingle();
   if (!v) return null;
+  if (proc.startsWith("M:")) {   // 案件のメンバー（見るだけ）："M:<案件 id>"。会社がその案件のメンバーに足した業者だけ
+    const { data: m } = await db.from("case_members").select("case_id").eq("case_id", proc.slice(2)).eq("vendor_id", v.id).maybeSingle();
+    return m ? { case_id: m.case_id as string, name: v.name as string, org: v.org as string } : null;
+  }
   const { data: p } = await db.from("procs").select("case_id").eq("id", proc).eq("who", v.name).maybeSingle();
   return p ? { case_id: p.case_id as string, name: v.name as string, org: v.org as string } : null;
 }

@@ -6033,6 +6033,7 @@ function vCase(){
         ${todos.length?todos.map(t=>`<button class="cptodo ${t.lv}" data-cptab="${t.t}"><span>${esc(t.m)}</span><em>${t.t} →</em></button>`).join('')
           :`<p class="note" style="margin:0">${c.done?'完了しています。':'いま止まっている所はありません。'}</p>`}</div>
       ${procT}
+      ${caseMemberPanel(c,ps)}
       <div class="card"><h3 class="cph">ステータスの履歴</h3>${stHistHtml(c).replace(/<h4>[^<]*<\/h4>/,'')}</div>
       <div class="card"><h3 class="cph">日付</h3><div class="cpkvs">${kv('起算日（次回入居）',md(c.kisan))}${kv('完了希望日（依頼元）',md(c.want))}${kv('完了予定日（弊社）',md(c.plan))}${kv('完了日',md(c.done))}${kv('請求月',c.bill?mlabel(c.bill):'')}</div>
         ${c.memo?`<p class="note" style="margin:8px 0 0">${esc(c.memo)}</p>`:''}</div>`;
@@ -6212,6 +6213,32 @@ function loadCaseFiles(cid,force){
   CASEFL[cid]={at:Date.now(),busy:true,rows:h&&h.rows};
   sb.rpc('case_files',{p_case:cid}).then(({data,error})=>{ CASEFL[cid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='case'&&cpCase===cid&&cpTab==='ファイル')renderIdle(); });
   return h&&h.rows;
+}
+/* 案件のメンバー（見るだけ）：発注していない業者にも、業者ページで案件の詳細・写真・「業者に見せる」ファイルを見せる。鍵情報と金額は出さない */
+const CASEMEM={};
+function loadCaseMembers(cid,force){
+  const h=CASEMEM[cid]; if(!sb||(!force&&h&&(h.busy||Date.now()-h.at<60000)))return h&&h.rows;
+  CASEMEM[cid]={at:Date.now(),busy:true,rows:h&&h.rows};
+  sb.rpc('staff_case_members',{p_case:cid}).then(({data,error})=>{ CASEMEM[cid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='case'&&cpCase===cid&&cpTab==='概要')renderIdle(); },()=>{ CASEMEM[cid]={at:Date.now(),rows:null}; });
+  return h&&h.rows;
+}
+function caseMemberPanel(c,ps){
+  const rows=loadCaseMembers(c.id), ro=!ME||ME.role==='viewer', vs=DB.vendors||[];
+  const byProc=[...new Set(ps.map(p=>p.who).filter(Boolean))].filter(n=>vs.some(v=>v.name===n));
+  const mem=(rows||[]).filter(m=>byProc.indexOf(m.name)<0);
+  const cand=vs.filter(v=>v.active!==false&&v.id&&byProc.indexOf(v.name)<0&&!mem.some(m=>m.vendor_id===v.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ja'));
+  const pst=n=>{ const xs=ps.filter(p=>p.who===n); return xs.map(p=>p.kind+(p.ask==='打診中'?'・打診中':'')).join('、'); };
+  return `<div class="card"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">この現場を見られる業者</h3>
+      <span class="note" style="margin:0">業者ページで、住所・作業の内容・写真・「業者に見せる」ファイルを見られる（鍵情報と金額は出ない）</span></div>
+    ${byProc.length||mem.length?`<div class="tw"><table><thead><tr><th>業者</th><th>見られる理由</th><th>足した日</th><th></th></tr></thead><tbody>
+      ${byProc.map(n=>`<tr><td>${esc(n)}</td><td><span class="note" style="margin:0">工程あり（${esc(pst(n))}）</span></td><td>—</td><td></td></tr>`).join('')}
+      ${mem.map(m=>`<tr data-cmrow="${esc(m.vendor_id)}"><td>${esc(m.name||'（業者の登録なし）')}</td><td>メンバーに足した（見るだけ）${m.who?`<small class="tx">${esc(m.who)} さん</small>`:''}</td><td>${m.at?md(String(m.at).slice(0,10)):'—'}</td>
+        <td style="width:80px">${ro?'':`<button class="btn small" data-cmdel="${esc(m.vendor_id)}">外す</button>`}</td></tr>`).join('')}
+    </tbody></table></div>`:'<p class="note">まだ、この現場を見られる業者はいない。</p>'}
+    ${rows===null?'<p class="note" style="color:var(--warn)">メンバーを読み込めなかった。もう一度開き直してください。</p>':''}
+    ${ro?'':`<div class="bar" style="margin:8px 0 0"><select id="cmSel" style="min-width:220px"><option value="">業者を選ぶ…</option>${cand.map(v=>`<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('')}</select>
+      <button class="btn small primary" data-cmadd="${esc(c.id)}">＋ メンバーに足す</button>
+      <span class="note" style="margin:0 0 0 8px">発注していない業者にも、現場の様子を見せたいときに使う</span></div>`}</div>`;
 }
 function caseFilePanel(c){
   const rows=loadCaseFiles(c.id), ro=!ME||ME.role==='viewer';
@@ -7552,6 +7579,10 @@ document.addEventListener('click',e=>{
   const phc=e.target.closest('[data-phcat]'); if(phc){ const [cid,k]=phc.dataset.phcat.split('|'); showCasePhotos(cid,k); return; }
   const pht=e.target.closest('[data-phtab]'); if(pht&&PHV){ showCasePhotos(PHV.cid,pht.dataset.phtab); return; }
   const phz=e.target.closest('[data-phzip]'); if(phz){ zipCasePhotos(phz.dataset.phzip); return; }
+  { const ca=e.target.closest('[data-cmadd]'); if(ca&&sb){ const cid=ca.dataset.cmadd, sel=document.getElementById('cmSel'), vid=sel&&sel.value; if(!vid){ toast('足す業者を選んでください'); return; }
+      sb.rpc('staff_set_case_member',{p_case:cid,p_vendor:vid,p_on:true}).then(({data,error})=>{ toast(data&&!error?'メンバーに足した（業者ページの「見るだけ」に出る）':'足せなかった'); loadCaseMembers(cid,true); }); return; }
+    const cm=e.target.closest('[data-cmdel]'); if(cm&&sb){ const cid=cpCase; if(!confirm('この業者をメンバーから外しますか？（業者ページで、この現場が見えなくなります）'))return;
+      sb.rpc('staff_set_case_member',{p_case:cid,p_vendor:cm.dataset.cmdel,p_on:false}).then(({data,error})=>{ toast(data&&!error?'メンバーから外した':'外せなかった'); loadCaseMembers(cid,true); }); return; } }
   { const cv=e.target.closest('[data-cfview]'); if(cv){ cfView(cv.dataset.cfview); return; }
     const cd=e.target.closest('[data-cfdel]'); if(cd&&sb){ if(!confirm('このファイルを外しますか？（元に戻せません）'))return; const cid=cpCase;
       sb.rpc('staff_del_file',{p_id:cd.dataset.cfdel}).then(async({data})=>{ if(data){ await sb.storage.from('reports').remove([data]); toast('ファイルを外した'); } else toast('外せなかった'); loadCaseFiles(cid,true); }); return; } }
