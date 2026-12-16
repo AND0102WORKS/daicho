@@ -18,7 +18,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const cost0=await p.evaluate(()=>costOf('C1302'));
   // 案件No
   ok('明細の上に「案件No AW-1302」。押すとコピーする', (await T('.ccode')).includes('AW-1302'));
-  await p.click('.ccode'); await w();
+  await p.click('[data-more="mMore"]'); await p.click('.ccode'); await w();
   ok('コピーした知らせが出る', (await T('body')).includes('案件No AW-1302 をコピーした'));
   // 見積のタブ：＋材 で子明細を足す
   ok('項目の名称の右に「＋材」', !!(await p.$('tr[data-l="LA"] [data-madd="LA"]')));
@@ -114,7 +114,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
     +'77001,2026/12/03 10:46:13,AW1302,,1,ミニレフ球,R50,599,2,1318,120,出荷済,,\r\n'
     +'77001,2026/12/03 10:46:13,AW1302,,2,配送費,,500,1,550,50,-,,\r\n'
     +'77002,2026/12/03 11:00:00,,,1,軍手,G1,300,1,330,30,出荷済,在庫用,\r\n']);
-  await p.click('#matImp'); await w();
+  await p.click('[data-more="mImp"]'); await p.click('#matImp'); await w();
   await p.setInputFiles('#mtFile',fa); await w();
   const ia=await p.evaluate(()=>({n:document.querySelectorAll('.mtimp tbody tr').length, head:document.querySelector('.ask .bar').textContent.replace(/\s+/g,' '),
     cs:[...document.querySelectorAll('.mtimp [data-mic]')].map(i=>i.value), d0:(document.querySelector('.mtimp tr[data-mi="0"] select')||{}).value, btn:(document.querySelector('.ask #askYes')||{}).textContent, warn:document.querySelector('.mtimp tr[data-mi="3"]').textContent.includes('物件名が同じ')}));
@@ -126,7 +126,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('予定の行に実際の額が入り、注文済みになる（注文日・目印つき）', +mx.price===1350&&!!mx.bought_date&&mx.ext_key==='AMZ:250-1:B001'&&+mx.budget===1200, {p:mx.price,e:mx.ext_key});
   ok('予定に無い品は、新しい子明細として入る（数量3・単価500・項目に付けない）', !!mk&&+mk.qty===3&&+mk.price===500&&mk.line_id===''&&mk.shop==='Amazon', mk&&{q:mk.qty,p:mk.price});
   ok('案件の原価に入る（＋1,350＋1,500）', (await p.evaluate(()=>costOf('C1302')))===costA+2850);
-  await p.click('#matImp'); await w(); await p.setInputFiles('#mtFile',fa); await w();
+  await p.click('[data-more="mImp"]'); await p.click('#matImp'); await w(); await p.setInputFiles('#mtFile',fa); await w();
   const ia2=await p.evaluate(()=>({n:document.querySelectorAll('.mtimp tbody tr').length, head:document.querySelector('.ask .bar').textContent}));
   ok('同じ表をもう一度選ぶと、取り込み済みの2行は出ない（残りの2行だけ）', ia2.n===2&&ia2.head.includes('2行は取り込み済み'), ia2);
   // 手で案件を選ぶ
@@ -134,7 +134,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('決まっていない行は、番号を入れて案件を選べる', (await T('.ask #askYes')).includes('1行を取り込む'));
   await p.click('.ask #askNo'); await w();
   // モノタロウ（Shift-JIS）
-  await p.click('#matImp'); await w(); await p.setInputFiles('#mtFile',fm); await w();
+  await p.click('[data-more="mImp"]'); await p.click('#matImp'); await w(); await p.setInputFiles('#mtFile',fm); await w();
   const im=await p.evaluate(()=>({head:document.querySelector('.ask .bar').textContent, rows:[...document.querySelectorAll('.mtimp tbody tr')].map(r=>r.textContent.replace(/\s+/g,' ').slice(0,60)), cs:[...document.querySelectorAll('.mtimp [data-mic]')].map(i=>i.value), btn:(document.querySelector('.ask #askYes')||{}).textContent}));
   ok('モノタロウの表（Shift-JIS）：文字化けせずに読める。参照番号の AW1302 で案件に入る。金額は税抜（1,198・配送費 500）', im.head.includes('モノタロウ')&&im.rows[0].includes('ミニレフ球')&&im.rows[0].includes('1,198')&&im.rows[1].includes('配送費')&&im.cs[0].startsWith('AW-1302')&&im.cs[2]===''&&im.btn.includes('1,698'), im);
   await p.click('.ask #askYes'); await saved();
