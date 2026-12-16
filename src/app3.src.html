@@ -356,6 +356,18 @@ small.tx{display:block;font-size:12.5px;font-weight:400;color:var(--sub);font-va
 .ck .t{display:inline-block;font-size:12.5px;font-weight:700;color:var(--warn);background:var(--warn-bg);
   border-radius:4px;padding:1px 6px;margin-right:6px}
 .ck .d{font-size:12.5px;color:var(--sub);margin-top:3px;line-height:1.6}
+.dkbox{max-width:600px;text-align:left;padding:22px 24px}
+.dkbox h4{font-size:20px;margin:0 0 2px}
+.dkhd{margin:0 0 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dkhd b{font-size:16px}
+.dksec{font-weight:700;font-size:14px;margin:0 0 6px}
+.dkrep{width:100%}.dkrep td{padding:6px 8px;border-bottom:1px solid var(--line2);font-size:14px}
+.dkchk{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.dkchk label{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:14px;cursor:pointer}
+.dkchk label.on{background:var(--ok-bg)}.dkchk input{width:18px;height:18px;accent-color:var(--ok);flex:0 0 auto}
+.dkchk small{margin-left:auto;color:var(--sub);font-size:12.5px}
+.dkfg{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:14px}.dkfg .full{grid-column:1/-1}
+.dkfg input,.dkfg textarea{width:100%;box-sizing:border-box}.dkfg textarea{height:54px}
+.dkrow{grid-template-columns:90px 1fr 280px 60px}
 .ck.ck1{display:flex;align-items:center;gap:8px;padding:7px 11px;flex-wrap:wrap}.ck.ck1 .d{margin:0}
 .ckh{font-size:15px;margin:16px 0 7px;cursor:pointer;user-select:none;display:flex;align-items:baseline;gap:4px}
 .ckh .ckar{display:inline-block;width:16px;color:var(--sub)}
@@ -469,6 +481,7 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 /* 工程を組む：工程の表の左の列に、区分・誰に・いつからいつまで を入れる（2段。上＝区分と業者、下＝開始〜終了） */
 .pcw table.bd thead th.nm,.pcw table.bd tbody th.nm,.avwrap table.bd tbody th.nm{width:456px}
 .pcw table.bd thead th.nm{text-align:left;padding:5px 8px;vertical-align:middle}
+.pcw table.bd thead th.nm{position:sticky;left:0;z-index:5;background:var(--card2)}   /* 予定表を左右に動かしても、月の表示（◀ 年月 ▶）が見えたまま */
 .pmon{display:flex;align-items:center;gap:6px}
 .okline{display:inline-flex;gap:16px;align-items:baseline;font-size:13.5px;color:var(--sub);white-space:nowrap}.okline b{font-size:17px;color:var(--ink);margin-left:4px;font-variant-numeric:tabular-nums}.okline small{font-size:12.5px;margin-left:3px}
 .kneedh{font-size:13.5px;margin-right:4px;white-space:nowrap}
@@ -3684,7 +3697,7 @@ function drawer(){
       <div><label class="fl"><i class="fdot r"></i>起算日（次回入居日）</label><input type="date" data-f="kisan" value="${esc(c.kisan||'')}"></div>
       <div><label class="fl"><i class="fdot b"></i>完了希望日（依頼元）</label><input type="date" data-f="want" value="${esc(c.want||'')}"></div>
       <div><label class="fl"><i class="fdot y"></i>完了予定日（弊社）</label><input type="date" data-f="plan" value="${esc(c.plan||'')}"><small class="fsub">${c.planManual?'手入力（空にすると自動に戻る）':'工程の最終日から自動'}</small></div>
-      <div><label class="fl">完了日</label><input type="date" data-f="done" value="${esc(c.done||'')}"></div>
+      <div><label class="fl">完了日 <button class="lnk" data-done="${c.id}" style="font-weight:400;margin-left:4px">${c.done?'完工の内容':'完工にする'}</button></label><input type="date" data-f="done" value="${esc(c.done||'')}"></div>
       ${c.want&&c.plan&&c.plan>c.want?`<p class="note full" style="color:var(--warn);margin:0">
         弊社の完了予定 ${md(c.plan)} が、依頼元の希望 ${md(c.want)} より後になっている</p>`:''}
       <div><label class="fl">ステータス</label><select data-f="st">${opts(STATUS,c.st)}</select></div>
@@ -4427,7 +4440,7 @@ function convertAll(){
 function mBar(oldN){
   const list=mTab==='顧客'||mTab==='単価';
   return `<div class="bar"><h2>設定</h2>
-    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],...(ME&&ME.role==='hq'?[['チーム','チーム']]:[]),['ステータス','ステータス'],['案件タイプ','案件タイプ'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表'],['操作方法','操作方法']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
+    <span class="bseg">${[['事業者情報','事業者情報'],['利用者','利用者'],...(ME&&ME.role==='hq'?[['チーム','チーム']]:[]),['ステータス','ステータス'],['案件タイプ','案件タイプ'],['完工','完工の確認'],['職種','職種'],['フォルダ','ファイル・写真'],['通知','通知'],['単価','単価表'],['操作方法','操作方法']].map(([v,l])=>`<button class="${mTab===v?'on':''}" data-mtab2="${v}">${l}</button>`).join('')}</span>
     <span class="note" style="margin:0 0 0 4px">協力業者・顧客は左のメニュー（<button class="lnk" data-gotab="vendor">協力業者</button>・<button class="lnk" data-gotab="client">顧客</button>）</span>
     ${list?`<input type="search" id="mQ" placeholder="名前で探す" value="${esc(mQ)}" style="min-width:160px">
     <button class="btn small" id="addRow">＋ 行を足す</button>`:''}
@@ -4566,6 +4579,91 @@ function vCo(){
    「保存する」を押すまでは何も変わらない。名前を変えると、その状態の案件も一緒に変わる ---- */
 let stEd=null;
 /* ---- 設定 → 案件タイプ：足す・名前を変える・並べ替える・消す。「保存する」を押すまでは何も変わらない ---- */
+/* ===== 完工にするときの確認の項目（設定 → 完工の確認）。会社ごとに足す・名前を変える・並べ替える・消す =====
+   w：出す案件と動き。''＝どの案件にも／keyx＝鍵交換「有」の案件だけ／warr＝設備保証「有」の案件だけ／photo＝写真の枚数を添える／report＝チェックした日を案件の「報告日」に入れる */
+const DCHK_DEF=[{id:'photo',n:'施工後の写真を撮った',w:'photo'},{id:'keyx',n:'鍵交換をした',w:'keyx'},{id:'keyback',n:'鍵を元の場所に戻した'},
+  {id:'final',n:'室内の最終確認をした'},{id:'report',n:'依頼元に完了を報告した',w:'report'},{id:'warr',n:'設備保証の書類を出した',w:'warr'}];
+const DCHK_W={'':'どの案件にも出す',keyx:'鍵交換「有」の案件だけ',warr:'設備保証「有」の案件だけ',photo:'どの案件にも（写真の枚数を添える）',report:'どの案件にも（チェックした日を報告日に入れる）'};
+const dchkList=()=>(typeof DB!=='undefined'&&DB&&Array.isArray(DB.dchk)&&DB.dchk.length?DB.dchk:DCHK_DEF);
+const dchkFor=c=>dchkList().filter(x=>x.w==='keyx'?c.keyx==='有':x.w==='warr'?c.warr==='有':true);
+let dEd=null;
+function vDchk(){
+  const ed=ME&&ME.role==='hq';
+  if(!dEd)dEd=dchkList().map(x=>({id:x.id,n:x.n,w:x.w||''}));
+  return `<div class="card" style="max-width:860px"><h3 class="cph">完工の確認</h3>
+    <p class="note" style="margin:0 0 10px">「完工にする」を押したときの窓に出す、チェックの項目。<b>「保存する」を押すまでは変わらない。</b>チェックが残っていても完工にはできる（知らせるだけ）。</p>
+    <div id="dRows">${dEd.map((x,i)=>`<div class="strow dkrow" data-dki="${i}">
+      <span>${ed?`<button class="btn small" data-dkmv="-1" ${i===0?'disabled':''} title="上へ">▲</button> <button class="btn small" data-dkmv="1" ${i===dEd.length-1?'disabled':''} title="下へ">▼</button>`:i+1}</span>
+      <input type="text" class="dkn" value="${esc(x.n)}" ${ed?'':'disabled'} placeholder="項目の名前（例：鍵を元の場所に戻した）">
+      <select class="dkw" ${ed?'':'disabled'}>${Object.keys(DCHK_W).map(k=>`<option value="${k}"${k===x.w?' selected':''}>${DCHK_W[k]}</option>`).join('')}</select>
+      <span>${ed?'<button class="btn small danger" data-dkdel="1">消す</button>':''}</span></div>`).join('')}</div>
+    ${ed?`<div class="askbtn" style="margin-top:12px"><button class="btn small" id="dkAdd">＋ 項目を足す</button><span class="grow"></span><button class="btn small" id="dkReset">やり直す</button><button class="btn small primary" id="dkSave">保存する</button></div>`:''}</div>`;
+}
+function dkSync(){ document.querySelectorAll('#dRows .dkrow').forEach(r=>{ const x=dEd&&dEd[+r.dataset.dki]; if(x){ x.n=r.querySelector('.dkn').value.trim(); x.w=r.querySelector('.dkw').value; } }); }
+function dkSave(){
+  dkSync();
+  if(dEd.some(x=>!x.n)){ toast('名前が空の項目がある'); return; }
+  if(new Set(dEd.map(x=>x.n)).size!==dEd.length){ toast('同じ名前の項目が2つある'); return; }
+  DB.dchk=dEd.map(x=>{ const o={id:x.id||('d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),n:x.n}; if(x.w)o.w=x.w; return o; });
+  dEd=null; save(); render(); toast('完工の確認の項目を保存した');
+}
+/* ===== 完工にする窓：業者の完了報告・チェック・完了日・請求月・追加受注・申し送り。チェックが残っていても完工にはできる（人が決める） ===== */
+function openDoneDlg(cid){
+  const c=DB.cases.find(x=>x.id===cid); if(!c)return;
+  const ro=!ME||ME.role==='viewer';
+  const dc=(c.doneChk&&typeof c.doneChk==='object')?c.doneChk:{}, ck=dc.k||{};
+  const today=fmtD(new Date()), d0=c.done||c.plan||today;
+  const ps=procsOf(cid).filter(p=>p.who);
+  const repOf=p=>(DB.reports||[]).filter(r=>r.proc===p.id).sort((a,b)=>String(b.done||'').localeCompare(String(a.done||'')))[0];
+  const rows=ps.map(p=>{ const r=repOf(p), [rl,rc]=r?(RST[r.st]||[r.st,'']):p.prog==='完了'?['完了','done']:isStaffJob(p.kind)?['社内','']:['報告待ち',''];
+    return {p,rl,rc,miss:!r&&p.prog!=='完了'&&!isStaffJob(p.kind)||(r&&r.st!=='承認')}; });
+  const miss=rows.filter(x=>x.miss);
+  const items=dchkFor(c);
+  const el=document.createElement('div'); el.className='ask'; el.id='doneDlg';
+  el.innerHTML=`<div class="askbox dkbox">
+    <h4>${c.done?'完工の内容':'完工にする'}</h4>
+    <p class="dkhd"><b>${esc(c.prop||'（物件未入力）')}</b> <span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span> <span class="note" style="margin:0">${c.plan?'完工予定 '+md(c.plan):''}</span></p>
+    <div class="dksec">工事の完了報告（業者から）</div>
+    ${rows.length?`<table class="dkrep"><tbody>${rows.map(x=>`<tr><td>${esc(x.p.kind)}</td><td>${esc(x.p.who)}</td><td><span class="st ${x.rc}">${esc(x.rl)}</span></td></tr>`).join('')}</tbody></table>`:'<p class="note" style="margin:0">業者の決まった工程がない</p>'}
+    ${miss.length?`<p class="note" style="margin:4px 0 0;color:var(--warn)">${esc(miss.map(x=>x.p.kind).join('・'))}の完了報告がまだ承認されていない</p>`:''}
+    ${items.length?`<div class="dksec" style="margin-top:14px">完了の確認</div>
+    <div class="dkchk">${items.map(x=>`<label class="${ck[x.id]?'on':''}"><input type="checkbox" data-dkc="${esc(x.id)}"${ck[x.id]?' checked':''}${ro?' disabled':''}><span>${esc(x.n)}${x.w==='photo'?' <b class="dkph">（…枚）</b>':''}</span>${ck[x.id]?`<small>${md(ck[x.id])}</small>`:''}</label>`).join('')}</div>`:''}
+    <div class="dkfg">
+      <div><label class="fl">完了日</label><input type="date" id="dkDone" value="${esc(d0)}"${ro?' disabled':''}></div>
+      <div><label class="fl">請求月</label><input type="month" id="dkBill" value="${esc(ym(c.bill)||ym(d0))}"${ro?' disabled':''}></div>
+      <div><label class="fl">追加受注（税抜）</label><input type="number" id="dkAddAmt" value="${+c.add||0}" step="100"${ro?' disabled':''}></div>
+      <div></div>
+      <div class="full"><label class="fl">メモ（残っていること・申し送り）</label><textarea id="dkNote" placeholder="例：洗面台の扉の傷は依頼元に報告済み"${ro?' disabled':''}>${esc(dc.note||'')}</textarea></div>
+    </div>
+    <p class="note" id="dkLeft" style="margin:10px 0 0;color:var(--warn)"></p>
+    <div class="askbtn" style="margin-top:12px">${c.done&&!ro?'<button class="btn small danger" id="dkUndo" title="完了日を消して、ステータスを「発注書送付」に戻す">完工を取り消す</button>':''}<span class="grow"></span>
+      <button class="btn" id="dkNo">${ro?'閉じる':'やめる'}</button>${ro?'':`<button class="btn primary" id="dkGo">${c.done?'保存する':'完工にする'}</button>`}</div></div>`;
+  document.body.appendChild(el);
+  const left=()=>{ const n=[...el.querySelectorAll('[data-dkc]')].filter(b=>!b.checked).length; el.querySelector('#dkLeft').textContent=n?`チェックしていない項目が ${n}つある（このまま完工にもできる）`:''; };
+  left();
+  el.addEventListener('change',e=>{ const b=e.target.closest('[data-dkc]'); if(b){ b.closest('label').classList.toggle('on',b.checked); left(); }
+    if(e.target.id==='dkDone'&&!ym(c.bill)){ const m=el.querySelector('#dkBill'); if(m&&e.target.value)m.value=ym(e.target.value); } });
+  /* 写真の枚数（あとから届く） */
+  if(items.some(x=>x.w==='photo')&&typeof sb!=='undefined'&&sb&&sb.rpc){ Promise.resolve(sb.rpc('case_photos',{p_case:cid})).then(({data,error})=>{ const n=error?null:(data||[]).length; el.querySelectorAll('.dkph').forEach(x=>{ x.textContent=n==null?'':`（${n}枚）`; if(n===0)x.style.color='var(--warn)'; }); }).catch(()=>{}); }
+  else el.querySelectorAll('.dkph').forEach(x=>x.textContent='');
+  el.addEventListener('click',e=>{
+    if(e.target.id==='dkNo'||e.target===el){ el.remove(); return; }
+    if(e.target.id==='dkUndo'){ snap(); setDone(c,''); save(); el.remove(); render(); toast('完工を取り消した',undo); return; }
+    if(e.target.id!=='dkGo')return;
+    const done=el.querySelector('#dkDone').value;
+    if(!done){ toast('完了日を入れてください'); return; }
+    snap();
+    const k={}; el.querySelectorAll('[data-dkc]').forEach(b=>{ if(b.checked)k[b.dataset.dkc]=ck[b.dataset.dkc]||today; });
+    dchkList().forEach(x=>{ if(ck[x.id]&&!items.includes(x))k[x.id]=ck[x.id]; });   /* 今は出していない項目のチェックは残す */
+    const note=el.querySelector('#dkNote').value.trim();
+    c.doneChk=note?{k,note}:{k};
+    const rp=dchkList().find(x=>x.w==='report'&&k[x.id]); if(rp&&!c.report)c.report=k[rp.id];   /* 依頼元への報告：チェックした日を報告日に */
+    const bm=el.querySelector('#dkBill').value; if(bm)c.bill=bm+'-01';
+    c.add=Math.max(0,Math.round(+el.querySelector('#dkAddAmt').value||0));
+    const was=c.done; setDone(c,done);
+    save(); el.remove(); render(); toast(was?'完工の内容を保存した':`${c.prop||'案件'} を完工にした（完了日 ${md(done)}）`,undo);
+  });
+}
 let tEd=null;
 function vCtypes(){
   const ed=ME&&ME.role==='hq';
@@ -5217,6 +5315,7 @@ function vMaster(){
   if(mTab==='通知')return mBar(oldN)+vNotify();
   if(mTab==='ステータス')return mBar(oldN)+vSts()+vAfSts();
   if(mTab==='案件タイプ')return mBar(oldN)+vCtypes();
+  if(mTab==='完工')return mBar(oldN)+vDchk();
   if(mTab==='職種')return mBar(oldN)+vKinds()+vVtypes();
   if(mTab==='フォルダ')return mBar(oldN)+vFolders();
   if(mTab==='単価')return vPrice();
@@ -7278,6 +7377,10 @@ document.addEventListener('click',e=>{
   { const t=e.target, tr=t.closest&&t.closest('[data-afi]'); if(tr&&(t.dataset.afmv||t.dataset.afdel)){ afStSync(); const i=+tr.dataset.afi, d=+(t.dataset.afmv||0);
       if(d){ const j=i+d; if(j>=0&&j<afEd.length){ const x=afEd[i]; afEd[i]=afEd[j]; afEd[j]=x; } } else { const x=afEd[i], n=x.o?afList().filter(a=>a.st===x.o).length:0; if(n){ toast(`「${x.o}」は ${n}件で使っているので消せない`); return; } afEd.splice(i,1); }
       render(); return; } }
+  if(e.target.id==='dkSave'){ dkSave(); return; } if(e.target.id==='dkReset'){ dEd=null; render(); return; }
+  if(e.target.id==='dkAdd'&&dEd){ dkSync(); dEd.push({id:'',n:'',w:''}); render(); return; }
+  { const dm=e.target.closest&&e.target.closest('[data-dkmv],[data-dkdel]'); if(dm&&dEd){ dkSync(); const i=+dm.closest('.dkrow').dataset.dki;
+      if(dm.dataset.dkdel){ dEd.splice(i,1); } else { const j=i+(+dm.dataset.dkmv); if(j>=0&&j<dEd.length)[dEd[i],dEd[j]]=[dEd[j],dEd[i]]; } render(); return; } }
   if(e.target.id==='tySave'){ tySave(); return; } if(e.target.id==='tyReset'){ tEd=null; render(); return; } if(e.target.id==='tyFix'){ tyFixOld(); return; }
   if(e.target.id==='tyAdd'){ tySync(); tEd.push({n:'',k:'',o:''}); render(); const a=document.querySelectorAll('#tRows .tyn'); if(a.length)a[a.length-1].focus(); return; }
   { const t=e.target, tr=t.closest&&t.closest('[data-tyi]'); if(tr&&(t.dataset.tymv||t.dataset.tydel)){ tySync(); const i=+tr.dataset.tyi, d=+(t.dataset.tymv||0);
@@ -7533,10 +7636,7 @@ document.addEventListener('click',e=>{
   const op=e.target.closest('[data-open]'); if(op){ if(tab==='case'&&op.dataset.open===cpCase){ cpTab='案件情報'; render(); window.scrollTo(0,0); return; } openCase(op.dataset.open);return;}
   if(e.target.closest('[data-sthist]')&&tab==='case'){ stHistOpen=!stHistOpen; render(); return; }
   const ct=e.target.closest('[data-cptab]'); if(ct&&tab==='case'){ cpTab=ct.dataset.cptab; render(); return; }
-  const dn=e.target.closest('[data-done]'); if(dn){
-    const c=DB.cases.find(x=>x.id===dn.dataset.done);
-    if(c){snap(); if(c.done)setDone(c,''); else setDone(c,planOf(c)||fmtD(new Date()));
-      save();render();} return;}
+  const dn=e.target.closest('[data-done]'); if(dn){ openDoneDlg(dn.dataset.done); return; }   /* 完工にする：窓で完了の確認をしてから */
   { const io=e.target.closest&&e.target.closest('[data-inspord]'); if(io){ const p=DB.procs.find(x=>x.id===io.dataset.inspord); if(p)askInspOrder(p.case,p.id); return; } }
   if(e.target.id==='oJump'){ const x=document.getElementById('oList'); if(x)x.scrollIntoView({behavior:'smooth',block:'start'}); return; }
   if(e.target.id==='addCase'){ newCaseForm(); return; }
