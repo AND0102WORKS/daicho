@@ -47,8 +47,8 @@ const TABLES={
   orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token'],
           map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
-  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole'],
-          map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
+  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by'],
+          map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole',payBy:'pay_by'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
   clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls','own','read_rule'],
           map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d',readRule:'read_rule'}, dates:[], bools:['own']},
   prices:{cols:['id','org','name','alias','kind','unit','price','sell','who','client','memo'], map:{}, dates:[], bools:[]},
@@ -154,6 +154,9 @@ async function moneyLoad(){
   }catch(e){ alog('money',(e&&e.message)||e); return false; }
 }
 function moneySoon(){ clearTimeout(moneyTimer); moneyTimer=setTimeout(async()=>{ if(dbBusy||dbDirty){ moneySoon(); return; } if(await moneyLoad())renderIdle(); },200); }
+/* 業者の追加の申請（vendor_requests）。見えるのは、管理者は全部・ほかの人は自分のチームの分（DB の行ごとの決まり）。表がまだ無い DB では空 */
+let VREQ=[];
+async function vreqLoad(){ if(!sb)return; try{ VREQ=(await fetchAll('vendor_requests')).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))); }catch(e){ VREQ=[]; } }
 async function dbLoad(){
   const [cases,procs,lines,orders,vendors,clients,prices,recv,paid,off,settings,reports,invoices,bills,afters,mats]=await Promise.all([
     fetchAll('cases'),fetchAll('procs'),fetchAll('lines'),fetchAll('orders'),fetchAll('vendors'),fetchAll('clients'),fetchAll('prices'),
@@ -196,7 +199,7 @@ async function dbLoad(){
   if(typeof undoStack!=='undefined')undoStack.length=0; remoteLog.length=0;   /* 読み直す前の控えに戻すと、その間の他の人の変更を消してしまう */
   senRefresh(); if(typeof stApply==='function')stApply(); if(typeof kApply==='function')kApply();
   M.kensa=(DB.vendors.find(v=>isInsp(v.defKind))||{}).name||'';
-  await moneyLoad();
+  await moneyLoad(); await vreqLoad();
   dbState='読み込んだ '+new Date().toTimeString().slice(0,5);
   alog('load','cases='+DB.cases.length+' procs='+DB.procs.length+' lines='+DB.lines.length+' orders='+DB.orders.length);
 }

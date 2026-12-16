@@ -456,6 +456,12 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 .pcw table.bd thead th.nm,.pcw table.bd tbody th.nm,.avwrap table.bd tbody th.nm{width:456px}
 .pcw table.bd thead th.nm{text-align:left;padding:5px 8px;vertical-align:middle}
 .pmon{display:flex;align-items:center;gap:6px}
+.vreqband{background:#FBEECB;border-left:5px solid #E0A21B;border-radius:8px;padding:10px 14px;margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:14px}
+.vreqband.mine{background:var(--bg2,#FAFAF7);border-left-color:var(--line)}
+.vreqband .vreqi{display:inline-flex;align-items:center;gap:8px}.vreqband small{color:var(--sub);font-size:12.5px}
+.vreqfrom{background:#FAFAF7;border:1px solid var(--line2,#E6E4DA);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.bseg2{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.bseg2 button{flex:1;border:0;background:#fff;padding:8px 6px;font-size:14px;cursor:pointer;color:var(--ink)}
+.bseg2 button.on{background:#2F4F3E;color:#fff;font-weight:600}
 .okline small.plan{margin-left:6px;color:var(--sub);border:1px dashed var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
 .okline{display:inline-flex;gap:16px;align-items:baseline;font-size:13.5px;color:var(--sub);white-space:nowrap}.okline b{font-size:17px;color:var(--ink);margin-left:4px;font-variant-numeric:tabular-nums}.okline small{font-size:12px;margin-left:3px}
 .kneedh{font-size:13.5px;margin-right:4px;white-space:nowrap}
@@ -5324,7 +5330,8 @@ function vVendors(){
       <input type="search" id="vQ" placeholder="名前で探す" value="${esc(vQ)}" style="min-width:170px">
       <select id="vKind" title="職種で絞る"><option value="">職種：すべて</option>${opts(PKINDS,vKind)}</select>
       <select id="vSt" title="業者ページの状態で絞る">${optsL(['','non','inv','use','stop'],vSt,{'':'状態：すべて','non':'未招待','inv':'招待済み（まだ開いていない）','use':'利用中','stop':'使用停止'})}</select>
-      <span class="grow"></span><button class="btn primary" id="vAdd">＋ 協力業者を登録</button></div>
+      <span class="grow"></span>${vIsHq()?'<button class="btn primary" id="vAdd">＋ 協力業者を登録</button>':'<button class="btn primary" id="vReq" title="協力業者の登録は、管理者が確かめてから行う。ここから申請を出す">＋ 業者の追加を申請</button>'}</div>
+    ${vreqBand()}
     <div class="kpi"><div class="k"><small>登録</small><b>${live.length}</b></div><div class="k"><small>利用中</small><b style="color:var(--ok)">${cnt('use')}</b></div>
       <div class="k"><small>招待済み・まだ開いていない</small><b style="color:#7A5200">${cnt('inv')}</b></div><div class="k"><small>未招待</small><b>${cnt('non')}</b></div>
       <div class="k"><small>登録番号が未入力</small><b style="color:${live.filter(v=>!v.inv&&v.taxable!==false).length?'var(--warn)':'inherit'}">${live.filter(v=>!v.inv&&v.taxable!==false).length}</b></div></div>
@@ -5371,6 +5378,7 @@ function vVendorPage(v){
       <div class="card"><h3 class="cph">取引条件</h3><div class="fg cpform">
         ${F('消費税',`<select data-vf="taxable"${v.taxable===false?' style="border-color:var(--warn)"':''}><option value="1"${v.taxable!==false?' selected':''}>課税（発注書に10%を足す）</option><option value="0"${v.taxable===false?' selected':''}>免税（消費税なし）</option></select>`,1)}
         ${F('登録番号（インボイス）'+(v.inv||v.taxable===false?'':' <span style="color:var(--warn)">未入力</span>'),T('inv','T＋13桁'),1)}
+        ${orgMulti()?F('支払（だれが払うか）',`<select data-vf="payBy"${vIsHq()?'':' disabled'}><option value=""${v.payBy?'':' selected'}>本部が払う（いつもの）</option>${orgList().filter(o=>o.id!=='hq').map(o=>`<option value="${esc(o.id)}"${v.payBy===o.id?' selected':''}>${esc(o.name)}が払う（専属の職人）</option>`).join('')}</select>`,1):''}
         ${F('締日（月末は31）',`<input type="number" data-vf="close" value="${v.close||30}" min="1" max="31">`)}${F('支払日',`<span style="display:flex;gap:6px;align-items:center"><select data-vf="payM" style="flex:1">${[['0','当月'],['1','翌月'],['2','翌々月'],['3','3か月後']].map(([a,b])=>`<option value="${a}"${String(vPayTerm(v.name).m)===a?' selected':''}>${b}</option>`).join('')}</select><input type="number" data-vf="payD" value="${vPayTerm(v.name).d}" min="1" max="31" style="width:70px" title="何日に払うか（月末は31）"><small style="white-space:nowrap;color:var(--sub)">日（月末は31）</small></span>`)}
         ${F('請求のしかた（業者ページ）',`<select data-vf="billWhole"><option value="0"${v.billWhole?'':' selected'}>選んで出せる（1件ずつ・期間を選んで）</option><option value="1"${v.billWhole?' selected':''}>月まとめだけ（締日までの承認済みを全部1枚に）</option></select>`)}${F('振込先'+(ME&&ME.fin?'':' <span class="note" style="margin:0;font-weight:400">経理の担当だけが見られる</span>'),
           ME&&ME.fin?`<input type="text" id="vBank" value="${esc((DB.bank||{})[v.id]||'')}" placeholder="銀行・支店・種別・口座番号・名義">`
@@ -5432,6 +5440,74 @@ function vInvite(nm){
     else if(go==='mail')window.open(`mailto:${encodeURIComponent(v.email||'')}?subject=${encodeURIComponent('【ご案内】工事のご依頼・発注書の専用ページ')}&body=${encodeURIComponent(msg)}`);
     else window.open('https://line.me/R/share?text='+encodeURIComponent(msg),'_blank','noopener');
     snap('vinvite:'+nm); v.invitedAt=new Date().toISOString(); save(); el.remove(); render(); });
+  document.body.appendChild(el);
+}
+/* ---- 業者の追加の申請：協力業者の登録は管理者が持つ。ほかの人は申請を出し、管理者が確かめて承認すると名簿に入る ---- */
+const vIsHq=()=>!!(ME&&ME.role==='hq');
+const vreqOpen=()=>(typeof VREQ!=='undefined'?VREQ:[]).filter(r=>r.st!=='承認');
+function vreqBand(){
+  const rs=vreqOpen(); if(!rs.length)return '';
+  if(vIsHq()){ const w=rs.filter(r=>r.st==='申請中'); if(!w.length)return '';
+    return `<div class="vreqband"><b>業者の追加の申請が${w.length}件あります</b>${w.map(r=>`<span class="vreqi">${esc(r.name)}<small>（${esc(orgMulti()?orgName(r.org):(r.by_name||''))}${orgMulti()&&r.by_name?'・'+esc(r.by_name):''}から）</small><button class="btn small" data-vreqsee="${esc(r.id)}">確かめる →</button></span>`).join('')}</div>`; }
+  return `<div class="vreqband mine"><b>申請した業者</b>${rs.map(r=>`<span class="vreqi">${esc(r.name)}<small>${r.st==='差し戻し'?`差し戻し：${esc(r.reply||'内容を確かめてください')}`:`申請中（${md(String(r.created_at||'').slice(0,10))} に申請。管理者の確認待ち）`}</small>${r.st==='差し戻し'?`<button class="btn small" data-vreqagain="${esc(r.id)}">直して出し直す</button>`:''}<button class="btn small" data-vreqdel="${esc(r.id)}">取り下げる</button></span>`).join('')}</div>`;
+}
+function vReqDialog(r0){
+  r0=r0||{}; const el=document.createElement('div'); el.className='ask';
+  el.innerHTML=`<div class="dlg" style="max-width:520px;width:94vw"><h4>業者の追加を申請する</h4>
+    <p class="note" style="margin:0 0 10px">分かる所だけ入れてください。登録番号・振込先は、管理者が業者に確かめます。</p>
+    <div class="fg cpform" style="grid-template-columns:1fr 1fr">
+      <div><label class="fl">業者の名前（必ず）</label><input type="text" id="vrName" value="${esc(r0.name||'')}" placeholder="例：◯◯設備"></div>
+      <div><label class="fl">職種（必ず）</label><select id="vrKind">${opts(PKINDS,r0.kind||KK.naiso)}</select></div>
+      <div><label class="fl">担当の人</label><input type="text" id="vrContact" value="${esc(r0.contact||'')}"></div>
+      <div><label class="fl">電話</label><input type="text" id="vrPhone" value="${esc(r0.phone||'')}"></div>
+      <div><label class="fl">メール</label><input type="text" id="vrEmail" value="${esc(r0.email||'')}"></div>
+      <div><label class="fl">ひとこと（管理者へ）</label><input type="text" id="vrNote" value="${esc(r0.note||'')}" placeholder="例：来週から頼みたい"></div></div>
+    <div class="askbtn" style="margin-top:14px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes">申請する</button></div></div>`;
+  el.addEventListener('click',async e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
+    const g=i=>el.querySelector('#'+i).value.trim(), nm=g('vrName'); if(!nm){ toast('業者の名前を入れてください'); return; }
+    if(DB.vendors.some(x=>x.name===nm)){ toast(`「${nm}」は、もう協力業者に登録されている。一覧から探してください`); return; }
+    if(vreqOpen().some(x=>x.name===nm&&x.id!==r0.id)){ toast(`「${nm}」は、もう申請が出ている`); return; }
+    e.target.disabled=true;
+    if(r0.id){ const d=await sb.from('vendor_requests').delete().in('id',[r0.id]); if(d.error){ toast('出し直せなかった：'+d.error.message); e.target.disabled=false; return; } }
+    const {error}=await sb.from('vendor_requests').upsert({id:'VR'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),org:orgNew(),name:nm,kind:g('vrKind'),contact:g('vrContact'),phone:g('vrPhone'),email:g('vrEmail'),note:g('vrNote'),by_name:(ME&&ME.name)||'',st:'申請中'});
+    if(error){ toast('申請できなかった：'+error.message); e.target.disabled=false; return; }
+    el.remove(); await vreqLoad(); render(); toast(`${nm} の追加を申請した。管理者が確かめると、協力業者の一覧に出る`); });
+  document.body.appendChild(el); setTimeout(()=>{ const i=el.querySelector('#vrName'); if(i)i.focus(); },0);
+}
+async function vReqDel(id){ const r=VREQ.find(x=>x.id===id); if(!r||!confirm(`「${r.name}」の申請を取り下げますか`))return;
+  const {error}=await sb.from('vendor_requests').delete().in('id',[id]); if(error){ toast('取り下げられなかった：'+error.message); return; } await vreqLoad(); render(); toast('申請を取り下げた'); }
+/* 管理者：申請を確かめる窓。登録番号・課税／免税・支払（本部／チーム）を入れて、承認して登録する。または理由を書いて差し戻す */
+function vReqSee(id){
+  const r=VREQ.find(x=>x.id===id); if(!r||!vIsHq())return;
+  const team=orgMulti()&&r.org&&r.org!=='hq', el=document.createElement('div'); el.className='ask';
+  const dup=DB.vendors.find(x=>x.name===r.name);
+  el.innerHTML=`<div class="dlg" style="max-width:600px;width:94vw"><h4>申請を確かめる　${esc(r.name)}</h4>
+    <div class="vreqfrom"><b>${esc([orgMulti()?orgName(r.org):'',r.by_name].filter(Boolean).join('・'))}</b> から ${md(String(r.created_at||'').slice(0,10))}：${esc([r.kind,r.contact?'担当 '+r.contact:'',r.phone,r.email].filter(Boolean).join('／'))}${r.note?`<br>「${esc(r.note)}」`:''}</div>
+    ${dup?`<p class="note" style="color:var(--warn);margin:8px 0 0">同じ名前の業者「${esc(dup.name)}」が、もう登録されている${dup.active===false?'（使用停止中）':''}。別の業者なら、名前を変えてから承認する。</p>`:''}
+    <div class="fg cpform" style="grid-template-columns:1fr 1fr;margin-top:10px">
+      <div><label class="fl">業者の名前</label><input type="text" id="vsName" value="${esc(r.name)}"></div>
+      <div><label class="fl">職種</label><select id="vsKind">${opts(PKINDS,PKINDS.indexOf(r.kind)>=0?r.kind:KK.naiso)}</select></div>
+      <div><label class="fl">登録番号（インボイス）</label><input type="text" id="vsInv" placeholder="T＋13桁。あとで入れてもよい"></div>
+      <div><label class="fl">課税・免税</label><div class="bseg2" id="vsTax"><button type="button" class="on" data-v="1">課税</button><button type="button" data-v="0">免税</button></div></div>
+      ${team?`<div class="full"><label class="fl">支払</label><div class="bseg2" id="vsPay"><button type="button" class="on" data-v="">本部が払う（いつもの）</button><button type="button" data-v="${esc(r.org)}">${esc(orgName(r.org))}が払う（専属の職人）</button></div></div>`:''}</div>
+    <p class="note" style="margin:10px 0 0">承認すると、協力業者の一覧に出て、すぐ発注できる。振込先・締めと支払日は、そのあと業者のページで入れる。</p>
+    <div class="askbtn" style="margin-top:14px"><button class="btn small" id="vsBack">差し戻す（理由を書く）</button><span class="grow"></span><button class="btn small" id="askNo">あとで</button><button class="btn small primary" id="askYes">承認して登録する</button></div></div>`;
+  const dec=async(o)=>{ const {error}=await sb.from('vendor_requests').upsert(Object.assign({},r,{decided_by:(ME&&ME.name)||'',decided_at:new Date().toISOString()},o)); if(error)toast('申請の記録を直せなかった：'+error.message); await vreqLoad(); };
+  el.addEventListener('click',async e=>{
+    const sg=e.target.closest('.bseg2 button'); if(sg){ sg.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===sg)); return; }
+    if(e.target.id==='askNo'){ el.remove(); return; }
+    if(e.target.id==='vsBack'){ const why=prompt('差し戻す理由（申請した人の画面に出ます）'); if(why===null)return; el.remove(); await dec({st:'差し戻し',reply:why.trim()||'内容を確かめてください'}); render(); toast(`${r.name} の申請を差し戻した`); return; }
+    if(e.target.id!=='askYes')return;
+    const nm=el.querySelector('#vsName').value.trim(); if(!nm){ toast('業者の名前を入れてください'); return; }
+    if(DB.vendors.some(x=>x.name===nm)){ toast(`「${nm}」は、もう登録されている。別の業者なら名前を変える。同じ業者なら差し戻す`); return; }
+    e.target.disabled=true;
+    const on=i=>{ const b=el.querySelector('#'+i+' button.on'); return b?b.dataset.v:''; }, vid='V'+Math.random().toString(36).slice(2,10);
+    DB.vendors.unshift({id:vid,name:nm,full:'',inv:el.querySelector('#vsInv').value.trim(),type:VTYPES[0],defKind:el.querySelector('#vsKind').value,close:30,site:30,src:'申請から',taxable:on('vsTax')!=='0',active:true,
+      contact:r.contact||'',phone:r.phone||'',email:r.email||'',payBy:team?on('vsPay'):''});
+    save(); clearTimeout(dbSaveTimer); await dbSaveNow();
+    if(dbDirty){ DB.vendors=DB.vendors.filter(x=>x.id!==vid); e.target.disabled=false; return; }   /* 保存できなかった（知らせは保存の側が出す） */
+    el.remove(); await dec({st:'承認',vendor_id:vid,reply:''}); vpId=vid; vpTab='基本情報'; render();
+    toast(`${nm} を協力業者に登録した。振込先・締めと支払日を入れて、「招待する」で業者ページの案内を送る`); });
   document.body.appendChild(el);
 }
 function vAddDialog(){
@@ -7379,6 +7455,8 @@ document.addEventListener('click',e=>{
     if((x=c('tr[data-bopen]'))){ bOpen=x.dataset.bopen; render(); window.scrollTo(0,0); return; }
     if((x=c('tr[data-bcl]'))){ bCl=x.dataset.bcl; bView='case'; render(); return; } }
   if(e.target.id==='vAdd'){ vAddDialog(); return; }
+  if(e.target.id==='vReq'){ vReqDialog(); return; }
+  { const b=e.target.closest&&e.target.closest('[data-vreqsee],[data-vreqdel],[data-vreqagain]'); if(b){ if(b.dataset.vreqsee)vReqSee(b.dataset.vreqsee); else if(b.dataset.vreqdel)vReqDel(b.dataset.vreqdel); else vReqDialog(VREQ.find(x=>x.id===b.dataset.vreqagain)); return; } }
   if(e.target.id==='vpBack'){ vpId=''; render(); return; }
   { const vm=e.target.closest&&e.target.closest('[data-vkmain]'); if(vm&&tab==='vendor'&&vpId){ e.preventDefault(); const v=DB.vendors.find(x=>x.id===vpId), k=vm.dataset.vkmain; if(v&&v.defKind!==k){ snap('vendor:'+v.id+':main'); const ks=vendorKinds(v); v.defKind=k; v.kinds=ks.filter(x=>x!==k).join(','); save(); render(); } return; } }
   if(e.target.id==='vRename'){ const v=DB.vendors.find(x=>x.id===vpId); if(v)vRenameAsk(v); return; }
