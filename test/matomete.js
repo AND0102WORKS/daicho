@@ -35,7 +35,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('Excel の表を貼り付けると、押していたマスから右・下へ入る', (await p.inputValue('[data-bk="4|prop"]'))==='見本アール神田'&&(await p.inputValue('[data-bk="5|code"]'))==='048887-0304'&&(await p.inputValue('[data-bk="5|addr"]'))==='東京都渋谷区見本2-16-2'&&(await T('#bkGo')).includes('4件を案件にする'), await T('#bkSum'));
   // 一覧表を横に映す（見るだけ）
   await p.setInputFiles('#bkFile',__dirname+'/samples/po-sample.png'); await p.waitForTimeout(700);
-  ok('一覧表（画像）を横に映せる。＋で大きくできる', !(await p.$eval('#bkView',x=>x.hidden))&&!!(await p.$('#bkPage img'))&&await (async()=>{ await p.click('[data-bkz="1"]'); return (await p.$eval('#bkPage img',x=>x.style.width))==='125%'; })());
+  ok('一覧表（画像）を横に映せる。＋で大きくできる', !(await p.$eval('#bkView',x=>x.hidden))&&!!(await p.$('#bkPage img'))&&await (async()=>{ await p.click('[data-bkz="1"]'); return (await p.$eval('#bkPage .bkpg',x=>x.style.width))==='125%'; })());
   await p.setInputFiles('#bkFile',__dirname+'/samples/list-sample.pdf'); await p.waitForTimeout(2500);
   ok('PDF も映せる', !!(await p.$('#bkPage canvas')));
   await p.screenshot({path:__dirname+'/matomete1.png'});
