@@ -37,9 +37,15 @@ const ok=(name,cond,extra)=>{ console.log((cond?'OK  ':'NG  ')+name+(extra!==und
   const ph=await q("select cat,phase from photos where proc_id='P1' order by phase");
   ok('写真が写真台帳に入った（清掃・前1／後2）',ph.length===3&&ph.filter(x=>x.phase==='後').length===2&&ph.every(x=>x.cat==='清掃'),ph);
   ok('業者ページに自分の写真が出る',(await v.$$('#pMine .thumbs img')).length===3);
+  await v.waitForTimeout(500);
+  const imgs=await v.$$eval('#pMine .thumbs img',xs=>xs.map(x=>({src:x.getAttribute('src'),w:x.naturalWidth})));
+  ok('自分の写真も会社の窓口を通して見る（保存領域を直接は見ない）・画像が出る',imgs.length===3&&imgs.every(x=>x.src.includes('/functions/v1/case-photos?')&&!x.src.includes('/storage/')&&x.w>0),imgs);
+  const fsx=require('fs'), pth=require('path'), STO=pth.join(require('os').tmpdir(),'fakesb-storage','reports');
+  const delPath=(await q("select path from photos where id=$1",[await v.getAttribute('#pMine [data-delph]','data-delph')]))[0].path;
   await v.screenshot({path:'photo-sheet.png'});
   await v.click('#pMine [data-delph]'); await v.waitForTimeout(1200);
   ok('自分の写真を外せる',(await q("select count(*)::int n from photos where proc_id='P1'"))[0].n===2);
+  ok('外した写真は本体も消える',!fsx.existsSync(pth.join(STO,delPath)),delPath);
   await v.click('#pClose'); await v.waitForTimeout(300);
   await v.click('.job [data-rep]'); await v.waitForTimeout(1500);
   ok('完了報告の画面に、入れた写真の枚数と小さい写真が出る',(await v.textContent('#rPhotoNote')).includes('入れた写真　2枚')&&(await v.$$('#rPhotoNote .thumbs img')).length===2, await v.textContent('#rPhotoNote'));

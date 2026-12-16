@@ -722,7 +722,8 @@ const catOfKind=k=>PCK[KIND_PK[k]||KROLE[k]]||PCK.other||PCATS[0];
 const phLabel=(cat,ph)=>ph?(cat===PCK.fix?'是正':'施工')+ph:'';
 let PS=null;   /* 写真シート：{pid, cat, phase, ups:[{url,st,path,cat,phase,p,done}], mine:[登録済み]} */
 const today=()=>fmt(new Date());
-async function signed(paths){ if(!paths.length)return {}; const {data}=await sb.storage.from('reports').createSignedUrls(paths,3600); const m={}; (data||[]).forEach(x=>{ if(x.signedUrl)m[x.path]=x.signedUrl; }); return m; }
+/* 自分が入れた写真の画像も、会社の窓口（Edge Function）を通して受け取る。保存領域を直接は見ない */
+function signed(pid,list){ const m={}; (list||[]).forEach(x=>{ m[x.path]=`${SB_URL}/functions/v1/case-photos?t=${encodeURIComponent(token)}&p=${encodeURIComponent(pid)}&i=${encodeURIComponent(x.id)}`; }); return m; }
 async function openReport(pid){
   const p=ROWS[pid]; if(!p)return; const r=p.rep||{};
   RP={pid,keep:(r.photos||[]).slice(),ups:[]};
@@ -740,7 +741,7 @@ async function openReport(pid){
 /* 完了報告の中に、この工程で入れた写真を出す（入れ忘れに気づけるように） */
 async function repPhotos(pid){
   const box=document.getElementById('rPhotoNote'); if(!box)return;
-  let mine=[], urls={}; try{ const {data}=await sb.rpc('my_photos',{p_token:token,p_proc:pid}); mine=data||[]; urls=await signed(mine.map(x=>x.path)); }catch(e){}
+  let mine=[], urls={}; try{ const {data}=await sb.rpc('my_photos',{p_token:token,p_proc:pid}); mine=data||[]; urls=signed(pid,mine); }catch(e){}
   if(!RP||RP.pid!==pid)return;
   const g={}; mine.forEach(x=>{ const k=x.cat+(x.phase?'（'+phLabel(x.cat,x.phase)+'）':''); (g[k]=g[k]||[]).push(x); });
   box.innerHTML=(mine.length?`<div class="rpn">入れた写真　${mine.length}枚</div><div class="meta">${Object.entries(g).map(([k,xs])=>`${esc(k)} ${xs.length}枚`).join('　')}</div>
@@ -757,7 +758,7 @@ async function openPhotos(pid,fromRep){
 }
 async function loadMine(){
   const {data}=await sb.rpc('my_photos',{p_token:token,p_proc:PS.pid});
-  PS.mine=data||[]; PS.urls=await signed(PS.mine.map(x=>x.path)); drawPS();
+  PS.mine=data||[]; PS.urls=signed(PS.pid,PS.mine); drawPS();
 }
 function drawPS(){
   if(!PS)return;
@@ -1090,8 +1091,8 @@ document.addEventListener('click',async e=>{
   const rt=e.target.closest('[data-retry]'); if(rt&&PS){ upStart(PS.ups[+rt.dataset.retry]); drawPS(); return; }
   if(e.target.id==='pUp'&&PS){ PS.ups.filter(u=>u.st==='ng').forEach(upStart); drawPS(); return; }
   const dp=e.target.closest('[data-delph]'); if(dp&&PS&&!busy){ if(!confirm('この写真を外しますか？'))return; busy=true;
-    const {data}=await sb.rpc('del_my_photo',{p_token:token,p_id:dp.dataset.delph}); busy=false;
-    if(data===true)await sb.storage.from('reports').remove([dp.dataset.path]); else alert('外せませんでした（完了報告が承認済みの写真は外せません）');
+    let ok=false; try{ const r=await sb.functions.invoke('case-photos',{body:{token,proc:PS.pid,del:dp.dataset.delph}}); ok=!!(r.data&&r.data.ok); }catch(e){} busy=false;   /* 外すのも会社の窓口を通す（写真の登録と本体をまとめて消す） */
+    if(!ok)alert('外せませんでした（完了報告が承認済みの写真は外せません）');
     loadMine(); return; }
   if(e.target.id==='pClose'){ if(PS&&PS.ups.some(u=>u.st==='up')&&!confirm('まだ送信中の写真があります。閉じると送信が止まることがあります。閉じますか？'))return;
     const back=PS&&PS.back&&RP?RP.pid:''; document.getElementById('pm').hidden=true; PS=null;

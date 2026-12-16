@@ -3,6 +3,8 @@
 //   POST {token, proc}            → 写真の一覧 {photos:[{id,cat,phase,mine}]}
 //   GET  ?t=<token>&p=<proc>&i=<写真 id> → 写真そのもの（画像）
 //   GET  ?t=<token>&p=<proc>&f=<ファイル id> → 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ。一覧は RPC my_case_files
+//   POST {token, proc, del:<写真 id>} → 自分が入れた写真を外す {ok}（完了報告が承認される前だけ。登録と本体をまとめて消す）
+//   業者ページは保存領域を直接は見ない・消さない（ログインなしで保存領域を見られると、ほかの業者のフォルダ名が分かるため）
 // 写真の場所（path）や期限つきリンクは返さない：場所にはほかの業者のフォルダ名（＝その業者のリンク）が入っているため、画像はここを通して渡す。
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -47,9 +49,18 @@ Deno.serve(async (req) => {
       if (!blob) return new Response("not found", { status: 404, headers: cors });
       return new Response(blob, { headers: { ...cors, "Content-Type": blob.type || "image/jpeg", "Cache-Control": "private, max-age=3600" } });
     }
-    const { token, proc, schema } = await req.json();
-    const { db } = client(schema);
+    const { token, proc, schema, del } = await req.json();
+    const { db, bucket } = client(schema);
     const c = token && proc ? await caseOf(db, token, proc) : null;
+    if (del) {   // 自分が入れた写真を外す。決まり（承認前だけ）は DB の del_my_photo
+      if (!c) return json({ ok: false });
+      const { data: f } = await db.from("photos").select("path").eq("id", String(del)).eq("case_id", c.case_id).eq("who", c.name).maybeSingle();
+      if (!f) return json({ ok: false });
+      const { data: done } = await db.rpc("del_my_photo", { p_token: token, p_id: String(del) });
+      if (done !== true) return json({ ok: false });
+      await db.storage.from(bucket).remove([f.path]);
+      return json({ ok: true });
+    }
     if (!c) return json({ photos: [] });
     const { data: ph } = await db.from("photos").select("id,cat,phase,who,created_at").eq("case_id", c.case_id).order("created_at").limit(600);
     const hid = await hiddenCats(db, c.org);

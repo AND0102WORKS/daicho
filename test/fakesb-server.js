@@ -13,6 +13,10 @@ async function handle(body){
   if(op==='fn'&&body.name==='case-photos'){   // src/functions/case-photos と同じ確かめ方：その業者の工程の案件の写真だけ。場所（path）は返さない
     const b=body.body||{}; const v=await q('select name,org from vendors where token=$1 and active',[b.token]); if(!v.rows.length)return {photos:[]};
     const p=await q('select case_id from procs where id=$1 and who=$2',[b.proc,v.rows[0].name]); if(!p.rows.length)return {photos:[]};
+    if(b.del){   // 自分が入れた写真を外す（Edge Function の POST {del} のまね）：登録を消してから本体も消す
+      const f=await q('select path from photos where id=$1 and case_id=$2 and who=$3',[b.del,p.rows[0].case_id,v.rows[0].name]); if(!f.rows.length)return {ok:false};
+      const d=await q('select del_my_photo($1,$2) r',[b.token,b.del]); if(d.rows[0].r!==true)return {ok:false};
+      try{ fs.unlinkSync(path.join(STORE,'reports',f.rows[0].path)); }catch(e){} return {ok:true}; }
     const ph=await q('select id,cat,phase,who from photos where case_id=$1 order by created_at',[p.rows[0].case_id]);
     const hs=await q("select value from settings where org=$1 and key='photo_cats'",[v.rows[0].org]), hv=hs.rows.length&&Array.isArray(hs.rows[0].value)?hs.rows[0].value:[], hid=hv.filter(x=>x&&x.hide).map(x=>x.n);   // 「社内だけ」の区分は渡さない（本人の写真は別）
     return {photos:ph.rows.filter(r=>r.who===v.rows[0].name||hid.indexOf(r.cat)<0).map(r=>({id:r.id,cat:r.cat,phase:r.phase,mine:r.who===v.rows[0].name}))}; }
