@@ -1085,7 +1085,9 @@ const matsOf=cid=>(DB.mats||[]).filter(m=>m.case===cid);
 const matBud=m=>Math.round((+m.qty||0)*(+m.budget||0));
 const matAmt=m=>m.bought?Math.round((+m.qty||0)*(+m.price||0)):0;
 const matSee=m=>m.bought?matAmt(m):matBud(m);   /* 見込み：注文済みは実際の額、まだなら予定の額 */
-const matCost=cid=>matsOf(cid).reduce((a,m)=>a+matAmt(m),0);
+/* 案件の売上・原価・粗利は、データベースが計算した数字（MONEY＝case_money）を出す。画面で計算するのは、まだ保存していない新しい案件だけ（決まりは同じ） */
+const moneyOf=id=>(typeof MONEY!=='undefined'&&MONEY&&MONEY[id])||null;
+const matCost=cid=>{ const z=moneyOf(cid); return z?z.m:matsOf(cid).reduce((a,m)=>a+matAmt(m),0); };
 /* 材料の単価の呼び出し：前に買ったことのある品名（いちばん新しい注文の単価・買う先・単位）→ 無ければ単価表の原価 */
 const matKey=x=>String(x||'').normalize('NFKC').replace(/[\s　]/g,'').toLowerCase();
 function matRecall(name,skipId){
@@ -1099,9 +1101,9 @@ function matRecall(name,skipId){
 const matSweep=()=>{ const ls=new Set((DB.lines||[]).map(l=>l.id)), cs=new Set(DB.cases.map(c=>c.id)); DB.mats=(DB.mats||[]).filter(m=>cs.has(m.case)&&(!m.line||ls.has(m.line))); };
 /* 案件No：通販の注文画面（Amazon ビジネスの「発注番号」、モノタロウの「参照番号」など）に入れる番号。案件の id の数字から作る */
 const caseCode=c=>{ const m=/^[A-Z]+(\d+)/.exec(String((c&&c.id)||'')); return m?'AW-'+m[1]:''; };
-const procCost=id=>procsOf(id).reduce((a,p)=>a+(+p.amt||0),0);   /* 発注（業者へ）の分だけ */
+const procCost=id=>{ const z=moneyOf(id); return z?z.c-z.m:procsOf(id).reduce((a,p)=>a+(+p.amt||0),0); };   /* 発注（業者へ）の分だけ */
 const costOf=id=>procCost(id)+matCost(id);
-const salesEx=c=>(+c.sales||0)+(+c.add||0);
+const salesEx=c=>{ const z=c&&c.id?moneyOf(c.id):null; return z?z.s:(+c.sales||0)+(+c.add||0); };
 const salesOf=c=>inc(salesEx(c));
 const grossOf=c=>salesEx(c)-costOf(c.id);
 /* 税抜を大きく、税込を小さく */

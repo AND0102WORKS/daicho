@@ -860,6 +860,18 @@ async function offDecide(who,month,ok){
   const f=days.join(','); if(f)kvSaved.off[k]=f; else delete kvSaved.off[k];
   return true;
 }
+/* ---- 金額（案件ごとの売上・原価・粗利）はデータベースが計算する（case_money）。画面はその数字を出すだけ ----
+   MONEY[案件id]={s:売上（税抜・追加受注こみ）, c:原価, m:うち材料・経費}。保存のあと・ほかの人が直したあとに読み直す。
+   まだ保存していない新しい案件（DB に行が無い）と、case_money の無い古い DB だけ、画面の側で同じ決まりで計算する */
+let MONEY=null, moneyTimer=null;
+async function moneyLoad(){
+  if(!sb)return false;
+  try{ const rows=await fetchAll('case_money','id,org,sales,cost,cost_mat'), m={};
+    rows.forEach(r=>{ if(orgOk('cases',r))m[r.id]={s:+r.sales||0,c:+r.cost||0,m:+r.cost_mat||0}; });
+    const ch=JSON.stringify(m)!==JSON.stringify(MONEY); MONEY=m; return ch;
+  }catch(e){ alog('money',(e&&e.message)||e); return false; }
+}
+function moneySoon(){ clearTimeout(moneyTimer); moneyTimer=setTimeout(async()=>{ if(dbBusy||dbDirty){ moneySoon(); return; } if(await moneyLoad())renderIdle(); },200); }
 async function dbLoad(){
   const [cases,procs,lines,orders,vendors,clients,prices,recv,paid,off,settings,reports,invoices,bills,afters,mats]=await Promise.all([
     fetchAll('cases'),fetchAll('procs'),fetchAll('lines'),fetchAll('orders'),fetchAll('vendors'),fetchAll('clients'),fetchAll('prices'),
@@ -902,6 +914,7 @@ async function dbLoad(){
   if(typeof undoStack!=='undefined')undoStack.length=0; remoteLog.length=0;   /* 読み直す前の控えに戻すと、その間の他の人の変更を消してしまう */
   senRefresh(); if(typeof stApply==='function')stApply(); if(typeof kApply==='function')kApply();
   M.kensa=(DB.vendors.find(v=>isInsp(v.defKind))||{}).name||'';
+  await moneyLoad();
   dbState='読み込んだ '+new Date().toTimeString().slice(0,5);
   alog('load','cases='+DB.cases.length+' procs='+DB.procs.length+' lines='+DB.lines.length+' orders='+DB.orders.length);
 }
@@ -961,7 +974,7 @@ async function dbSaveNow(){
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
     if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts;}
-    dbState='保存した '+new Date().toTimeString().slice(0,5);
+    dbState='保存した '+new Date().toTimeString().slice(0,5); moneySoon();
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);
     const em=String((e&&e.message)||e);
@@ -1000,6 +1013,7 @@ function dbSubscribe(){
   Object.keys(COLS).forEach(t=>{
     rtChan.on('postgres_changes',{event:'*',schema:'public',table:t},payload=>{
       const arr=DB[t]||[];
+      if(t==='cases'||t==='procs'||t==='mats')moneySoon();   /* 金額に関わる行が変わったら、DB の計算を読み直す */
       if(payload.eventType==='DELETE'){ const id=payload.old&&payload.old.id; if(!id)return; const dk=t+':'+id;
         const mine=ownDel[dk]&&Date.now()-ownDel[dk]<60000; delete ownDel[dk];
         const i=arr.findIndex(r=>r.id===id);
@@ -1062,6 +1076,7 @@ async function dbResync(why){
         if((cur[k]||'')===(kvSaved.off[k]||'')&&(cur[k]||'')!==rv){ (DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).map(Number); if(rv)kvSaved.off[k]=rv; else delete kvSaved.off[k]; n++; } });
       if(JSON.stringify(DB.offx)!==was)n++; }catch(e){}
     alog('resync',why+' '+n);
+    if(await moneyLoad())n++;
     if(n){ senRefresh(); renderIdle(); }
   }catch(e){ alog('resync ERR',(e&&e.message)||e); }
   finally{ resyncBusy=false; }
@@ -1231,7 +1246,9 @@ const matsOf=cid=>(DB.mats||[]).filter(m=>m.case===cid);
 const matBud=m=>Math.round((+m.qty||0)*(+m.budget||0));
 const matAmt=m=>m.bought?Math.round((+m.qty||0)*(+m.price||0)):0;
 const matSee=m=>m.bought?matAmt(m):matBud(m);   /* 見込み：注文済みは実際の額、まだなら予定の額 */
-const matCost=cid=>matsOf(cid).reduce((a,m)=>a+matAmt(m),0);
+/* 案件の売上・原価・粗利は、データベースが計算した数字（MONEY＝case_money）を出す。画面で計算するのは、まだ保存していない新しい案件だけ（決まりは同じ） */
+const moneyOf=id=>(typeof MONEY!=='undefined'&&MONEY&&MONEY[id])||null;
+const matCost=cid=>{ const z=moneyOf(cid); return z?z.m:matsOf(cid).reduce((a,m)=>a+matAmt(m),0); };
 /* 材料の単価の呼び出し：前に買ったことのある品名（いちばん新しい注文の単価・買う先・単位）→ 無ければ単価表の原価 */
 const matKey=x=>String(x||'').normalize('NFKC').replace(/[\s　]/g,'').toLowerCase();
 function matRecall(name,skipId){
@@ -1245,9 +1262,9 @@ function matRecall(name,skipId){
 const matSweep=()=>{ const ls=new Set((DB.lines||[]).map(l=>l.id)), cs=new Set(DB.cases.map(c=>c.id)); DB.mats=(DB.mats||[]).filter(m=>cs.has(m.case)&&(!m.line||ls.has(m.line))); };
 /* 案件No：通販の注文画面（Amazon ビジネスの「発注番号」、モノタロウの「参照番号」など）に入れる番号。案件の id の数字から作る */
 const caseCode=c=>{ const m=/^[A-Z]+(\d+)/.exec(String((c&&c.id)||'')); return m?'AW-'+m[1]:''; };
-const procCost=id=>procsOf(id).reduce((a,p)=>a+(+p.amt||0),0);   /* 発注（業者へ）の分だけ */
+const procCost=id=>{ const z=moneyOf(id); return z?z.c-z.m:procsOf(id).reduce((a,p)=>a+(+p.amt||0),0); };   /* 発注（業者へ）の分だけ */
 const costOf=id=>procCost(id)+matCost(id);
-const salesEx=c=>(+c.sales||0)+(+c.add||0);
+const salesEx=c=>{ const z=c&&c.id?moneyOf(c.id):null; return z?z.s:(+c.sales||0)+(+c.add||0); };
 const salesOf=c=>inc(salesEx(c));
 const grossOf=c=>salesEx(c)-costOf(c.id);
 /* 税抜を大きく、税込を小さく */

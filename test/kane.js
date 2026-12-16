@@ -49,6 +49,16 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await q("update procs set amt=amt+7 where id='KP3'");
   z=await q('select * from order_money_check');
   ok('ずれた行があれば、点検に出る（工程・入っている額・計算した額）', z.length===1&&z[0].proc_id==='KP3'&&+z[0].amt===10017&&+z[0].calc===10010, z);
+  // 画面はデータベースの数字を出す（自分では計算しない）
+  ok('画面は DB の計算（case_money）を読み込んでいる', await p.evaluate(()=>!!MONEY&&!!MONEY.K1&&MONEY.K1.c===629000));
+  const seen=await p.evaluate(async()=>{ const l=DB.lines.find(x=>x.id==='KL1'); l.price=26000; syncOrderAmt('KO1'); save(); const now=costOf('K1'); await new Promise(r=>setTimeout(r,1800)); return [now,costOf('K1')]; });
+  ok('直した直後は前の数字のまま、保存されると DB の数字（630,000）に変わる', seen[0]===629000&&seen[1]===630000, seen);
+  await q("update cases set add_amt=70000 where id='K1'");
+  const s2=await p.evaluate(async()=>{ await moneyLoad(); const c=DB.cases.find(x=>x.id==='K1'); return [salesEx(c),grossOf(c),c.add]; });
+  ok('DB の数字が変われば、画面の売上・粗利はそれに従う（画面の手元の値では計算しない）', s2[0]===1070000&&s2[1]===440000&&+s2[2]===50000, s2);
+  await q("update cases set add_amt=50000 where id='K1'");
+  const s3=await p.evaluate(()=>{ const c={id:'KNEW',sales:1000,add:200}; DB.procs.push({id:'KPX',case:'KNEW',amt:300}); const r=[salesEx(c),costOf('KNEW')]; DB.procs.pop(); return r; });
+  ok('まだ保存していない新しい案件だけ、同じ決まりで画面が計算する', s3[0]===1200&&s3[1]===300, s3);
   // 行ごとの決まり：Bチームの人には自分のチームの金額だけ
   await q("insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000b1','kb@example.com') on conflict do nothing");
   await q("insert into profiles(id,email,name,org,role) values ('00000000-0000-0000-0000-0000000000b1','kb@example.com','B','fc_b','staff') on conflict (id) do update set org='fc_b',role='staff'");
