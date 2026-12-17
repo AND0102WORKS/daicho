@@ -2089,7 +2089,7 @@ function addLines(cid,rows,noSnap){
 let PDFJS=null;
 function loadPdfJs(){
   if(PDFJS)return PDFJS;
-  PDFJS=new Promise((ok,ng)=>{ const base=siteBaseRoot()+'vendor/pdfjs/', sc=document.createElement('script'); sc.src=base+'pdf.min.js';
+  PDFJS=new Promise((ok,ng)=>{ const base=siteBaseRoot()+'../vendor/pdfjs/', sc=document.createElement('script'); sc.src=base+'pdf.min.js';
     sc.onload=()=>{ const L=window.pdfjsLib; if(!L){ng(new Error('pdf.js'));return;} L.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.js'; ok({L,base}); };
     sc.onerror=()=>{ PDFJS=null; ng(new Error('読み取りの部品を読み込めなかった')); }; document.head.appendChild(sc); });
   return PDFJS;
@@ -2128,7 +2128,7 @@ async function pdfRows(file,onMsg){
 let TESS=null;
 function loadTess(){
   if(TESS)return TESS;
-  const base=siteBaseRoot()+'vendor/tesseract/';
+  const base=siteBaseRoot()+'../vendor/tesseract/';
   TESS=new Promise((ok,ng)=>{ const sc=document.createElement('script'); sc.src=base+'tesseract.min.js';
     sc.onload=async()=>{ try{ ok(await window.Tesseract.createWorker('jpn',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true})); }catch(e){ TESS=null; ng(e); } };
     sc.onerror=()=>{ TESS=null; ng(new Error('読み取りの部品を読み込めなかった')); }; document.head.appendChild(sc); });
@@ -2168,7 +2168,7 @@ async function ocrRows(src){
 }
 /* Excel・CSV → 行の配列。セルの列の位置を、そのまま横の位置として使う */
 let XLSXP=null;
-function loadXlsx(){ if(XLSXP)return XLSXP; XLSXP=new Promise((ok,ng)=>{ const sc=document.createElement('script'); sc.src=siteBaseRoot()+'vendor/xlsx/xlsx.full.min.js';
+function loadXlsx(){ if(XLSXP)return XLSXP; XLSXP=new Promise((ok,ng)=>{ const sc=document.createElement('script'); sc.src=siteBaseRoot()+'../vendor/xlsx/xlsx.full.min.js';
   sc.onload=()=>ok(window.XLSX); sc.onerror=()=>{ XLSXP=null; ng(new Error('読み取りの部品を読み込めなかった')); }; document.head.appendChild(sc); }); return XLSXP; }
 async function sheetRows(file){
   const X=await loadXlsx(), wb=X.read(new Uint8Array(await file.arrayBuffer()),{type:'array'});

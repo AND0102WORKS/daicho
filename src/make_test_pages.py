@@ -34,6 +34,8 @@ conv('index.html', [
     # 業者に知らせる：テスト用の棚の発注・業者・端末で知らせる（リンクはテスト用のページ、見出しに【テスト】。2026-12-10 北村さんの指示）
     ("{body:{order_id:oid}}", "{body:{order_id:oid,schema:'test'}}", 1),
     ("{body:{proc_id:pid}}", "{body:{proc_id:pid,schema:'test'}}", 1),
+    # 書類の読み取りの部品（PDF・Excel・文字認識）は本番の docs/vendor/ を使う。テスト用の中には置いていないので1つ上を見る（2026-12-17）
+    ("siteBaseRoot()+'vendor/", "siteBaseRoot()+'../vendor/", 3),
 ])
 OPT = "{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}"
 OPT2 = "{db:{schema:'test'},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}"
