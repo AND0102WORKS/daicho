@@ -1,4 +1,4 @@
-# テスト用の台帳・業者ページ・発注書（docs/test/）を、今の本番のページから作る（2026-11-21 時点で固定）。
+# テスト用の台帳・業者ページ・発注書（docs/test/）を、今の本番のページから作る（2026-11-21 に作り、12/10・12/17 に作り直し）。
 #   python3 src/make_test_pages.py
 # 今後の本番の直しはテスト用には入れない（このスクリプトは作り直しのときだけ手で流す）。
 # 違うところ：データはテスト用の棚（schema test）、写真は reports-test、画面の上に「テスト用」の帯。ログインは本番と共通。
@@ -42,7 +42,8 @@ OPT2 = "{db:{schema:'test'},auth:{persistSession:false,autoRefreshToken:false,de
 conv('me.html', [(OPT, OPT2, 1),
     ("{body:{token,proc:pid}}", "{body:{token,proc:pid,schema:'test'}}", 1),
     ("&f=${encodeURIComponent(f.id)}`", "&f=${encodeURIComponent(f.id)}&s=test`", 1),
-    ("&i=${encodeURIComponent(x.id)}`", "&i=${encodeURIComponent(x.id)}&s=test`", 1),
+    ("&i=${encodeURIComponent(x.id)}`", "&i=${encodeURIComponent(x.id)}&s=test`", 2),   # 写真は会社の窓口から（2026-12-16 守りの見直しで2か所）
+    ("{body:{token,proc:PS.pid,del:dp.dataset.delph}}", "{body:{token,proc:PS.pid,del:dp.dataset.delph,schema:'test'}}", 1),
     ("<title>発注と工程｜アンドワークス</title>", "<title>【テスト用】発注と工程</title>", 1)])
 conv('order.html', [(OPT, OPT2, 1), ("<title>発注書</title>", "<title>【テスト用】発注書</title>", 1)])
 

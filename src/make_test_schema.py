@@ -35,6 +35,8 @@ s = re.sub(r"drop policy if exists \w+ on role_presets; create policy [^\n]*\n",
 s = re.sub(r"(?<!public\.)\brole_presets\b", "public.role_presets", s)
 # 関数の search_path
 s = re.sub(r"set search_path *= *public\b", "set search_path = test, extensions", s)
+# データベースから写した書き方（SET search_path TO 'public'）も同じに（2026-12-17。これが残るとテスト用の関数が本番の表を読む）
+s = re.sub(r"(?i)\bset search_path +to +'?public'?(?![\w.])", "SET search_path TO test, extensions", s)
 # 写真の置き場所
 s = s.replace("bucket_id='reports'", "bucket_id='reports-test'")
 s = s.replace("values ('reports','reports',false)", "values ('reports-test','reports-test',false)")
@@ -46,6 +48,7 @@ s = re.sub(r"\breports_(vendor|staff)_(insert|select|delete)\b", r"reportstest_\
 bad = [w for w in ['auth.users for each row', 'on auth.users', 'public.vendor_token_ok', "bucket_id='reports'", 'search_path = public', 'search_path=public', 'create table if not exists profiles'] if w in s]
 if bad: sys.exit('残っている: %s' % bad)
 if re.search(r"\bpublic\.(?!profiles\b|role_presets\b)", s): sys.exit('public. の参照が残っている')
+if re.search(r"(?i)search_path\s*(=|to)\s*'?public\b", s): sys.exit('関数の search_path に public が残っている')
 if re.search(r"create table if not exists (public\.)?role_presets", s): sys.exit('role_presets を作ろうとしている')
 
 head = """-- テスト用の棚（schema test）。src/make_test_schema.py が本番の schema.sql から作った（2026-11-21 時点で固定。今後の本番の変更は入れない）
