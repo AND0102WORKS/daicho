@@ -82,7 +82,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const nIns=await p.evaluate(()=>DB.vendors.filter(v=>v.active!==false&&canInspect(v)).length);
   await q("insert into cases(id,client,prop,kind,st,live,sales,plan) values ('CN3','日本財託','検査足す見本 1','清掃のみ','受注',true,1000,current_date+2)"); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1300);
   await p.evaluate(()=>{ tab='kanko'; kMonth=ym(DB.cases.find(x=>x.id==='CN3').plan); render(); }); await w();
-  await p.click('[data-addins="CN3"]'); await saved();
+  ok('完工予定に「検査を足す」のボタンは無い（検査は工程を組むで発注する）', !(await p.$('[data-addins]')));
+  await p.evaluate(()=>addInspection('CN3')); await saved();
   const ai=await one("select who from procs where case_id='CN3' and kind='AW検査'");
   ok('「AW検査を足す」：検査のできる人が2人以上なら、担当は決めずに入れる（1人だけなら、その人）', !!ai&&(nIns===1?ai.who!=='':ai.who===''), {nIns,ai});
   ok('ページのエラーなし', errs.length===0, errs);

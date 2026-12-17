@@ -14,7 +14,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(2000);
   const n0=(await one("select count(*)::int n from cases")).n;
   ok('案件台帳に「まとめて立てる」がある', !!(await p.$('#bulkCase')));
-  await p.click('#bulkCase'); await w();
+  await p.click('[data-more="ledMore"]'); await p.click('#bulkCase'); await w();
   ok('開くと、15行の空の表が出る。顧客と区分を選ぶまで、案件にするは押せない', (await p.$$('#bkBody tr')).length===15&&await p.$eval('#bkGo',x=>x.disabled)&&(await p.$$('#bkBody tr:first-child input, #bkBody tr:first-child select')).length===10);
   // 今日から3日後・4日後（年をまたいでも通るように、その場で作る）
   const dd=n=>{ const d=new Date(); d.setDate(d.getDate()+n); return d; }, iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -40,7 +40,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('PDF も映せる', !!(await p.$('#bkPage canvas')));
   await p.screenshot({path:__dirname+'/matomete1.png'});
   // やめても、入れた内容は残る
-  await p.click('#askNo'); await w(); await p.click('#bulkCase'); await w();
+  await p.click('#askNo'); await w(); await p.click('[data-more="ledMore"]'); await p.click('#bulkCase'); await w();
   ok('「やめる」で閉じても、入れた内容は残っている', (await p.inputValue('[data-bk="0|prop"]'))==='見本ロード北千住'&&(await p.inputValue('[data-bk="5|prop"]'))==='見本シア幡ヶ谷'&&(await one("select count(*)::int n from cases")).n===n0);
   await p.selectOption('#bkClient','日本財託'); await p.selectOption('#bkKind','原状回復工事一式'); await w();
   await p.click('#bkGo'); await saved();
@@ -50,7 +50,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('入れた項目が案件に入る：物件名＋号室・住所・コード・解約日・立会日・時刻・種類・鍵情報・メモ。退去日と金額は空・状態は受付', !!m0&&m0.prop==='見本ロード北千住 204'&&m0.addr==='東京都足立区見本1-20-9'&&m0.cd===iso(d3)&&m0.od===null&&m0.md===iso(d4)&&m0.meet_time==='10:00'&&m0.meet_kind==='室内確認'&&m0.key_info==='右2回3・左1回5'&&m0.memo==='当社'&&m0.st==='受付'&&m0.sales===0&&m0.client==='日本財託'&&m0.kind==='原状回復工事一式', m0);
   ok('立てたあと、案件台帳に出る', (await T('#main')).includes('見本ロード北千住 204')&&(await T('#toast')).includes('4件 立てた'));
   // もう一度開くと、空の表から
-  await p.click('#bulkCase'); await w();
+  await p.click('[data-more="ledMore"]'); await p.click('#bulkCase'); await w();
   ok('立てたあとに開くと、空の表から始まる', (await p.inputValue('[data-bk="0|prop"]'))==='');
   await fill(0,{code:'001612-0204',prop:'見本ロード北千住',room:'204'}); await p.selectOption('#bkClient','日本財託'); await w();
   ok('さっき立てた物件を、もう一度入れると「台帳にある」になる（二重に立たない）', (await T('#bkBody tr:first-child .bks')).includes('台帳にある（コードが同じ）'));
