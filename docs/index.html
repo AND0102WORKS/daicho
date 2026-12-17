@@ -492,6 +492,17 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 .vreqband.mine{background:var(--bg2,#FAFAF7);border-left-color:var(--line)}
 .vreqband .vreqi{display:inline-flex;align-items:center;gap:8px}.vreqband small{color:var(--sub);font-size:12.5px}
 .vreqfrom{background:#FAFAF7;border:1px solid var(--line2,#E6E4DA);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.seisheet{background:#fff;border:1px solid var(--line2,#E6E4DA);border-radius:14px;padding:26px 30px;max-width:1080px}
+.seitop{display:flex;align-items:flex-end;gap:16px;border-bottom:2px solid #2F4F3E;padding-bottom:12px}.seitop h3{margin:0 0 4px;font-size:22px}.seitop small{color:var(--sub);font-size:12.5px}
+.seitot{margin-left:auto;text-align:right}.seitot b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.seiclose{font-size:13.5px;color:var(--sub);margin:10px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seiboxes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:14px 0 6px}.seibox{background:#FAFAF7;border:1px solid var(--line2,#E6E4DA);border-radius:10px;padding:9px 11px}.seibox small{display:block;font-size:12.5px;color:var(--sub)}.seibox b{font-size:17px;font-variant-numeric:tabular-nums}
+.seim{color:#A0432B}
+.seisec{margin-top:18px}.seih{display:flex;align-items:center;gap:10px;font-size:16px}.seih i{flex:none;width:26px;height:26px;border-radius:50%;background:#2F4F3E;color:#fff;font-style:normal;font-size:14px;display:inline-flex;align-items:center;justify-content:center}.seih small{color:var(--sub);font-size:12.5px}.seiamt{font-variant-numeric:tabular-nums}
+table.seit{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}table.seit th{text-align:left;font-weight:400;color:var(--sub);font-size:12.5px;padding:5px 8px;border-bottom:1px solid var(--line)}table.seit td{padding:8px;border-bottom:1px solid var(--line2,#E6E4DA)}table.seit .r{text-align:right;font-variant-numeric:tabular-nums}
+.seiref{border:1px dashed var(--line);border-radius:10px;background:#FAFAF7;padding:9px 12px;margin-top:10px;font-size:13.5px;color:var(--sub)}
+.seifoot{display:flex;align-items:baseline;gap:12px;border-top:2px solid #2F4F3E;margin-top:20px;padding-top:12px;font-size:14px;font-variant-numeric:tabular-nums}.seifoot b{font-size:22px}.seifoot small{color:var(--sub)}
+@media(max-width:900px){.seiboxes{grid-template-columns:repeat(2,1fr)}}
 .otteams{display:flex;flex-wrap:wrap;gap:8px}.otteams button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer;color:var(--ink)}.otteams button.on{border:2px solid #2F4F3E;font-weight:700;padding:8px 15px}
 .otamt{font-size:20px;font-weight:700;padding:6px 0;font-variant-numeric:tabular-nums}
 .otsee{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.otsee>div{background:#FAFAF7;border:1px solid var(--line2,#E6E4DA);border-radius:10px;padding:10px 12px;font-size:13.5px}.otsee b{display:block;margin-bottom:3px}
@@ -3447,7 +3458,7 @@ function orderSheet(oid){
 })();
 /* ================= tabs ================= */
 const TABS=[['ledger','案件台帳'],['order','見積・発注'],['proc','工程を組む'],['board','手配ボード'],['kanko','完工予定'],['insp','検査カレンダー'],['after','アフター対応'],
-            ['bill','請求'],['pay','支払'],['pl','月次'],['vendor','協力業者'],['client','顧客'],['master','設定'],['check','要確認']];
+            ['bill','請求'],['pay','支払'],['pl','月次'],['seisan','精算'],['vendor','協力業者'],['client','顧客'],['master','設定'],['check','要確認']];
 let tab='ledger', selCase=null, selProc=null;
 let fClient='すべて', fMonth='すべて', fStatus='すべて', fQ='', bMonth=THIS_M, kMonth=THIS_M;
 let fScope='運用中';
@@ -3493,6 +3504,7 @@ const TABIC={
   bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8l2.5 3.5L14.5 8M12 11.5V16M9.5 12.5h5M9.5 14.5h5"/>',
   pay:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/>',
   pl:'<path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/>',
+  seisan:'<path d="M4 7h13l-3-3M20 17H7l3 3"/>',
   client:'<rect x="4" y="3" width="11" height="18" rx="1.5"/><path d="M15 9h5v12h-5M8 7h3M8 11h3M8 15h3"/>',
   vendor:'<path d="M14.5 5.5l4 4M4 20l1-4L16 5l3 3L8 19z"/><path d="M4 8l4-4 3 3-4 4z"/>',
   master:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
@@ -3518,7 +3530,7 @@ function renderTabs(){
   const B=byId(); const seen=new Set();
   issues().forEach(i=>{const c=B[i.c]; if(c&&c.live)seen.add(i.k+'|'+i.c);});
   const n=seen.size;
-  document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>
+  document.getElementById('tabs').innerHTML=TABS.filter(([k])=>k!=='seisan'||orgMulti()).map(([k,l])=>
     `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}${k==='ledger'&&INBOX&&pendingInbox().length?`<i class="bdg" title="依頼元の発注書が届いている（まだ取り込んでいない件数）">${pendingInbox().length}</i>`:''}${k==='after'&&afOpen().length?`<i class="bdg">${afOpen().length}</i>`:''}</button>`).join('');
   renderOrgSw();
   const slim=document.body.classList.contains('slim'), mf=document.getElementById('menuFold'); if(mf){ mf.textContent=slim?'≫':'≪ メニューをたたむ'; mf.title=slim?'メニューを開く':'メニューをたたんで、画面を広く使う'; }
@@ -5868,6 +5880,69 @@ function vReqSee(id){
     toast(`${nm} を協力業者に登録した。振込先・締めと支払日を入れて、「招待する」で業者ページの案内を送る`); });
   document.body.appendChild(el);
 }
+/* ---- 月末の精算書：チームごと・月ごと。計算はデータベース（team_settle）が1か所でする。画面は出すだけ。
+   数える月＝案件を完工にした月。本部の管理者が「この月を締める」と控えが残り、あとで案件を直しても数字は変わらない ---- */
+let seiMon=addM(THIS_M,-1), seiOrg='', SEI={}, seiBusy={};
+const seiKey=(o,m)=>o+'|'+m;
+function seiLoad(o,m,force){ const k=seiKey(o,m); if(seiBusy[k]||(SEI[k]&&!force))return; seiBusy[k]=1;
+  sb.rpc('team_settle_view',{p_org:o,p_month:m}).then(({data,error})=>{ delete seiBusy[k]; SEI[k]=error?{err:error.message}:(data||{err:'読めなかった'}); if(tab==='seisan')render(); }); }
+const seiTeams=()=>orgList().filter(o=>o.id!=='hq');
+const seiSign=(n,neg)=>`<span class="${neg?'seim':''}">${neg?'−':'＋'}${Math.abs(n).toLocaleString()}</span>`;
+function seiPay(d,tn){ const t=+d.total||0; return t>=0?[`本部から${tn}へ振り込む額`,t]:[`${tn}から本部へ振り込む額`,-t]; }
+function vSeisan(){
+  const MSr=MS_LIST().slice().reverse(), hq=vIsHq(), mine=!hq?((ME&&ME.org)||ORG):'';
+  if(!hq)seiOrg=mine; else if(!orgAll()&&ORG!=='hq')seiOrg=ORG;
+  if(seiOrg&&!seiTeams().some(o=>o.id===seiOrg))seiOrg='';
+  const head=`<div class="bar"><h2>精算</h2><select id="seiMon" title="案件を完工にした月">${(MSr.indexOf(seiMon)<0?[seiMon].concat(MSr):MSr).map(m=>`<option value="${m}"${m===seiMon?' selected':''}>${m.slice(0,4)}年 ${+m.slice(5,7)}月分</option>`).join('')}</select>
+    ${hq?`<span class="bseg">${[['','全チーム']].concat(seiTeams().map(o=>[o.id,o.name])).map(([v,l])=>`<button class="${seiOrg===v?'on':''}" data-seiorg="${esc(v)}">${esc(l)}</button>`).join('')}</span>`:''}
+    <span class="grow"></span>${seiOrg?'<button class="btn small" id="seiPrint">印刷する</button>':''}</div>`;
+  if(!seiOrg){   /* 本部：全チームの一覧 */
+    const rows=seiTeams().map(o=>{ seiLoad(o.id,seiMon); const x=SEI[seiKey(o.id,seiMon)]; if(!x)return `<tr><td>${esc(o.name)}</td><td colspan="9" class="note">読み込んでいます…</td></tr>`;
+      if(x.err)return `<tr><td>${esc(o.name)}</td><td colspan="9" style="color:var(--warn)">${esc(x.err)}</td></tr>`;
+      const d=x.data, [lab,amt]=seiPay(d,o.name);
+      return `<tr data-seiorg="${esc(o.id)}" style="cursor:pointer"><td><span class="orgdot" style="display:inline-block;margin-right:6px;background:${esc(orgCol(o.id))}"></span><b>${esc(o.name)}</b></td>
+        <td class="r">${yen(d.s1)}</td><td class="r">${yen(+d.s2+ +d.s3)}</td><td class="r">${yen(d.s4)}</td><td class="r">${yen(d.s5)}</td><td class="r">${yen(d.s6)}<small class="tx">${+d.rate}%</small></td>
+        <td class="r"><b>${yen(amt)}</b><small class="tx">${+d.total>=0?'本部 → チーム':'チーム → 本部'}</small></td><td>${x.closed?'<span class="st done">締めた</span>':'<span class="note" style="margin:0">まだ</span>'}</td><td><button class="btn small" data-seiorg="${esc(o.id)}">精算書を見る →</button></td></tr>`; }).join('');
+    return head+`<div class="tw"><table><thead><tr><th>チーム</th><th class="r">① 自分の顧客の売上</th><th class="r">②③ 頼まれた仕事</th><th class="r">④ 頼んだ仕事</th><th class="r">⑤ 本部が払った業者代</th><th class="r">⑥ 本部の取り分</th><th class="r">差し引き</th><th>締め</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note">完工にした月で数えます。金額は税抜。計算の決まりは、どのチームも同じです。</p>`;
+  }
+  seiLoad(seiOrg,seiMon); const x=SEI[seiKey(seiOrg,seiMon)];
+  if(!x)return head+'<div class="card note">読み込んでいます…</div>';
+  if(x.err)return head+`<div class="card" style="color:var(--warn)">精算書を出せなかった：${esc(x.err)}</div>`;
+  return head+seiSheet(x,hq);
+}
+function seiSheet(x,hq){
+  const d=x.data, tn=orgName(d.org), [lab,amt]=seiPay(d,tn), ar=(a,b)=>`${esc(orgName(a))} → ${esc(orgName(b))}`;
+  const sec=(n,t,sub,sum,neg,th,rows,empty)=>`<div class="seisec"><div class="seih"><i>${n}</i><b>${t}</b>${sub?`<small>${sub}</small>`:''}<span class="grow"></span><b class="seiamt">${seiSign(sum,neg)}</b></div>
+    ${th?(rows.length?`<table class="seit"><thead><tr>${th.map(h=>`<th${h==='金額'?' class="r"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`:`<p class="note" style="margin:2px 0 0 38px">${empty}</p>`):''}</div>`;
+  const TH2=['頼んだ → 受けた','発注番号','物件','内容','完工日','金額'];
+  const r2=(a,b,r)=>`<tr><td>${ar(a,b)}</td><td>${esc(r.no||'')}</td><td>${esc(r.prop||'')}</td><td>${esc(r.naiyo||'')}</td><td>${md(r.done||'')}</td><td class="r">${(+r.amt).toLocaleString()}</td></tr>`;
+  const tp=d.team_paid||[], tpSum=tp.reduce((a,r)=>a+(+r.amt||0),0), mt=d.mats||{};
+  const box=(l,v,neg)=>`<div class="seibox"><small>${l}</small><b>${seiSign(v,neg)}</b></div>`;
+  return `<div class="seisheet" id="seiSheet">
+    <div class="seitop"><div><h3>精算書　${esc(tn)}　${d.month.slice(0,4)}年${+d.month.slice(5,7)}月分</h3><small>完工にした月で数えます・金額は税抜　／　発行：本部</small></div>
+      <div class="seitot"><small>${esc(lab)}</small><b>${amt.toLocaleString()}円</b></div></div>
+    <div class="seiclose">${x.closed?`<span class="st done">締めた</span> ${md(String(x.closed_at||'').slice(0,10))}${x.closed_by?' '+esc(x.closed_by):''}。このあと案件を直しても、この数字は変わりません。${hq?'<button class="btn small" id="seiOpen">締めを取り消す</button>':''}`
+      :`まだ締めていません。案件を直すと数字が変わります。${hq?'<button class="btn small primary" id="seiClose">この月を締める</button>':''}`}</div>
+    <div class="seiboxes">${box('① 自分の顧客の売上',d.s1)}${box('② 本部から頼まれた',d.s2)}${box('③ ほかのチームから頼まれた',d.s3)}${box('④ ほかのチームに頼んだ',d.s4,1)}${box('⑤ 本部が払った業者代',d.s5,1)}${box('⑥ 本部の取り分',d.s6,1)}</div>
+    ${sec(1,'自分の顧客の売上','',d.s1,0,['顧客','物件','完工日','金額'],d.own.map(r=>`<tr><td>${esc(r.client||'')}</td><td>${esc(r.prop||'')}</td><td>${md(r.done||'')}</td><td class="r">${(+r.amt).toLocaleString()}</td></tr>`),'この月に完工にした案件はありません。')}
+    ${sec(2,'本部から頼まれた仕事','',d.s2,0,TH2,d.from_hq.map(r=>r2(r.from,d.org,r)),'ありません。')}
+    ${sec(3,'ほかのチームから頼まれた仕事','',d.s3,0,TH2,d.from_team.map(r=>r2(r.from,d.org,r)),'ありません。')}
+    ${sec(4,'ほかのチームに頼んだ仕事','',d.s4,1,TH2,d.to_team.map(r=>r2(d.org,r.to,r)),'ありません。')}
+    ${sec(5,'本部が代わりに払った業者代','',d.s5,1,['業者','発注番号','物件','内容','完工日','金額'],d.vendor.map(r=>`<tr><td>${esc(r.who||'')}</td><td>${esc(r.no||'—')}</td><td>${esc(r.prop||'')}</td><td>${esc(r.kind||'')}</td><td>${md(r.done||'')}</td><td class="r">${(+r.amt).toLocaleString()}</td></tr>`),'ありません。')}
+    ${tp.length?`<div class="seiref">参考：チームが払う職人への発注　${tp.length}件 ${tpSum.toLocaleString()}円（${tp.slice(0,3).map(r=>esc((r.no?r.no+' ':'')+(r.prop||''))).join('、')}${tp.length>3?' ほか':''}）。${esc(tn)}が自分で払うので、ここからは引きません。</div>`:''}
+    ${+mt.n?`<div class="seiref">参考：注文済みの材料・経費　${+mt.n}件 ${(+mt.amt).toLocaleString()}円。だれが払ったかは台帳に入っていないので、ここからは引いていません。</div>`:''}
+    ${sec(6,'本部の取り分',`①の売上 ${(+d.s1).toLocaleString()} × ${+d.rate}%（②③の頼まれた仕事には掛かりません）`,d.s6,1,null,[],'')}
+    <div class="seifoot"><span>${(+d.s1).toLocaleString()} ＋ ${(+d.s2).toLocaleString()} ＋ ${(+d.s3).toLocaleString()} − ${(+d.s4).toLocaleString()} − ${(+d.s5).toLocaleString()} − ${(+d.s6).toLocaleString()}</span><span class="grow"></span><small>${+d.total>=0?'差し引き':'差し引き（チームから本部へ）'}</small><b>${amt.toLocaleString()}円</b></div></div>`;
+}
+async function seiCloseMonth(open){ const tn=orgName(seiOrg), ml=`${seiMon.slice(0,4)}年${+seiMon.slice(5,7)}月分`;
+  if(!confirm(open?`${tn}の ${ml} の締めを取り消しますか？\n控えを消して、今の案件の数字で計算し直します。`:`${tn}の ${ml} を締めますか？\n今の数字を控えに残します。このあと案件を直しても、精算書の数字は変わりません。`))return;
+  const {error}=await sb.rpc('team_settle_close',{p_org:seiOrg,p_month:seiMon,p_open:!!open}); if(error){ toast((open?'取り消せなかった：':'締められなかった：')+error.message); return; }
+  delete SEI[seiKey(seiOrg,seiMon)]; render(); toast(open?'締めを取り消した':`${tn}の ${ml} を締めた`); }
+function seiPrint(){ const el=document.getElementById('seiSheet'); if(!el)return; const w=window.open('','_blank'); if(!w)return;
+  const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
+  w.document.write(`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>精算書</title><style>${css}\nbody{background:#fff;margin:20px}.seiclose button{display:none}</style></head><body>${el.outerHTML}</body></html>`);
+  w.document.close(); w.focus(); w.print(); }
 function vAddDialog(){
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="dlg" style="max-width:480px;width:94vw"><h4>協力業者を登録</h4>
@@ -7423,7 +7498,7 @@ function withHidden(fn){
 function paint(){
   document.getElementById('main').innerHTML=orgBand()+(tab==='case'||tab==='order'?'':hideBar()+inboxBanner())+(
     tab==='case'?vCase():tab==='vendor'?vVendors():tab==='client'?vClients():tab==='ledger'?vLedger():tab==='order'?vOrder():tab==='proc'?vProc():tab==='board'?vBoard():tab==='kanko'?vKanko():tab==='insp'?vInsp():tab==='after'?vAfter():
-    tab==='bill'?vBill():tab==='pay'?vPay():tab==='pl'?vPl():tab==='master'?vMaster():vCheck());
+    tab==='bill'?vBill():tab==='pay'?vPay():tab==='pl'?vPl():tab==='seisan'?vSeisan():tab==='master'?vMaster():vCheck());
 }
 
 /* ================= 編集 ================= */
@@ -7764,6 +7839,9 @@ document.addEventListener('click',e=>{
     if(!klId&&!c('button')&&(x=c('tr[data-kl]'))){ const cl=DB.clients.find(y=>y.id===x.dataset.kl)||clientOf(x.dataset.kn); if(cl){ if(!cl.id){ toast('保存中…少し待ってからもう一度'); return; } klId=cl.id; klTab='基本情報'; render(); window.scrollTo(0,0); } return; } }
   { const pn=e.target.closest&&e.target.closest('[data-opin]'); if(pn){ const n=+pn.dataset.opin; oPin=oPin===n?0:n; try{ localStorage.setItem('aw-opin',String(oPin)); }catch(_){} render(); return; } }
   if(e.target.id==='pBank'){ payBankList(); return; }
+  if(tab==='seisan'){ const t=e.target, so=t.closest&&t.closest('[data-seiorg]');
+    if(t.id==='seiClose'){ seiCloseMonth(false); return; } if(t.id==='seiOpen'){ seiCloseMonth(true); return; } if(t.id==='seiPrint'){ seiPrint(); return; }
+    if(so){ seiOrg=so.dataset.seiorg; render(); return; } }
   if(tab==='pay'){ const t=e.target, c=q=>t.closest&&t.closest(q); let x;
     if((x=c('[data-pmode]'))){ pMode=x.dataset.pmode; if(pMode==='range'&&pView==='year')pView='vendor'; render(); return; }
     if((x=c('[data-pview]'))){ pView=x.dataset.pview; render(); return; }
@@ -8236,6 +8314,7 @@ document.addEventListener('change',e=>{
     const LBL={price:'原価単価',sell:'販売単価',qty:'数量',unit:'単位',kind:'職種',who:'発注先',cqty:'原価の数量',cunit:'原価の単位'};
     if(LBL[f])toast(`${l.name||'明細'}　${LBL[f]} ${was||0} → ${l[f]||0}　（販売 ${yen(lineSell(l))} ／ 原価 ${yen(lineAmt(l))}）`);
     return;}
+  if(el.id==='seiMon'){seiMon=el.value;render();return;}
   if(el.id==='payMon'){payMon=el.value;render();return;}
   if(el.id==='pFrom'||el.id==='pTo'){ if(el.id==='pFrom')pFrom=el.value; else pTo=el.value; if(pFrom&&pTo&&pFrom>pTo){ const x=pFrom; pFrom=pTo; pTo=x; } render(); return; }
   if(el.id==='pWho'){ pWho=el.value; render(); return; }
