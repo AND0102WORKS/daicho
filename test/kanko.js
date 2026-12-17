@@ -1,0 +1,56 @@
+// 完工にする窓：業者の完了報告・設定で変えられるチェック・完了日・請求月・追加受注・申し送り（./reset.sh のあとに node kanko.js）
+const {chromium}=require('playwright');const {spawn}=require('child_process');const {Client}=require('pg');
+(async()=>{
+  const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect(); const q=(s,p)=>c.query(s,p).then(r=>r.rows);
+  const one=async(s,p)=>(await q(s,p))[0];
+  await q("insert into cases(id,client,prop,kind,st,live,sales,plan,keyx) values ('CK1','日本財託','完工見本 101','清掃のみ','発注書送付',true,50000,current_date+3,'有'),('CK2','日本財託','完工見本 202','清掃のみ','発注書送付',true,40000,current_date+4,'')");
+  await q("insert into procs(id,case_id,kind,who,start_date,end_date,amt) values ('PK1','CK1','清掃','長沼俊介',current_date+1,current_date+1,20000),('PK2','CK1','内装','FORCE-ONE',current_date+2,current_date+2,18000)");
+  await q("insert into reports(id,org,proc_id,case_id,who,done_date,st,base) values ('RK1','hq','PK1','CK1','長沼俊介',current_date,'承認',20000)").catch(e=>console.log('report insert',e.message));
+  const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
+  const b=await chromium.launch({args:['--no-proxy-server']}); const p=await b.newPage({viewport:{width:1500,height:950}});
+  const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',x=>x.accept());
+  const res=[]; const ok=(n,cnd,x)=>{ res.push(cnd); console.log((cnd?'OK  ':'NG  ')+n+(x!==undefined?'  '+JSON.stringify(x):'')); };
+  const T=s=>p.textContent(s).then(t=>t.replace(/\s+/g,' ')), saved=()=>p.waitForTimeout(2000), w=()=>p.waitForTimeout(450);
+  await p.goto('http://localhost:8787/'); await p.waitForTimeout(2000);
+  const kmon=await p.evaluate(()=>ym(DB.cases.find(x=>x.id==='CK1').plan));
+  await p.evaluate(m=>{ tab='kanko'; kMonth=m; render(); },kmon); await w();
+  await p.click('[data-done="CK1"]'); await w();
+  ok('「完工にする」を押すと窓が出る（すぐには完工にならない）', !!(await p.$('#doneDlg'))&&await p.evaluate(()=>!DB.cases.find(x=>x.id==='CK1').done));
+  const dt=await T('#doneDlg');
+  ok('窓に業者の完了報告：清掃は承認済み・内装は報告待ち', /清掃\s*長沼俊介\s*承認済み/.test(dt)&&/内装\s*FORCE-ONE\s*報告待ち/.test(dt)&&dt.includes('内装の完了報告がまだ承認されていない'), dt.slice(0,200));
+  ok('鍵交換「有」の案件には「鍵交換をした」が出る・設備保証の項目は出ない', dt.includes('鍵交換をした')&&!dt.includes('設備保証の書類'));
+  ok('チェックが残っていると知らせる（6項目中5つ出る）', dt.includes('チェックしていない項目が 5つある'), dt);
+  const plan=await p.evaluate(()=>DB.cases.find(x=>x.id==='CK1').plan);
+  ok('完了日は最初に完工予定日・請求月はその月', (await p.inputValue('#dkDone'))===plan&&(await p.inputValue('#dkBill'))===plan.slice(0,7));
+  await p.check('[data-dkc="keyx"]'); await p.check('[data-dkc="report"]'); await p.fill('#dkAddAmt','3000'); await p.fill('#dkNote','扉の傷は報告済み'); await w();
+  ok('チェックすると残りの数が減る', (await T('#dkLeft')).includes('3つ'));
+  await p.click('#dkGo'); await saved();
+  const r1=await one("select done,st,add_amt,bill,report,done_check from cases where id='CK1'");
+  const today=await p.evaluate(()=>fmtD(new Date()));
+  ok('完工にすると：完了日・ステータス完工・追加受注・請求月・チェックとメモが保存される', r1.done&&r1.st==='完工'&&r1.add_amt===3000&&r1.done_check&&r1.done_check.k&&r1.done_check.k.keyx===today&&r1.done_check.note==='扉の傷は報告済み', r1);
+  ok('「依頼元に完了を報告した」をチェックすると、報告日に今日が入る', String(r1.report||'').slice(0,10)===today||String(r1.report||'').includes(today), r1.report);
+  // 2回目：完工済みなら中身を見て直せる・取り消せる
+  await p.evaluate(m=>{ tab='kanko'; kMonth=m; render(); },kmon); await w();
+  await p.click('[data-done="CK1"]'); await w();
+  ok('完工済みの案件は「完工の内容」で、チェックが残っている', (await T('#doneDlg')).includes('完工の内容')&&await p.isChecked('[data-dkc="keyx"]'));
+  await p.click('#dkUndo'); await saved();
+  const r2=await one("select done,st from cases where id='CK1'");
+  ok('「完工を取り消す」で完了日が消え、発注書送付に戻る', !r2.done&&r2.st==='発注書送付', r2);
+  // 設定で項目を足す
+  await p.evaluate(()=>{ tab='master'; mTab='完工'; render(); }); await w();
+  ok('設定に「完工の確認」がある', (await T('#main')).includes('完工の確認'));
+  await p.click('#dkAdd'); await w();
+  const rows=await p.$$('#dRows .dkrow'); const last=rows[rows.length-1];
+  await (await last.$('.dkn')).fill('残置物がないことを確かめた'); await p.click('#dkSave'); await saved();
+  const st=await one("select value from settings where key='done_checks'");
+  ok('保存すると、会社の設定に入る（7項目）', st&&Array.isArray(st.value)&&st.value.length===7&&st.value[6].n==='残置物がないことを確かめた', st&&st.value);
+  await p.evaluate(m=>{ tab='kanko'; kMonth=m; render(); },kmon); await w();
+  await p.click('[data-done="CK2"]'); await w();
+  const d2=await T('#doneDlg');
+  ok('足した項目が窓に出る・鍵交換の無い案件には「鍵交換をした」が出ない', d2.includes('残置物がないことを確かめた')&&!d2.includes('鍵交換をした'), d2.slice(0,300));
+  await p.click('#dkNo'); await w();
+  ok('やめると何も変わらない', !(await p.$('#doneDlg'))&&!(await one("select done from cases where id='CK2'")).done);
+  ok('ページのエラーなし', errs.length===0, errs);
+  console.log(res.every(Boolean)?'ALL OK':'SOME NG');
+  await c.end(); await b.close(); srv.kill();
+})();

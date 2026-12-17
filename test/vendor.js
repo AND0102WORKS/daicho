@@ -87,7 +87,7 @@ const VT='aa11bb22cc33dd44ee55ff66';
   ok('記録の無い業者には「削除」が出る', !!(await p.$('[data-delv]')));
   // マスタ
   await p.click('#tabs [data-t="master"]'); await p.waitForTimeout(300);
-  ok('マスタには顧客と単価が残り、発注先は「協力業者」へ案内', (await T('#main')).includes('発注先は「協力業者」へ')&&!(await p.$('tr[data-v]')));
+  ok('マスタには顧客と単価が残り、発注先は「協力業者」へ案内', (await T('#main')).includes('協力業者・顧客は左のメニュー')&&!(await p.$('tr[data-v]')));
   // 職種：できるものにチェック（AW検査も同じ並び）。「主」の印
   await q("update vendors set def_kind='清掃', kinds='' where id='V1'"); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(900);
   await p.evaluate(()=>{ tab='vendor'; vpId='V1'; vpTab='基本情報'; render(); }); await p.waitForTimeout(400);
