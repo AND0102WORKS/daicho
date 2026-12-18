@@ -105,6 +105,12 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click(pr('LB')); await w();
   const t0=await T('.psug .tb.on'); await p.keyboard.press('ArrowRight'); await w(); const t1=await T('.psug .tb.on');
   ok('← → でタブが切り替わる', t0!==t1, [t0,t1]);
+  // スクロールしても閉じずに、欄についていく（12/19）
+  await p.evaluate(()=>{ document.querySelectorAll('main,.main,#app,body').forEach(x=>x.style.paddingBottom='1500px'); });
+  const y0=await p.$eval('.psug',x=>x.getBoundingClientRect().top), i0=await p.$eval(pr('LB'),x=>x.getBoundingClientRect().bottom);
+  await p.evaluate(sel=>{ let e=document.querySelector(sel); while(e&&!(e.scrollHeight>e.clientHeight+10&&/(auto|scroll)/.test(getComputedStyle(e).overflowY)))e=e.parentElement; (e||document.scrollingElement).scrollBy(0,120); },pr('LB')); await w();
+  const y1=await p.$eval('.psug',x=>x.getBoundingClientRect().top).catch(()=>null), i1=await p.$eval(pr('LB'),x=>x.getBoundingClientRect().bottom);
+  ok('ページをスクロールしても窓は閉じず、欄と一緒に動く', y1!==null&&i1!==i0&&Math.abs((y1-y0)-(i1-i0))<2, {y0,y1,i0,i1});
   await p.keyboard.press('Escape'); await w();
   ok('Esc で閉じる', !(await p.$('.psug')));
   // 見積のタブの予定原価にも同じ窓（12/18）：選ぶと予定原価（実行予算）が変わり、実際原価はそのまま
