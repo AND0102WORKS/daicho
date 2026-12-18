@@ -545,12 +545,22 @@ table.ln tr.ghead .btn.primary,.obot #applyPrice.primary,#pdfOpen.primary{backgr
 table.ln tr.gh th{text-align:center;font-size:12.5px;padding:3px 4px;border-bottom:0}
 table.ln td.ro{color:var(--sub)}
 .mtimp td{font-size:12.5px;padding:3px 6px;vertical-align:middle}.mtimp tr.un td{background:var(--warn-bg)}.mtimp tr.sk td{color:var(--sub)}
-.psug{position:fixed;z-index:60;background:var(--card);border:1px solid var(--acc);border-radius:9px;box-shadow:0 8px 22px rgba(0,0,0,.16);font-size:12.5px;overflow:hidden}
-.psug .pi{display:flex;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line2);align-items:center;cursor:pointer}.psug .pi:hover,.psug .pi.on{background:#E6F2F2}
-.psug .k{font-size:12.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:#EEF0F1;white-space:nowrap}.psug .k.a{background:#DDEDED;color:var(--acc)}
-.psug .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psug .t small{color:var(--sub)}.psug b{font-size:13px}
-.psug .pr{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:12.5px;padding:1px 6px;cursor:pointer;color:var(--sub);white-space:nowrap}.psug .pr:hover{color:var(--acc);border-color:var(--acc)}
-.psug .ph{padding:4px 10px;font-size:12.5px;color:var(--sub);background:var(--card2)}
+.psug{position:fixed;z-index:60;background:var(--card);border:1px solid var(--acc);border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.18);font-size:13px;overflow:hidden}
+.psug .phd{display:flex;align-items:center;gap:8px;padding:8px 10px 6px}.psug .phd span{color:var(--sub);font-size:12.5px;white-space:nowrap}.psug .phd input{flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:13px}
+.psug .ptb{display:flex;align-items:flex-end;padding:0 10px;border-bottom:1px solid var(--line)}.psug .sp{flex:1}
+.psug .ptb .tb{border:0;background:none;padding:6px 14px;font-weight:700;font-size:13px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer}.psug .ptb .tb.on{color:var(--acc);border-bottom-color:var(--acc)}
+.psug .ptb .tb i{font-style:normal;font-size:11.5px;background:#EEF0F1;border-radius:8px;padding:0 6px;margin-left:4px;font-weight:600}
+.psug .pme{align-self:center;font-size:12.5px;color:var(--sub);white-space:nowrap;padding-bottom:3px}
+.psug .plist{max-height:300px;overflow:auto}
+.psug .rw{display:grid;grid-template-columns:48px 170px minmax(0,1fr) 58px 68px 104px;align-items:center;border-bottom:1px solid var(--line2);cursor:pointer}.psug .rw.t{grid-template-columns:76px minmax(0,1fr) 36px 104px 68px 104px}
+.psug .rw>*{padding:6px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.psug .rw:hover,.psug .rw.on{background:#E6F2F2}
+.psug .rw .d,.psug .rw small{color:var(--sub);font-size:12px}.psug .rw .q{text-align:right;color:var(--sub);font-size:12px}.psug .rw .q.du{color:#8A6417}.psug .rw b{text-align:right;font-size:14px}.psug .rw .g{text-align:right}
+.psug em{font-style:normal;font-size:11px;border-radius:6px;padding:0 5px;margin-left:4px}.psug em.mine{color:var(--acc);background:#DDEDED}.psug em.near{color:#8A6417;background:#FBF3E2}
+.psug .pr{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:11.5px;padding:1px 6px;cursor:pointer;color:var(--sub);white-space:nowrap}.psug .pr:hover{color:var(--acc);border-color:var(--acc)}
+.psug .pnone{padding:12px 10px;color:var(--sub);font-size:12.5px}
+.psug .pft{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--card2)}.psug .pft button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:2px 8px;font-size:12.5px;cursor:pointer;white-space:nowrap}.psug .pft button:hover{border-color:var(--acc);color:var(--acc)}
+.psug .ph{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.ln .x.pk2{border:1px solid var(--line);background:var(--card);border-radius:5px;width:20px;height:24px;padding:0;margin-left:2px;color:var(--acc);font-size:11px;cursor:pointer;vertical-align:middle}table.ln .x.pk2.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .zan{display:inline-flex;align-items:center;gap:12px;white-space:nowrap}.zan .zk{display:inline-flex;align-items:baseline;gap:5px}.zan .zk small{color:var(--sub);font-size:12.5px}.zan .zk b{font-size:13.5px}
 .zan .zk.big b{font-size:17px;color:var(--ok)}.zan .zk.big.ng b{color:var(--warn)}
 .zan .zbar{display:inline-flex;width:120px;height:8px;border-radius:5px;background:#E6E9E9;overflow:hidden}.zan .zbar i{display:block;height:100%}.zan .zbar .d{background:var(--acc)}.zan .zbar .w{background:#8FBFC2}.zan .zbar.ng .d,.zan .zbar.ng .w{background:var(--warn)}
@@ -2795,7 +2805,7 @@ function orderPanel(c){
     const cost=`<td class="gc"><input type="number" class="li${diffQ?' dq':''}" data-lf="cqty" value="${costQty(l)}" step="0.1" title="原価の数量。販売と違う数量にできる（例：販売は 20㎡、発注は 1式）"></td>
       <td class="gc"><select class="li${diffQ?' dq':''}" data-lf="cunit">${opts(UNITS,costUnit(l))}</select></td>
       <td class="gc" style="white-space:nowrap"><input type="number" class="li${M==='発注'&&hasBud(l)&&budP(l)!==(+l.price||0)?' dq':''}" data-lf="price" value="${M==='見積'?budP(l):(l.price||0)}" style="width:calc(100% - 24px)"${M==='見積'&&hasBud(l)&&budP(l)!==(+l.price||0)?` title="実際原価は ${yen(l.price||0)}（発注のタブで直した）"`:''}>${
-        l.order?'':`<button class="x pk" data-pick="${l.id}" title="単価表から選ぶ／登録する">表</button>`}</td>
+        l.order?'':M==='発注'?`<button type="button" class="x pk2" data-pick2="${l.id}" title="弊社の発注の履歴・単価表から選ぶ">▾</button>`:`<button class="x pk" data-pick="${l.id}" title="単価表から選ぶ／登録する">表</button>`}</td>
       <td class="r gc am">${cs?yen(cs):'—'}</td>`;
     const kd=kidsOf(l.id), kc_=kd.reduce((a,m)=>a+(M==='見積'?matBud(m):matSee(m)),0), cs2=cs+kc_;   /* 粗利は、子明細（材料・経費）も引く */
     const prof=`<td class="r gp" style="color:${sv&&sv-cs2<0?'var(--warn)':'var(--sub)'}"${kc_?` title="販売 ${yen(sv)} −（${M==='見積'?'予定原価':'原価'} ${yen(cs)} ＋ 材料・経費 ${yen(kc_)}）"`:''}>${sv?yen(sv-cs2):'—'}</td>`;
@@ -5304,52 +5314,111 @@ function lineWho(l){
   const sel=g&&g.querySelector('.gwho'); if(sel&&sel.value)return sel.value;
   const ps=DB.procs.filter(p=>p.case===l.case&&p.kind===l.kind&&p.who&&!p.order); return ps.length===1?ps[0].who:'';
 }
-function priceCands(l){
-  const c=DB.cases.find(x=>x.id===l.case)||{}, who=lineWho(l), u=costUnit(l), out=[];
-  const p=findPrice(l.name,who,u,c.client||''); if(p&&+p.price>0)out.push({tag:'単価表',t:p.name+(p.who?'／'+p.who:''),price:+p.price,reg:0});
-  const hs=priceHist(l.name), inTbl=(w,pr)=>DB.prices.some(x=>priceKey(x.name)===priceKey(l.name)&&(x.who||'')===w&&+x.price===pr);
-  hs.filter(h=>h.who===who).concat(hs.filter(h=>h.who!==who).slice(0,3)).forEach(h=>out.push({tag:'前回',mine:h.who===who,t:h.who,sub:`${md(h.date)} ${h.prop}`.trim()+(h.unit!==u?`　単位 ${h.unit}`:''),price:h.price,who:h.who,unit:h.unit,reg:inTbl(h.who,h.price)?0:1}));
-  if(hasBud(l)&&budP(l)>0)out.push({tag:'予算',t:'実行予算と同じ',price:budP(l),reg:0});
-  return out;
-}
 let psug=null, psugSkip='';
-function priceSugHide(){ if(psug){ psug.el.remove(); psug=null; } }
+/* 名称の近さ：同じ（別名込み）＝100、片方がもう片方を含む＝90、2文字ずつの共通の割合で 0〜60 */
+function nameNear(k,ks){
+  if(!k)return 1; let best=0; const grams=[]; for(let i=0;i+2<=k.length;i++)grams.push(k.slice(i,i+2));
+  ks.forEach(pk=>{ if(!pk)return; if(pk===k){best=100;return;} if(pk.length>=2&&(pk.indexOf(k)>=0||k.indexOf(pk)>=0)){best=Math.max(best,90);return;}
+    if(grams.length){ const n=grams.filter(g=>pk.indexOf(g)>=0).length/grams.length; if(n>=.5)best=Math.max(best,Math.round(n*60)); } });
+  return best;
+}
+/* 弊社の発注の履歴：業者に出した発注書（下書きは数えない）の明細から、名称が同じ・近い行を新しい順に */
+function priceHistAll(q,excl){
+  const k=priceKey(q); if(!k)return [];
+  const om={}; (DB.orders||[]).forEach(o=>{ om[o.id]=o; }); const cm={}; DB.cases.forEach(c=>{ cm[c.id]=c; });
+  const out=[];
+  (DB.lines||[]).forEach(l=>{ if(!l.order||l.id===excl||!(+l.price>0))return; const o=om[l.order]; if(!o||o.st==='下書き'||!o.who)return;
+    const lk=priceKey(l.name), s=nameNear(k,[lk]); if(s<30)return;
+    out.push({who:o.who,price:+l.price,unit:costUnit(l),qty:costQty(l),date:String(o.start||o.sent||''),prop:(cm[l.case]||{}).prop||'',name:l.name||'',near:lk!==k,s}); });
+  return out.sort((a,b)=>((b.s>=90)-(a.s>=90))||b.date.localeCompare(a.date)).slice(0,40);
+}
+function priceTblFor(q,cl){
+  const k=priceKey(q); if(!k)return [];
+  return DB.prices.map(p=>[p,nameNear(k,priceKeys(p))]).filter(x=>x[1]>=30&&+x[0].price>0)
+    .sort((a,b)=>(b[1]-a[1])||((b[0].client===cl)-(a[0].client===cl))||((!b[0].client)-(!a[0].client))||String(a[0].name).localeCompare(String(b[0].name),'ja'))
+    .map(x=>x[0]).slice(0,40);
+}
+function priceSugHide(){ if(psug){ psug.el.remove(); psug=null; } document.querySelectorAll('.x.pk2.on').forEach(b=>b.classList.remove('on')); }
 function priceSugShow(inp){
   priceSugHide(); const tr=inp.closest('tr[data-l]'), l=tr&&DB.lines.find(x=>x.id===tr.dataset.l); if(!l||l.order)return;
-  const cs=priceCands(l); if(!cs.length)return;
-  const el=document.createElement('div'); el.className='psug'; const r=inp.getBoundingClientRect();
-  el.innerHTML=cs.map((x,i)=>`<div class="pi" data-pi="${i}"><span class="k${x.tag==='単価表'||x.mine?' a':''}">${x.tag}</span><span class="t">${esc(x.t)}${x.sub?` <small>${esc(x.sub)}</small>`:''}</span><b>${yen(x.price)}</b>${x.reg?`<button type="button" class="pr" data-preg="${i}" title="この単価を、設定の単価表に登録する（${esc(x.who)}の単価として）。次からは「単価表」として先に出る">単価表に登録</button>`:''}</div>`).join('')
-    +'<div class="ph">押すと入る（↓↑で選んで Enter でも）。手で打ってもよい</div>';
+  const c=DB.cases.find(x=>x.id===l.case)||{}, who=lineWho(l);
+  const el=document.createElement('div'); el.className='psug';
+  el.innerHTML=`<div class="phd"><span>名称で探す</span><input type="text" class="pq" autocomplete="off" value="${esc(l.name||'')}"></div>
+    <div class="ptb"><button type="button" class="tb" data-ptab="h">弊社の発注の履歴<i></i></button><button type="button" class="tb" data-ptab="t">単価表<i></i></button><span class="sp"></span>
+      ${who?`<label class="pme"><input type="checkbox" class="pmine"> ${esc(who)} だけ</label>`:''}</div>
+    <div class="plist"></div>
+    <div class="pft">${hasBud(l)&&budP(l)>0?`<button type="button" class="pbud" data-pbud="1">実行予算と同じ ${yen(budP(l))}</button>`:''}<button type="button" class="pold" data-pold="1" title="単価表の窓を開く（別名の登録・新しく登録もできる）">単価表を開く</button><span class="sp"></span><span class="ph">押すと入る・↑↓ と Enter・←→ で切り替え・Esc で閉じる</span></div>`;
   document.body.appendChild(el);
-  const w=Math.min(460,window.innerWidth-16); el.style.width=w+'px'; el.style.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';
+  psug={el,inp,l,who,cl:c.client||'',tab:'h',i:-1,rows:[]};
+  const b=inp.parentElement&&inp.parentElement.querySelector('.x.pk2'); if(b)b.classList.add('on');
+  priceSugDraw(true);
+  const r=inp.getBoundingClientRect(), w=Math.min(640,window.innerWidth-16); el.style.width=w+'px'; el.style.left=Math.max(8,Math.min(r.right+26-w,window.innerWidth-w-8))+'px';
   const h=el.offsetHeight; el.style.top=(r.bottom+h+6>window.innerHeight?Math.max(4,r.top-h-4):r.bottom+4)+'px';
-  psug={el,inp,l,cs,i:-1};
-  el.addEventListener('mousedown',e=>{ e.preventDefault(); const g=e.target.closest('[data-preg]'), it=e.target.closest('[data-pi]');
-    if(g){ priceSugReg(+g.dataset.preg); return; } if(it)priceSugPick(+it.dataset.pi); });
+  el.addEventListener('mousedown',e=>{ if(e.target.closest('.pq')||e.target.closest('.pme'))return; e.preventDefault();
+    const t=e.target.closest('[data-ptab]'); if(t){ psug.tab=t.dataset.ptab; psug.i=-1; priceSugDraw(); return; }
+    if(e.target.closest('[data-pbud]')){ priceSugSet(budP(psug.l),'実行予算と同じ額'); return; }
+    if(e.target.closest('[data-pold]')){ const id=psug.l.id; priceSugHide(); askPricePick(id); return; }
+    const g=e.target.closest('[data-preg]'); if(g){ priceSugReg(+g.dataset.preg); return; }
+    const it=e.target.closest('[data-pi]'); if(it)priceSugPick(+it.dataset.pi); });
+  el.querySelector('.pq').addEventListener('input',()=>{ psug.i=-1; priceSugDraw(true); });
+  const m=el.querySelector('.pmine'); if(m)m.addEventListener('change',()=>{ psug.i=-1; priceSugDraw(); });
 }
+function priceSugDraw(pickTab){
+  if(!psug)return; const {el,l,who,cl}=psug, q=el.querySelector('.pq').value, u=costUnit(l), mine=!!(el.querySelector('.pmine')||{}).checked;
+  let hs=priceHistAll(q,l.id); const nh=hs.length; if(mine)hs=hs.filter(h=>h.who===who); else if(who)hs=hs.filter(h=>h.who===who).concat(hs.filter(h=>h.who!==who));
+  const ts=priceTblFor(q,cl);
+  if(pickTab)psug.tab=nh||!ts.length?'h':'t';
+  const tb=el.querySelectorAll('.ptb .tb'); tb[0].classList.toggle('on',psug.tab==='h'); tb[1].classList.toggle('on',psug.tab==='t');
+  tb[0].querySelector('i').textContent=nh; tb[1].querySelector('i').textContent=ts.length;
+  const pm=el.querySelector('.pme'); if(pm)pm.style.visibility=psug.tab==='h'?'':'hidden';
+  const inTbl=h=>DB.prices.some(x=>priceKey(x.name)===priceKey(h.name)&&(x.who||'')===h.who&&+x.price===h.price);
+  let html='';
+  if(psug.tab==='h'){
+    psug.rows=hs.map(h=>({tag:'前回',t:h.who,price:h.price,who:h.who,unit:h.unit,name:h.name,reg:inTbl(h)?0:1}));
+    html=hs.map((h,i)=>`<div class="pi rw" data-pi="${i}"><span class="d">${md(h.date)}</span><span class="w">${esc(h.who)}${h.who===who?'<em class="mine">この業者</em>':''}</span>`
+      +`<span class="p"><small>${esc(h.prop)}</small>${h.near?`<em class="near" title="名称：${esc(h.name)}">${esc(h.name)}</em>`:''}</span>`
+      +`<span class="q${h.unit!==u?' du':''}"${h.unit!==u?` title="この行の単位は ${esc(u)}"`:''}>${+h.qty||''}${esc(h.unit)}</span><b>${yen(h.price)}</b>`
+      +`<span class="g">${psug.rows[i].reg?`<button type="button" class="pr" data-preg="${i}" title="この単価を、設定の単価表に登録する（${esc(h.who)}の単価として）。次からは単価表のタブにも出る">単価表に登録</button>`:''}</span></div>`).join('')
+      ||`<div class="pnone">${mine?esc(who)+'に':''}この名称で発注した履歴はまだ無い</div>`;
+  }else{
+    psug.rows=ts.map(p=>({tag:'単価表',t:p.name+(p.who?'／'+p.who:''),price:+p.price,unit:p.unit,reg:0}));
+    html=ts.map((p,i)=>`<div class="pi rw t" data-pi="${i}"><span class="d">${esc(p.client||'共通')}</span><span class="w">${esc(p.name)}</span><span class="q${(p.unit||'式')!==u?' du':''}">${esc(p.unit||'式')}</span>`
+      +`<span class="p"><small>${p.sell?'販売 '+yen(p.sell):''}</small></span><b>${yen(p.price)}</b><span class="g"><small>${esc(p.who||'')}</small></span></div>`).join('')
+      ||`<div class="pnone">この名称に合う単価は、単価表に無い</div>`;
+  }
+  el.querySelector('.plist').innerHTML=html;
+}
+function priceSugMove(d){ if(!psug||!psug.rows.length)return; const n=psug.rows.length; psug.i=psug.i<0?(d>0?0:n-1):((psug.i+d)%n+n)%n;
+  psug.el.querySelectorAll('.pi').forEach((x,j)=>x.classList.toggle('on',j===psug.i)); const on=psug.el.querySelector('.pi.on'); if(on)on.scrollIntoView({block:'nearest'}); }
+function priceSugSet(v,msg){ if(!psug)return; const {l}=psug; priceSugHide(); snap('line:'+l.id+':price'); l.price=v; psugSkip=l.id; save(); render(); toast(`${msg} ${yen(v)} を入れた`,undo); }
 function priceSugPick(i){
-  if(!psug)return; const {l,cs}=psug, x=cs[i]; if(!x)return; priceSugHide();
-  snap('line:'+l.id+':price'); l.price=x.price; psugSkip=l.id; save(); render();
-  toast(`${x.tag==='前回'?`前回の単価（${x.t}）`:x.tag==='単価表'?'単価表の単価':'実行予算と同じ額'} ${yen(x.price)} を入れた`,undo);
+  if(!psug)return; const x=psug.rows[i]; if(!x)return;
+  priceSugSet(x.price,x.tag==='前回'?`前回の単価（${x.t}）`:'単価表の単価');
 }
 function priceSugReg(i){
-  if(!psug)return; const {l,cs}=psug, x=cs[i]; if(!x||!l.name)return; priceSugHide();
+  if(!psug)return; const {l}=psug, x=psug.rows[i]; if(!x||!l.name)return; priceSugHide();
   snap('pick'); DB.prseq++;
   DB.prices.push({id:'PR'+DB.prseq+DEV,name:l.name.trim(),kind:l.kind||guessKind(l.name),unit:x.unit||costUnit(l),price:x.price,who:x.who||'',client:'',memo:''});
   l.price=x.price; psugSkip=l.id; save(); render(); toast(`単価表に登録して ${yen(x.price)} を入れた（${x.who||'共通'}）`,undo);
 }
-document.addEventListener('focusin',e=>{ const t=e.target; if(!(t&&t.matches&&t.matches('table.ln.m-発注 tr[data-l] input[data-lf="price"]'))){ priceSugHide(); return; }
-  const id=t.closest('tr').dataset.l; if(psugSkip===id){ psugSkip=''; return; } psugSkip=''; if(+t.value>0)return;   /* 金額が入っている行では出さない（実行予算どおりの行が多いので）。出したいときは ↓ キー */
-  priceSugShow(t); });
-document.addEventListener('focusout',e=>{ if(psug&&e.target===psug.inp)setTimeout(()=>{ if(psug&&document.activeElement!==psug.inp)priceSugHide(); },120); });
+const PSUG_IN='table.ln.m-発注 tr[data-l] input[data-lf="price"]';
+document.addEventListener('focusin',e=>{ const t=e.target; if(psug&&psug.el.contains(t))return;
+  if(!(t&&t.matches&&t.matches(PSUG_IN))){ priceSugHide(); return; }
+  const id=t.closest('tr').dataset.l; if(psugSkip===id){ psugSkip=''; return; } psugSkip='';
+  if(!psug||psug.inp!==t)priceSugShow(t); });   /* 単価の欄に入るたびに出す。数字を打ち始めると消える */
+document.addEventListener('focusout',()=>{ if(psug)setTimeout(()=>{ if(psug&&document.activeElement!==psug.inp&&!psug.el.contains(document.activeElement))priceSugHide(); },120); });
 document.addEventListener('input',e=>{ if(psug&&e.target===psug.inp)priceSugHide(); });
-document.addEventListener('scroll',()=>priceSugHide(),true);
-document.addEventListener('keydown',e=>{ if(!psug&&e.key==='ArrowDown'&&e.target&&e.target.matches&&e.target.matches('table.ln.m-発注 tr[data-l] input[data-lf="price"]')){ priceSugShow(e.target); if(psug)e.preventDefault(); return; }
-  if(!psug||e.target!==psug.inp)return;
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); const n=psug.cs.length; psug.i=((psug.i+(e.key==='ArrowDown'?1:-1))%n+n)%n;
-    psug.el.querySelectorAll('.pi').forEach((d,j)=>d.classList.toggle('on',j===psug.i)); }
+document.addEventListener('scroll',e=>{ if(psug&&psug.el.contains(e.target))return; priceSugHide(); },true);
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-pick2]'); if(!b)return;
+  const inp=b.parentElement.querySelector('input[data-lf="price"]'); if(!inp)return;
+  if(psug&&psug.inp===inp){ priceSugHide(); return; } psugSkip=''; if(document.activeElement===inp)priceSugShow(inp); else inp.focus(); });
+document.addEventListener('keydown',e=>{ const t=e.target;
+  if(!psug&&e.key==='ArrowDown'&&t&&t.matches&&t.matches(PSUG_IN)){ priceSugShow(t); if(psug)e.preventDefault(); return; }
+  if(!psug||!(t===psug.inp||psug.el.contains(t)))return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); priceSugMove(e.key==='ArrowDown'?1:-1); }
+  else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&t===psug.inp){ e.preventDefault(); psug.tab=psug.tab==='h'?'t':'h'; psug.i=-1; priceSugDraw(); }
   else if(e.key==='Enter'&&psug.i>=0){ e.preventDefault(); e.stopPropagation(); priceSugPick(psug.i); }
-  else if(e.key==='Escape')priceSugHide(); },true);
+  else if(e.key==='Escape'){ const inp=psug.inp; priceSugHide(); if(t!==inp)inp.focus(); } },true);
 /* 職種の見出しの「単価を入れる」：実際原価が空の行に、単価表 → その業者の前回の単価（名称・単位が同じ行だけ）をまとめて入れる */
 function groupPrices(cid,kind,who){
   const c=DB.cases.find(x=>x.id===cid)||{}, rows=linesOf(cid).filter(l=>!l.order&&(l.kind||'')===kind&&+l.qty>0&&!(+l.price));

@@ -30,7 +30,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // ① 単価の欄を押すと候補が出る（発注先を選ぶ前：前回の単価は新しい順）
   await p.click(pr('LA')); await w();
   let s=await p.$$eval('.psug .pi',a=>a.map(x=>x.textContent.replace(/\s+/g,' ')));
-  ok('単価の欄を押すと候補が出る：前に発注した2社の単価と、実行予算。下書きの発注書の単価は出ない', s.length===3&&s[0].includes('18,000')&&s[1].includes('19,000')&&s[2].includes('予算')&&s[2].includes('20,000')&&!s.join().includes('1,000 '), s);
+  const bud=await p.$eval('.psug [data-pbud]',x=>x.textContent).catch(()=>'');
+  ok('単価の欄を押すと窓が出る：履歴のタブに前に発注した2社の単価（新しい順）、下に「実行予算と同じ」。下書きの発注書の単価は出ない', s.length===2&&s[0].includes('18,000')&&s[1].includes('19,000')&&bud.includes('20,000')&&!s.join().includes('1,000単'), {s,bud});
+  ok('タブは「弊社の発注の履歴」と「単価表」', (await T('.psug .ptb')).includes('弊社の発注の履歴')&&(await T('.psug .ptb')).includes('単価表'));
   await p.keyboard.press('Escape'); await w();
   ok('Esc で候補が消える', !(await p.$('.psug')));
   // 発注先を選ぶと、その業者の前回が先頭に来る
@@ -45,12 +47,12 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 単価表にある名称は「単価表」が先頭
   await p.click(pr('LD')); await w();
   s=await p.$$eval('.psug .pi',a=>a.map(x=>x.textContent.replace(/\s+/g,' ')));
-  ok('単価表にある名称は、「単価表」の単価が先頭に出る', s.length>=1&&s[0].includes('単価表')&&s[0].includes('2,500'), s);
+  ok('履歴が無く単価表にある名称は、単価表のタブが開いて、その単価が出る', s.length>=1&&(await T('.psug .tb.on')).includes('単価表')&&s[0].includes('網戸張替')&&s[0].includes('2,500'), s);
   await p.click('.psug .pi'); await saved();
   ok('押すと入る', (await price('LD'))===2500);
   // 手で打てる（候補は邪魔しない）
   await p.click(pr('LC')); await w();
-  ok('候補が1つも無い行は、何も出ない', !(await p.$('.psug')));
+  ok('候補が1つも無い行は、窓に「履歴はまだ無い」', (await T('.psug .plist')).includes('まだ無い'));
   await p.fill(pr('LC'),'3300'); await p.press(pr('LC'),'Tab'); await saved();
   ok('手で打つこともできる', (await price('LC'))===3300);
   // 候補から単価表に登録
@@ -87,12 +89,24 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.press(pr('LA'),'Tab'); await saved();
   z=await zt();
   ok('欄を離れて保存したあとも同じ数字。合計の行の差額とも同じ', (await price('LA'))===21000&&z.box.includes('-1,000')&&(await T('tr.sumrow')).includes('-1,000'), z);
-  // 金額が入っている行では、候補は自分からは出ない。↓ で出せる
+  // 金額が入っている行でも、欄に入ると窓が出る（12/18 から）。Esc で消え、↓ でまた出る
   await p.click(pr('LD')); await w(); await p.click(pr('LA')); await w();
-  ok('金額がすでに入っている行では、押しても候補は出ない', !(await p.$('.psug')));
-  await p.keyboard.press('ArrowDown'); await w();
-  ok('↓ キーを押すと候補が出る', !!(await p.$('.psug')));
+  ok('金額がすでに入っている行でも、欄に入ると窓が出る', !!(await p.$('.psug')));
   await p.keyboard.press('Escape'); await w();
+  await p.keyboard.press('ArrowDown'); await w();
+  ok('↓ キーを押すと窓がまた出る', !!(await p.$('.psug')));
+  await p.keyboard.press('Escape'); await w();
+  // ▾ のボタン・名称で探す・←→ でタブ・近い名称
+  await p.click(`tr[data-l="LB"] [data-pick2]`); await w();
+  ok('単価の横の ▾ を押すと窓が出る', !!(await p.$('.psug')));
+  await p.fill('.psug .pq','クリーニング'); await w();
+  s=await p.$$eval('.psug .pi',a=>a.map(x=>x.textContent.replace(/\s+/g,' ')));
+  ok('名称で探すを書き換えると、その名称の履歴が出る（名称が違う行は印つき）', s.length>=2&&s.every(x=>x.includes('ルームクリーニング')), s);
+  await p.click(pr('LB')); await w();
+  const t0=await T('.psug .tb.on'); await p.keyboard.press('ArrowRight'); await w(); const t1=await T('.psug .tb.on');
+  ok('← → でタブが切り替わる', t0!==t1, [t0,t1]);
+  await p.keyboard.press('Escape'); await w();
+  ok('Esc で閉じる', !(await p.$('.psug')));
   // 見積のタブでは候補は出ない
   await p.evaluate(()=>{ oMode='見積'; render(); }); await w(); await p.click(pr('LB')); await w();
   ok('見積のタブでは、候補は出ない（発注のタブだけ）', !(await p.$('.psug')));
