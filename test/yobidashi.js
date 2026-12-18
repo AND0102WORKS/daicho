@@ -107,9 +107,16 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('← → でタブが切り替わる', t0!==t1, [t0,t1]);
   await p.keyboard.press('Escape'); await w();
   ok('Esc で閉じる', !(await p.$('.psug')));
-  // 見積のタブでは候補は出ない
-  await p.evaluate(()=>{ oMode='見積'; render(); }); await w(); await p.click(pr('LB')); await w();
-  ok('見積のタブでは、候補は出ない（発注のタブだけ）', !(await p.$('.psug')));
+  // 見積のタブの予定原価にも同じ窓（12/18）：選ぶと予定原価（実行予算）が変わり、実際原価はそのまま
+  await p.evaluate(()=>{ oMode='見積'; render(); }); await w();
+  const la0=await one("select price,budget from lines where id='LA'");
+  await p.click(pr('LA')); await w();
+  ok('見積のタブでも、予定原価の欄に入ると窓が出る（下に「実行予算と同じ」は出ない）', !!(await p.$('.psug'))&&!(await p.$('.psug [data-pbud]')));
+  const pk=await p.$eval('.psug .pi b',x=>+x.textContent.replace(/[^0-9]/g,''));
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await saved();
+  const la1=await one("select price,budget from lines where id='LA'");
+  ok('選ぶと予定原価（実行予算）に入り、実際原価は変わらない', +la1.budget===pk&&+la1.price===+la0.price, {la0,la1,pk});
+  ok('知らせに「予定原価に入れた」', (await T('body')).includes('予定原価に入れた'));
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();

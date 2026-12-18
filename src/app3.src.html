@@ -2805,7 +2805,7 @@ function orderPanel(c){
     const cost=`<td class="gc"><input type="number" class="li${diffQ?' dq':''}" data-lf="cqty" value="${costQty(l)}" step="0.1" title="原価の数量。販売と違う数量にできる（例：販売は 20㎡、発注は 1式）"></td>
       <td class="gc"><select class="li${diffQ?' dq':''}" data-lf="cunit">${opts(UNITS,costUnit(l))}</select></td>
       <td class="gc" style="white-space:nowrap"><input type="number" class="li${M==='発注'&&hasBud(l)&&budP(l)!==(+l.price||0)?' dq':''}" data-lf="price" value="${M==='見積'?budP(l):(l.price||0)}" style="width:calc(100% - 24px)"${M==='見積'&&hasBud(l)&&budP(l)!==(+l.price||0)?` title="実際原価は ${yen(l.price||0)}（発注のタブで直した）"`:''}>${
-        l.order?'':M==='発注'?`<button type="button" class="x pk2" data-pick2="${l.id}" title="弊社の発注の履歴・単価表から選ぶ">▾</button>`:`<button class="x pk" data-pick="${l.id}" title="単価表から選ぶ／登録する">表</button>`}</td>
+        l.order?'':`<button type="button" class="x pk2" data-pick2="${l.id}" title="弊社の発注の履歴・単価表から選ぶ">▾</button>`}</td>
       <td class="r gc am">${cs?yen(cs):'—'}</td>`;
     const kd=kidsOf(l.id), kc_=kd.reduce((a,m)=>a+(M==='見積'?matBud(m):matSee(m)),0), cs2=cs+kc_;   /* 粗利は、子明細（材料・経費）も引く */
     const prof=`<td class="r gp" style="color:${sv&&sv-cs2<0?'var(--warn)':'var(--sub)'}"${kc_?` title="販売 ${yen(sv)} −（${M==='見積'?'予定原価':'原価'} ${yen(cs)} ＋ 材料・経費 ${yen(kc_)}）"`:''}>${sv?yen(sv-cs2):'—'}</td>`;
@@ -5252,7 +5252,7 @@ function askPricePick(lid){
     if(!price){const v=prompt(`「${p.name}」の単価がまだ無い。単価を入れる（単価表にも保存）`,''); if(v===null)return; price=+String(v).replace(/[,¥￥円\s]/g,''); if(!(price>0))return;}
     snap('pick');
     if(!p.price)p.price=price;
-    l.price=price; if(!l.unit&&p.unit)l.unit=p.unit;
+    setCostPrice(l,price,oMode==='見積'); if(!l.unit&&p.unit)l.unit=p.unit;
     const gotSell=!(+l.sell)&&+p.sell>0; if(gotSell)l.sell=+p.sell;   /* 販売が空のときだけ、販売単価も入れる */
     if(p.who&&!l.who){l.who=p.who; if(!l.kind){const vd=vendorOf(p.who); if(vd&&vd.defKind)l.kind=vd.defKind;}}
     if(p.kind&&!l.kind)l.kind=p.kind;
@@ -5347,9 +5347,9 @@ function priceSugShow(inp){
     <div class="ptb"><button type="button" class="tb" data-ptab="h">弊社の発注の履歴<i></i></button><button type="button" class="tb" data-ptab="t">単価表<i></i></button><span class="sp"></span>
       ${who?`<label class="pme"><input type="checkbox" class="pmine"> ${esc(who)} だけ</label>`:''}</div>
     <div class="plist"></div>
-    <div class="pft">${hasBud(l)&&budP(l)>0?`<button type="button" class="pbud" data-pbud="1">実行予算と同じ ${yen(budP(l))}</button>`:''}<button type="button" class="pold" data-pold="1" title="単価表の窓を開く（別名の登録・新しく登録もできる）">単価表を開く</button><span class="sp"></span><span class="ph">押すと入る・↑↓ と Enter・←→ で切り替え・Esc で閉じる</span></div>`;
+    <div class="pft">${!inp.closest('table.ln.m-見積')&&hasBud(l)&&budP(l)>0?`<button type="button" class="pbud" data-pbud="1">実行予算と同じ ${yen(budP(l))}</button>`:''}<button type="button" class="pold" data-pold="1" title="単価表の窓を開く（別名の登録・新しく登録もできる）">単価表を開く</button><span class="sp"></span><span class="ph">押すと入る・↑↓ と Enter・←→ で切り替え・Esc で閉じる</span></div>`;
   document.body.appendChild(el);
-  psug={el,inp,l,who,cl:c.client||'',tab:'h',i:-1,rows:[]};
+  psug={el,inp,l,who,cl:c.client||'',tab:'h',i:-1,rows:[],est:!!inp.closest('table.ln.m-見積')};
   const b=inp.parentElement&&inp.parentElement.querySelector('.x.pk2'); if(b)b.classList.add('on');
   priceSugDraw(true);
   const r=inp.getBoundingClientRect(), w=Math.min(640,window.innerWidth-16); el.style.width=w+'px'; el.style.left=Math.max(8,Math.min(r.right+26-w,window.innerWidth-w-8))+'px';
@@ -5390,18 +5390,24 @@ function priceSugDraw(pickTab){
 }
 function priceSugMove(d){ if(!psug||!psug.rows.length)return; const n=psug.rows.length; psug.i=psug.i<0?(d>0?0:n-1):((psug.i+d)%n+n)%n;
   psug.el.querySelectorAll('.pi').forEach((x,j)=>x.classList.toggle('on',j===psug.i)); const on=psug.el.querySelector('.pi.on'); if(on)on.scrollIntoView({block:'nearest'}); }
-function priceSugSet(v,msg){ if(!psug)return; const {l}=psug; priceSugHide(); snap('line:'+l.id+':price'); l.price=v; psugSkip=l.id; save(); render(); toast(`${msg} ${yen(v)} を入れた`,undo); }
+/* 原価の単価を入れる。見積のタブは予定原価（実行予算）：入力欄で打ったときと同じ動き */
+function setCostPrice(l,v,est){
+  if(est&&hasBud(l)){ if(!l.order&&(+l.price||0)===budP(l))l.price=v; l.budget=v; return; }
+  if(!est&&!hasBud(l)&&(+l.price||0)>0)l.budget=+l.price;   /* 発注のタブ：実行予算として残す */
+  l.price=v;
+}
+function priceSugSet(v,msg){ if(!psug)return; const {l,est}=psug; priceSugHide(); snap('line:'+l.id+':price'); setCostPrice(l,v,est); psugSkip=l.id; save(); render(); toast(`${msg} ${yen(v)} を${est?'予定原価に':''}入れた`,undo); }
 function priceSugPick(i){
   if(!psug)return; const x=psug.rows[i]; if(!x)return;
   priceSugSet(x.price,x.tag==='前回'?`前回の単価（${x.t}）`:'単価表の単価');
 }
 function priceSugReg(i){
-  if(!psug)return; const {l}=psug, x=psug.rows[i]; if(!x||!l.name)return; priceSugHide();
+  if(!psug)return; const psug0=psug, {l}=psug, x=psug.rows[i]; if(!x||!l.name)return; priceSugHide();
   snap('pick'); DB.prseq++;
   DB.prices.push({id:'PR'+DB.prseq+DEV,name:l.name.trim(),kind:l.kind||guessKind(l.name),unit:x.unit||costUnit(l),price:x.price,who:x.who||'',client:'',memo:''});
-  l.price=x.price; psugSkip=l.id; save(); render(); toast(`単価表に登録して ${yen(x.price)} を入れた（${x.who||'共通'}）`,undo);
+  setCostPrice(l,x.price,psug0.est); psugSkip=l.id; save(); render(); toast(`単価表に登録して ${yen(x.price)} を入れた（${x.who||'共通'}）`,undo);
 }
-const PSUG_IN='table.ln.m-発注 tr[data-l] input[data-lf="price"]';
+const PSUG_IN='table.ln.m-発注 tr[data-l] input[data-lf="price"],table.ln.m-見積 tr[data-l] input[data-lf="price"]';
 document.addEventListener('focusin',e=>{ const t=e.target; if(psug&&psug.el.contains(t))return;
   if(!(t&&t.matches&&t.matches(PSUG_IN))){ priceSugHide(); return; }
   const id=t.closest('tr').dataset.l; if(psugSkip===id){ psugSkip=''; return; } psugSkip='';

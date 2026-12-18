@@ -33,9 +33,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('手で足した行：販売が空なら販売価格、原価が空なら原価が入る', la.sell===1200&&la.price===850&&lc.sell===18000&&lc.price===12000, {la,lc});
   ok('依頼元の発注書から来た行：原価（原価）だけ入り、販売は触らない', lb.sell===0&&lb.price===850, lb);
   ok('区分は勝手に付けない', (await one("select kind from lines where id='LC'")).kind==='');
-  // 「表」から選ぶ：販売価格と原価の両方が見える
+  // 「単価表を開く」から選ぶ：販売価格と原価の両方が見える
   await q("update lines set sell=0,price=0 where id='LA'"); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1300);
-  await p.click('[data-pick="LA"]'); await w();
+  await p.click('[data-pick2="LA"]'); await w(); await p.click('.psug [data-pold]'); await w();   // ▾ の窓の「単価表を開く」から（12/18）
   const dlg=await T('.ask .dlg');
   ok('「表」の窓に、販売価格と原価の列がある', dlg.includes('販売価格')&&dlg.includes('原価')&&dlg.includes('1,200')&&dlg.includes('850'), dlg.slice(0,160));
   await p.click('.ask button[data-pp="PRA"]'); await saved();
