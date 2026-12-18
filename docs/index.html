@@ -2326,13 +2326,17 @@ function pdfToLines(rows,force){
     const frag=r=>!!r&&r.length>0&&r.pg===H.pg&&r.every(c=>c.t.length<=3&&isNaN(pnum(c.t)))&&Math.abs(r.y-H.y)<=hh*2.2;
     const up=frag(rows[hi-1])?rows[hi-1]:[], dn=frag(rows[hi+1])?rows[hi+1]:[];
     if(up.length||dn.length){ const add=[];
-      up.forEach(c=>{ const d=dn.find(e=>ovx(c,e)>0); add.push(d?{x:Math.min(c.x,d.x),w:Math.max(c.x+c.w,d.x+d.w)-Math.min(c.x,d.x),h:c.h,t:c.t+d.t}:c); });
-      dn.forEach(e=>{ if(!up.some(c=>ovx(c,e)>0))add.push(e); });
+      /* 写真・画像（OCR）では、2段の見出しの片方の段（「量」「位」など）を読み落とすことがある。残った1文字が見出しの頭か尻なら、見出しとして補う */
+      const hasPrice=H.some(c=>pcolKind(c.t)==='price'), HALF={'数':'数量','金':'金額','備':'備考','量':'数量','額':'金額','価':'単価','位':'単位'};
+      const fill=c=>{ const t=c.t.replace(/\s/g,''); const v=t==='単'?(hasPrice?'単位':'単価'):HALF[t]; return v?Object.assign({},c,{t:v}):c; };
+      up.forEach(c=>{ const d=dn.find(e=>ovx(c,e)>0); add.push(d?{x:Math.min(c.x,d.x),w:Math.max(c.x+c.w,d.x+d.w)-Math.min(c.x,d.x),h:c.h,t:c.t+d.t}:fill(c)); });
+      dn.forEach(e=>{ if(!up.some(c=>ovx(c,e)>0))add.push(fill(e)); });
       const nh=H.concat(add.filter(c=>!H.some(x=>ovx(x,c)>0))).sort((a,b)=>a.x-b.x); nh.y=H.y; nh.pg=H.pg;
       const h2=isHead(nh); if(h2&&Object.keys(h2).length>Object.keys(cols).length){ cols=h2; if(dn.length)hfrag=dn; } } }
   /* 列の幅：見出しの文字の幅から始めて、その下の行の文字（見出しと重なるもの）で広げる。左寄せ・右寄せのどちらの表でも列が分かる */
   const ov=(c,g)=>Math.min(c.x+c.w,g.b)-Math.max(c.x,g.a);
-  if(cols){ for(let pass=0;pass<2;pass++)rows.slice(hi+1).forEach(r=>r.forEach(c=>{ const ks=Object.keys(cols).filter(k=>ov(c,cols[k])>0);
+  const TOTR=/^(小計|合計|総合計|消費税|税込|総額|値引)/;   /* 合計の行は、表の列とずれた所に書いてあることが多いので、列の幅には使わない */
+  if(cols){ for(let pass=0;pass<2;pass++)rows.slice(hi+1).filter(r=>!TOTR.test(r.map(c=>c.t).join('').replace(/\s/g,''))).forEach(r=>r.forEach(c=>{ const ks=Object.keys(cols).filter(k=>ov(c,cols[k])>0);
     if(ks.length===1){ const g=cols[ks[0]]; g.a=Math.min(g.a,c.x); g.b=Math.max(g.b,c.x+c.w); } })); }
   const STOP=/^(小計|合計|総合計|消費税|税込|総額|値引|御?請求|お?支払|振込)/;
   const clean=t=>String(t||'').replace(/^[・･●■◆▪\-－]\s*/,'').replace(/^\d+[\s.．、]+(?=\D)/,'').trim();
@@ -2372,7 +2376,7 @@ function pdfToLines(rows,force){
     for(const r0 of rows.slice(hi+1)){
       if(r0===hfrag)continue;   /* 2段の見出しの下の段 */
       if(r0.pg!=null&&r0.pg!==lastPg){ lastPg=r0.pg; if(!rows.slice(hi+1).some(x=>x.pg===r0.pg&&isHead(x))&&mapOf(r0.pg)){ flush(null); dead=false; miss=0; } }   /* 次のページで表が続く */
-      const mf=mapOf(r0.pg), r=mf?r0.map(c=>{ const x0=mf(c.x), x1=mf(c.x+c.w); return Object.assign({},c,{x:x0,w:Math.max(1,x1-x0)}); }):r0; if(mf)r.y=r0.y;
+      const mf=mapOf(r0.pg), r=mf?r0.map(c=>{ const x0=mf(c.x), x1=mf(c.x+c.w); return Object.assign({},c,{x:x0,w:Math.max(1,x1-x0)}); }):r0; if(mf){ r.y=r0.y; const k0=Object.keys(cols).find(k=>cols[k].k==='no'); if(k0&&r.length>2&&/^\d{1,3}$/.test(r[0].t)&&r.slice(1).some(c=>isNaN(pnum(c.t))))r[0]=Object.assign({},r[0],{x:cols[k0].a,w:cols[k0].b-cols[k0].a}); }   /* 行の頭の番号は、番号の列に置く（ページで列の幅が違うと、名称の列にずれる） */
       if(isHead(r)||(force&&r.length>1&&r.map(c=>c.t).join('|')===rows[hi].map(c=>c.t).join('|'))){ dead=false; miss=0; continue; }   /* 次のページでもう一度出る見出し */
       const first=r.map(c=>c.t).join('').replace(/\s/g,'');
       if(STOP.test(first)){ if(/^値引/.test(first)){ const v=lastNum(r); if(!isNaN(v)&&v)skipped.push({t:'値引',v:-Math.abs(v)}); }
@@ -2380,10 +2384,10 @@ function pdfToLines(rows,force){
       if(dead)continue;
       const o={name:'',spec:'',qty:'',unit:'',price:'',amt:'',memo:'',cprice:'',camt:''}; let h=10, any=false;
       r.forEach(c=>{ h=c.h||h; let best=null,bo=-1e9; keys.forEach(k=>{ const o2=ov(c,cols[k]); if(o2>bo){bo=o2;best=k;} });   /* いちばん重なる列（重ならなければ、いちばん近い列） */
-        best=cols[best].k; if(best==='no'||best==='mat'||best==='kindx'||best==='skip')return;   /* 番号・材工・工事区分などの列は明細に入れない */
+        const bcol=cols[best]; best=bcol.k; if(best==='no'||best==='mat'||best==='kindx'||best==='skip')return;   /* 番号・材工・工事区分などの列は明細に入れない */
         if(best==='other'){ if(!isNaN(pnum(c.t))||/^\(?[\d,]+\)?$/.test(c.t))return; best='memo'; }   /* 知らない列：数字は捨て、文字は備考へ */
         any=true; if((best==='cprice'||best==='camt')&&isNaN(pnum(c.t)))return;
-        if(['qty','price','amt'].indexOf(best)>=0&&isNaN(pnum(c.t))){ const m=/^([\d,.]+)\s*(\D{1,3})$/.exec(c.t); if(m&&best==='qty'){ o.qty=m[1]; o.unit=o.unit||m[2]; return; } best=o.name?'memo':'name'; }
+        if(['qty','price','amt'].indexOf(best)>=0&&isNaN(pnum(c.t))){ const m=/^([\d,.]+)\s*(\D{1,3})$/.exec(c.t); if(m&&best==='qty'){ o.qty=m[1]; o.unit=o.unit||m[2]; return; } best=o.name&&c.x+c.w>bcol.a?'memo':'name'; }   /* 数字の列の手前にはみ出した文字は、名称の続き */
         o[best]=o[best]?o[best]+(best==='name'||best==='memo'||best==='spec'?' ':'')+c.t:c.t; });
       const q=pnum(o.qty), p=pnum(o.price), a=pnum(o.amt);
       if(!any)continue;   /* 番号だけの空の行（Excel の空いた行）は飛ばす */
