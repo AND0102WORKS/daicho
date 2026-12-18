@@ -19,7 +19,7 @@ const sp=__dirname+'/';
   await p.click('#askYes'); await p.waitForTimeout(200);
   ok('空のまま作ると止まる', (await p.textContent('#ncErr')).includes('物件名'));
   await p.screenshot({path:sp+'fix5-newcase.png'});
-  await p.fill('#ncProp','テスト物件 101'); await p.fill('#ncAddr','東京都江東区1-1');
+  await p.fill('#ncProp','テスト物件 101'); await p.click('[data-nctab="site"]'); await p.fill('#ncAddr','東京都江東区1-1');
   await p.selectOption('#ncClient',{index:1}); await p.selectOption('#ncKind','清掃・修繕');
   await p.click('#askYes'); await p.waitForTimeout(500);
   const nc=await p.evaluate(()=>DB.cases.find(x=>x.prop==='テスト物件 101'));

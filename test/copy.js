@@ -19,7 +19,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');
   const pos=await p.$eval('#ncPage .bktl span >> text=/見本町/',s=>{ const a=s.getBoundingClientRect(), c=s.closest('.bkpg').getBoundingClientRect(); return {x:(a.left-c.left)/c.width,y:(a.top-c.top)/c.width,w:a.width/c.width}; });
   const sel=await drag('#ncPage','見本町');
   ok('なぞって選べる（住所）', /見本町/.test(sel), sel);
-  await p.keyboard.press('Control+c'); await p.click('#ncAddr'); await p.keyboard.press('Control+v'); await w();
+  await p.keyboard.press('Control+c'); await p.click('[data-nctab="site"]'); await p.click('#ncAddr'); await p.keyboard.press('Control+v'); await w();
   ok('コピーして右の欄に貼れる', /見本町/.test(await p.inputValue('#ncAddr')), await p.inputValue('#ncAddr'));
   await shot(1);
   await p.click('[data-ncz="1"]'); await p.click('[data-ncz="1"]'); await w();

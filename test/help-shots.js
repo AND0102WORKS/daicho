@@ -55,7 +55,7 @@ const OUT=path.join(__dirname,'..','docs','help'), VT='tokhelp0000000000000001';
   await shot('1-1-tsuika',{x:0,y:0,width:1440,height:250},[['#addCase','1']]);
   await p.click('#addCase'); await w(600);
   await p.fill('#ncProp','みほんメゾン 103'); await p.selectOption('#ncClient','みほん管理'); await p.selectOption('#ncKind',{index:1});
-  await p.fill('#ncAddr','東京都見本区5-6-7'); await p.fill('#ncKey','キーボックス 玄関横 番号0000'); await p.selectOption('#ncRep','山田').catch(()=>{}); await w(300);
+  await p.click('[data-nctab="site"]'); await p.fill('#ncAddr','東京都見本区5-6-7'); await p.fill('#ncKey','キーボックス 玄関横 番号0000'); await p.selectOption('#ncRep','山田').catch(()=>{}); await w(300);
   await shot('1-2-mado','.ncdlg',[['[data-ncf="prop"]','1'],['[data-ncf="client"]','2'],['#ncKind','3'],['[data-ncf="addr"]','4'],['[data-ncf="key"]','5']],{pad:0,to:'#ncKind',noScroll:true});
   await shot('1-4-tsukuru','.ncdlg .askbtn',[['#askYes','']],{pad:40});
   await p.click('#askYes'); await w(1500);

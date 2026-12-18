@@ -24,7 +24,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const ai=await p.$$eval('.ncr',a=>a.findIndex(x=>x.querySelector('.ncl').textContent==='住所')); await p.click(`.ncr input[data-nci="${ai}"]`);
   await p.click('#ncFill'); await w();
   ok('チェックしたものだけ欄に入る（住所は外したので空）', (await V('#ncProp'))==='見本パークワンズ 1201'&&(await V('#ncClient'))==='日本財託'&&(await V('#ncAddr'))===''&&(await V('#ncMeet'))==='2026-12-21'&&(await V('#ncMeetT'))==='10:00'&&(await V('#ncCode'))==='053151-1201');
-  ok('書類から入れた欄に印', (await p.$$('.fg .fromdoc')).length>=6);
+  ok('書類から入れた欄に印', (await p.$$('.ncdlg .fromdoc')).length>=6);
   ok('案件タイプは読まない（空のまま）', (await V('#ncKind'))==='');
   await shot(2);
   await p.selectOption('#ncKind','原状回復工事一式'); await p.click('#askYes'); await saved();

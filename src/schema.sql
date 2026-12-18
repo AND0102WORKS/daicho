@@ -1471,6 +1471,8 @@ grant execute on function staff_names() to authenticated;
 alter table cases add column if not exists troubles jsonb default '[]'::jsonb;
 -- 完工にするときの確認（項目ごとにチェックした日・申し送りのメモ）。項目の一覧は settings の done_checks（2026-12-16）
 alter table cases add column if not exists done_check jsonb default '{}'::jsonb;
+-- 施工の開始日（工事に入る予定の日。新しい案件の窓で入れる。工程を組むときの目安。完工予定は今までどおり最後の工程の日）（2026-12-18）
+alter table cases add column if not exists work_start date;
 
 -- ---------- アフター対応（手直し・入居中修繕）。先延ばしにしないための一覧 ----------
 -- 手直し＝元の案件にぶら下げる（case_id＝元の案件。費用は元の案件の原価に乗る）。入居中修繕＝新しい案件を立てて、それにぶら下げる。
