@@ -826,7 +826,7 @@ const TABLES={
   reports:{cols:['id','org','proc_id','case_id','who','done_date','note','base','extra','extra_note','photos','st','reply','approved_at','invoice_id'],
           map:{proc:'proc_id',case:'case_id',done:'done_date',extraNote:'extra_note',approvedAt:'approved_at',invoiceId:'invoice_id'}, dates:['done_date'], bools:[], ts:['approved_at']},
   /* 業者の請求書（業者ページで発行）／支払明細書（台帳で発行） */
-  invoices:{cols:['id','org','who','kind','month','period_from','period_to','items','subtotal','tax','total','taxable','inv','st','issued_at','confirmed_at','paid_date'],
+  invoices:{cols:['id','org','who','kind','month','period_from','period_to','items','subtotal','tax','total','taxable','inv','st','issued_at','confirmed_at','paid_date','acct'],
           map:{from:'period_from',to:'period_to',issuedAt:'issued_at',confirmedAt:'confirmed_at',paidDate:'paid_date'}, dates:['period_from','period_to','paid_date'], bools:['taxable'], ts:['issued_at','confirmed_at']},
   /* 顧客への請求書（台帳で作る）。作った時点の中身（items）を写して固定する */
   afters:{cols:['id','org','case_id','kind','note','recv_date','contact_date','due_date','st','done_date','rep','by','st_at'],
@@ -5224,10 +5224,18 @@ function vUsers(){
    チームの id は作ったら変えない（案件・顧客などの所属に入っている）。止めたチームは切り替えに出ない（データは消さない） */
 const ORG_COLS=['#3B6EA8','#5B8C5A','#A0763A','#7A5C99','#4C8C8C','#A05A5A','#6B7280'];
 function orgSave(o,msg){
-  const row={id:o.id,name:o.name,kind:o.kind,rate:+o.rate||0,rep:o.rep||'',sort:+o.sort||0,color:o.color||'',active:o.active!==false};
+  const row={id:o.id,name:o.name,kind:o.kind,rate:+o.rate||0,rep:o.rep||'',sort:+o.sort||0,color:o.color||'',active:o.active!==false,pay_acct:String(o.pay_acct||'').trim()};
   return sb.from('orgs').upsert(row,{onConflict:'id'}).then(({error})=>{ if(error){ toast('保存できなかった（'+(error.message||error)+'）'); return false; }
     const i=ORGS.findIndex(x=>x.id===o.id); if(i>=0)ORGS[i]=Object.assign(ORGS[i],row); else ORGS.push(row); if(msg)toast(msg); render(); return true; });
 }
+/* 支払に使う口座（名前だけ）：業者の請求書・支払明細書は口座ごとに1枚。チームの設定で入れる */
+const acctNames=()=>[...new Set(ORGS.map(o=>String(o.pay_acct||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
+const acctOn=()=>acctNames().length>0;
+const acctLab=a=>a||'口座の指定なし';
+/* 請求書・支払明細書のチーム別の内訳（税抜）。チームが1つだけなら出さない */
+function invTeams(v){ const m={}; (v.items||[]).forEach(x=>{ if(x.org)m[x.org]=(m[x.org]||0)+(+x.base||0)+(+x.extra||0); }); const k=Object.keys(m);
+  return k.length&&orgMulti()?k.sort((a,b)=>orgList().findIndex(o=>o.id===a)-orgList().findIndex(o=>o.id===b)).map(o=>`${orgName(o)} ${yen(m[o])}`).join('・'):''; }
+const invAcctCell=v=>acctOn()?`<td>${esc(acctLab(v.acct||''))}${invTeams(v)?`<small class="sub2">${esc(invTeams(v))}</small>`:''}</td>`:'';
 function vTeams(){
   if(!(ME&&ME.role==='hq'))return '<p class="note">チームの設定は、本部の管理者だけが見られる。</p>';
   const all=ORGS.slice().sort((a,b)=>(+a.sort||0)-(+b.sort||0)||String(a.id).localeCompare(String(b.id)));
@@ -5235,17 +5243,18 @@ function vTeams(){
   const n=id=>DB.cases.filter(c=>c.org===id).length;
   return `<div class="card" style="max-width:980px"><h3 class="cph">チーム</h3>
     <p class="note" style="margin:0 0 10px">チームの人は、自分のチームの案件・顧客・金額だけが見える。本部の管理者は、左上の切り替えで全チームを見られる。業者と単価表は全チームで共通。<br>チームの人は、設定 →「利用者」でチームを選んで招待する。止めたチームは切り替えに出ない（データは消えない）。</p>
-    <div class="tw" style="max-height:none"><table><thead><tr><th>色</th><th>名前</th><th>種類</th><th class="r">本部の取り分</th><th>代表</th><th>並び順</th><th>使う</th>${orgAll()?'':'<th class="r">いま見ている案件</th>'}</tr></thead><tbody>
+    <div class="tw" style="max-height:none"><table><thead><tr><th>色</th><th>名前</th><th>種類</th><th class="r">本部の取り分</th><th title="業者への支払に使う口座の名前。同じ名前のチームの分は、業者の請求書が1枚にまとまる">支払に使う口座</th><th>代表</th><th>並び順</th><th>使う</th>${orgAll()?'':'<th class="r">いま見ている案件</th>'}</tr></thead><tbody>
     ${all.map(o=>`<tr data-org="${esc(o.id)}"><td><select data-of="color" style="color:${esc(o.color||'#888')}">${ORG_COLS.concat(o.color&&ORG_COLS.indexOf(o.color)<0?[o.color]:[]).map(c=>`<option value="${c}" style="color:${c}"${(o.color||'')===c?' selected':''}>●</option>`).join('')}</select></td>
       <td><input type="text" data-of="name" value="${esc(o.name||'')}" style="width:150px"></td>
       <td>${o.id==='hq'?'本部':`<select data-of="kind">${kinds.filter(k=>k[0]!=='本部').map(([v,l])=>`<option value="${v}"${(o.kind||'直営')===v?' selected':''}>${l}</option>`).join('')}</select>`}</td>
       <td class="r">${o.id==='hq'?'':`<input type="number" data-of="rate" value="${esc(o.rate==null?0:o.rate)}" min="0" max="100" style="width:64px"> %`}</td>
+      <td><input type="text" data-of="pay_acct" list="acctList" value="${esc(o.pay_acct||'')}" placeholder="（分けない）" style="width:130px"></td>
       <td><input type="text" data-of="rep" value="${esc(o.rep||'')}" style="width:110px"></td>
       <td><input type="number" data-of="sort" value="${esc(o.sort||0)}" style="width:56px"></td>
       <td>${o.id==='hq'?'':`<label class="chk"><input type="checkbox" data-of="active"${o.active!==false?' checked':''}> 使う</label>`}</td>${orgAll()?'':`<td class="r">${o.id===ORG?n(o.id)+' 件':''}</td>`}</tr>`).join('')}
     <tr><td></td><td><input type="text" id="orgNewName" placeholder="例：Eチーム" style="width:150px"></td><td><select id="orgNewKind">${kinds.filter(k=>k[0]!=='本部').map(([v,l])=>`<option value="${v}"${v==='別会社'?' selected':''}>${l}</option>`).join('')}</select></td>
-      <td colspan="5"><button class="btn small primary" id="orgAdd">＋ チームを足す</button></td></tr></tbody></table></div>
-    <p class="note">本部の取り分は、チームが自分の顧客から受けた売上に掛かる率（月末の精算で使う。精算はこれから作る）。直営は 0%。</p></div>
+      <td colspan="6"><button class="btn small primary" id="orgAdd">＋ チームを足す</button></td></tr></tbody></table></div><datalist id="acctList">${acctNames().map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
+    <p class="note">本部の取り分は、チームが自分の顧客から受けた売上に掛かる率（月末の精算で使う。精算はこれから作る）。直営は 0%。<br>支払に使う口座は、名前だけ入れる（例：本部の口座／FC用の口座。口座番号は入れない）。業者の請求書と支払明細書は、口座ごとに1枚に分かれる（請求書1枚＝口座1つ＝振込1回）。同じ名前を入れたチームの分は1枚にまとまる。空のままなら分けない。もう出してある請求書は分け直さない。</p></div>
     <div class="card" style="max-width:980px;margin-top:12px"><h3 class="cph">顧客を選んで、案件ごと別のチームへ移す</h3>
     <p class="note" style="margin:0 0 10px">選んだ顧客と、その顧客の案件（工程・明細・発注・写真・請求書・入金の記録も一緒に）だけを移す。押すと、先に件数を確かめる窓が出る。${orgAll()?'':'ここに出るのは、左上で見ているチームの顧客。ほかのチームの顧客を移すときは、左上で「全チーム」かそのチームを選ぶ。'}</p>
     ${(()=>{ const cl=DB.clients.slice().sort((a,b)=>String(a.org||'hq').localeCompare(String(b.org||'hq'))||a.name.localeCompare(b.name,'ja')); const n=c=>DB.cases.filter(x=>(x.org||'hq')===(c.org||'hq')&&x.client===c.name);
@@ -6864,8 +6873,8 @@ function vPayInvoices(){
   const ST={'発行':'発行','確認済':'業者が確認済み','支払済':'支払済'};
   return `<div class="bar"><h2>請求書・支払明細書</h2>
       <span class="note" style="margin:0">業者が業者ページで発行した請求書と、ここで作った支払明細書</span></div>
-    ${invs.length?`<div class="tw" style="margin-bottom:12px"><table><thead><tr><th>締め</th><th>業者</th><th>種類</th><th>期間</th><th class="r">合計</th><th>状態</th><th></th></tr></thead><tbody>
-      ${invs.map(v=>`<tr><td>${esc(v.month)}</td><td>${esc(v.who)}</td><td>${esc(v.kind)}</td><td>${md(v.from)}〜${md(v.to)}</td>
+    ${invs.length?`<div class="tw" style="margin-bottom:12px"><table><thead><tr><th>締め</th><th>業者</th><th>種類</th><th>期間</th>${acctOn()?'<th>払う口座</th>':''}<th class="r">合計</th><th>状態</th><th></th></tr></thead><tbody>
+      ${invs.map(v=>`<tr><td>${esc(v.month)}</td><td>${esc(v.who)}</td><td>${esc(v.kind)}</td><td>${md(v.from)}〜${md(v.to)}</td>${invAcctCell(v)}
         <td class="r">${yen(v.total)}${v.taxable?'':'<small class="tx">消費税なし</small>'}</td><td>${esc(ST[v.st]||v.st)}${v.paidDate?' '+md(v.paidDate):''}</td>
         <td style="white-space:nowrap"><button class="btn small" data-invdoc="${esc(v.id)}">見る</button>
           ${v.st!=='支払済'?`<button class="btn small" data-invpaid="${esc(v.id)}">支払済にする</button>`:''}</td></tr>`).join('')}
@@ -6890,6 +6899,7 @@ function invoiceDoc(v){
     </tbody></table>
     <div style="margin:8px 0 0 auto;width:280px">${v.taxable?`<div style="display:flex;justify-content:space-between"><span>小計（10%対象・税抜）</span><span>${yen(v.subtotal)}</span></div><div style="display:flex;justify-content:space-between"><span>消費税（10%）</span><span>${yen(v.tax)}</span></div>`:''}
       <div style="display:flex;justify-content:space-between;font-weight:700;border-top:2px solid #000;margin-top:4px;padding-top:4px"><span>合計${v.taxable?'（税込）':''}</span><span>${yen(v.total)}</span></div></div>
+    ${v.acct?`<p style="font-size:12.5px;margin:8px 0 0">支払の区分：${esc(v.acct)}</p>`:''}
     ${v.taxable?'':'<p style="font-size:12.5px">消費税は含みません（免税事業者）。</p>'}
     ${stmt?'<p style="font-size:12.5px">内容に誤りがある場合は、7日以内にご連絡ください。ご連絡がない場合は、内容をご確認いただいたものとして取り扱います。</p>':''}`;
 }
@@ -6932,7 +6942,13 @@ function rejectReport(id){
   snap(); r.st='差し戻し'; r.reply=why.trim()||'内容を確認してください'; if(p)p.prog='';
   save(); render(); toast(`${r.who} の完了報告を差し戻した`, undo);
 }
-function makeStatement(who){
+async function makeStatement(who){
+  if(orgMulti()&&sb){   /* チームがいくつもある会社：全チームの分をまとめ、口座ごとに1枚。DB の側で作る */
+    if(dbBusy||dbDirty){ toast('保存が終わってから、もう一度押してください'); return; }
+    if(!confirm(`${who} さんの ${mlabel(payMon)}締めの支払明細書を作りますか？\n全チームの承認済みの分をまとめます。${acctOn()?'支払に使う口座が違う分は、口座ごとに1枚ずつに分かれます。':''}\n業者ページに届き、業者が内容を確認します。`))return;
+    const {data,error}=await sb.rpc('make_statement',{p_who:who,p_month:payMon});
+    if(error){ toast('作れなかった：'+(error.message||error)); return; }
+    await dbResync('stmt'); render(); toast(+data?`${who} さんの支払明細書を作った（${+data}枚）`:'載せる完了報告が無かった'); return; }
   const v=vendorOf(who)||{}, close=+v.close||31;
   const rs=(DB.reports||[]).filter(r=>r.who===who&&r.st==='承認'&&!r.invoiceId&&closeMonthOf(r.done,close)===payMon).sort((a,b)=>String(a.done).localeCompare(String(b.done)));
   if(!rs.length)return;
@@ -7015,7 +7031,7 @@ function vPay(){
       ${rows.map(r=>`<tr class="vrow" data-pwho="${esc(r.who)}" style="cursor:pointer" title="この業者の物件ごとの内訳を見る"><td class="nm"><b>${esc(r.who)}</b>${isVendor(r.who)?'':'<span class="flag" style="margin-left:5px">マスタ外</span>'}</td>
         <td style="font-size:12.5px;color:var(--sub)">${vPayLabel(r.who)}</td><td class="r">${r.l.length}件</td><td class="r">${yen(r.ex)}</td><td class="r"><b>${yen(r.inc)}</b>${vendorTaxable(r.who)?'':'<small class="sub2">免税</small>'}</td><td>${md(r.due)}</td>
         <td>${stc(r.st)}${Object.keys(r.cnt).filter(k=>k!==r.st).length?`<small class="sub2">${Object.keys(r.cnt).filter(k=>k!==r.st).map(k=>PST[k][1]+' '+r.cnt[k]+'件').join('・')}</small>`:''}</td>
-        <td style="white-space:nowrap">${r.ivs.map(v=>`<div style="margin:2px 0"><button class="btn small" data-invdoc="${esc(v.id)}" title="${esc(v.kind)}を見る">${esc(v.kind)} ${yen(v.total)}</button>
+        <td style="white-space:nowrap">${r.ivs.map(v=>`<div style="margin:2px 0"><button class="btn small" data-invdoc="${esc(v.id)}" title="${esc(v.kind)}を見る">${esc(v.kind)} ${yen(v.total)}</button>${acctOn()?` <small style="color:var(--sub)">${esc(acctLab(v.acct||''))}から${invTeams(v)?`（${esc(invTeams(v))}）`:''}</small>`:''}
           ${v.st==='支払済'?`<small style="color:var(--ok);font-weight:700">支払済 ${md(v.paidDate)}</small>`:`${v.st==='確認済'?'<small style="color:var(--sub)">業者が確認済み</small> ':''}<button class="btn small primary" data-invpaid="${esc(v.id)}">支払済みにする</button>`}</div>`).join('')}
           ${pMode==='month'&&r.cnt.doc?`<button class="btn small primary" data-mkstmt="${esc(r.who)}" title="業者が請求書を出さない場合に、会社から出す。業者は業者ページで内容を確認する">支払明細書を作る（${r.cnt.doc}件）</button>`:''}</td></tr>`).join('')}
       <tr class="sumrow"><td colspan="2"><b>合計（${rows.length}社）</b></td><td class="r"><b>${rows.reduce((a,r)=>a+r.l.length,0)}件</b></td><td class="r"><b>${yen(rows.reduce((a,r)=>a+r.ex,0))}</b></td><td class="r"><b>${yen(rows.reduce((a,r)=>a+r.inc,0))}</b></td><td colspan="3"></td></tr></tbody></table></div>
@@ -7027,9 +7043,15 @@ function vPay(){
 /* 振込の一覧（経理の担当だけ）：まだ払っていない請求書・支払明細書 */
 function payBankList(){
   if(!(ME&&ME.fin))return;
-  const l=(DB.invoices||[]).filter(v=>v.st!=='支払済').map(v=>({v,V:vendorOf(v.who)||{},due:vPayDue(v.who,v.month)})).sort((a,b)=>String(a.due).localeCompare(String(b.due))||a.v.who.localeCompare(b.v.who,'ja'));
+  const on=acctOn(), l=(DB.invoices||[]).filter(v=>v.st!=='支払済').map(v=>({v,V:vendorOf(v.who)||{},due:vPayDue(v.who,v.month),a:on?(v.acct||''):''}))
+    .sort((a,b)=>(a.a===b.a?0:!a.a?1:!b.a?-1:a.a.localeCompare(b.a,'ja'))||String(a.due).localeCompare(String(b.due))||a.v.who.localeCompare(b.v.who,'ja'));
+  const td='border-top:1px solid #ccc;padding:4px', gs=[...new Set(l.map(x=>x.a))];
+  const row=x=>`<tr><td style="${td}">${esc(x.due)}</td><td style="${td}">${esc(x.V.full||x.v.who)}</td><td style="${td}">${esc(x.v.month)}</td><td style="${td}">${esc((DB.bank||{})[x.V.id]||'（未登録）')}</td><td style="${td};text-align:right">${yen(x.v.total)}</td></tr>`;
+  /* 口座を分けている会社：払う口座ごとに段を分け、段ごとの小計を出す */
+  const grp=a=>{ const g=l.filter(x=>x.a===a); return `<tr data-pbacct="${esc(a)}"><td colspan="5" style="border-top:2px solid #222;padding:8px 4px 4px;background:#f4f4f2"><b>${esc(acctLab(a))} から払う</b></td></tr>${g.map(row).join('')}
+    <tr><td colspan="4" style="${td};text-align:right">小計（${g.length}件）</td><td style="${td};text-align:right"><b>${yen(g.reduce((s,x)=>s+(+x.v.total||0),0))}</b></td></tr>`; };
   const doc=`<h3 style="margin:0 0 8px">振込の一覧（${fmtD(new Date())} 時点・未払い）</h3><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr><th style="text-align:left;padding:4px">支払予定日</th><th style="text-align:left;padding:4px">協力業者</th><th style="text-align:left;padding:4px">締め</th><th style="text-align:left;padding:4px">振込先</th><th style="text-align:right;padding:4px">金額</th></tr></thead><tbody>
-    ${l.map(x=>`<tr><td style="border-top:1px solid #ccc;padding:4px">${esc(x.due)}</td><td style="border-top:1px solid #ccc;padding:4px">${esc(x.V.full||x.v.who)}</td><td style="border-top:1px solid #ccc;padding:4px">${esc(x.v.month)}</td><td style="border-top:1px solid #ccc;padding:4px">${esc((DB.bank||{})[x.V.id]||'（未登録）')}</td><td style="border-top:1px solid #ccc;padding:4px;text-align:right">${yen(x.v.total)}</td></tr>`).join('')}
+    ${on?gs.map(grp).join(''):l.map(row).join('')}
     <tr><td colspan="4" style="border-top:2px solid #222;padding:4px"><b>合計（${l.length}件）</b></td><td style="border-top:2px solid #222;padding:4px;text-align:right"><b>${yen(l.reduce((a,x)=>a+(+x.v.total||0),0))}</b></td></tr></tbody></table>`;
   const el=document.createElement('div'); el.className='ask';
   el.innerHTML=`<div class="dlg" style="max-width:860px;width:94vw;max-height:90vh;overflow:auto"><div>${l.length?doc:'<p class="note">まだ払っていない請求書・支払明細書はない。</p>'}</div>
