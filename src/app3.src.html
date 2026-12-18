@@ -5676,7 +5676,7 @@ function vRenameAsk(v){
 /* ================= 請求 ================= */
 /* ================= 顧客 =================
    一覧 → 顧客のページ（基本情報・取引条件／案件／請求・入金／発注書の備考テンプレート） */
-const KLTABS=['基本情報','案件','請求・入金','発注書の備考'];
+const KLTABS=['基本情報','案件','請求・入金','発注書の備考','ファイル'];
 const klTerm=nm=>{ const t=termOf(nm); return `${isEom(t)?'月末':t.close+'日'}締め・${(t.payM!==''&&t.payM!=null)?(['当月','翌月','翌々月','3か月後'][+t.payM]||t.payM+'か月後')+((+t.payD||31)>=28?'末':t.payD+'日')+'入金':'サイト'+(t.site||30)+'日'}`; };
 const klOpen=nm=>DB.cases.filter(c=>c.client===nm&&c.live!==false&&!c.done);
 const klUnpaid=nm=>liveBills().filter(b=>b.client===nm&&b.st!=='入金済');
@@ -5799,6 +5799,8 @@ function vClientPage(c){
           <td style="font-size:12.5px;color:var(--sub)">${b?esc(b.no):'—'}</td><td>${md(b?b.due:dueOf(nm,m))}</td><td><span class="vst ${st[0]}"><i></i>${st[1]}</span></td><td class="r">${b&&b.st==='入金済'?yen(b.paidAmt):'—'}</td></tr>`; }).join('')}</tbody></table></div>`
         :'<p class="note" style="margin:0">請求する案件はまだ無い。</p>'}
       <p class="note" style="margin:8px 0 0">請求書を作る・入金済みにするのは「請求」メニューで行う。</p></div>`;
+  } else if(klTab==='ファイル'){
+    body=clientFilePanel(c);
   } else {
     body=`<div class="bar" style="margin:0 0 10px"><h3 class="cph" style="margin:0">発注書の備考テンプレート</h3><span class="note" style="margin:0">この顧客の現場で、協力業者に必ず伝えたい完了の仕様や施工の決まり</span><span class="grow"></span><button class="btn small primary" id="klTplAdd">＋ テンプレートを足す</button></div>
       ${tp.map((x,i)=>`<div class="tpl" data-tpli="${i}"><h5>${esc(x.title)}<span class="cl" style="background:${x.kind?kcol(x.kind):'#E4ECF7'};font-size:12.5px" title="この工事の発注書を作るときに、ボタンで出る">${esc(x.kind||'すべての工事')}</span>${x.always?'<span class="st" title="その工事の発注書を作ると、最初から備考に入る">いつも入れる</span>':''}<span class="grow"></span><button class="btn small" data-tplmv="${i}|-1" title="上へ"${i===0?' disabled':''}>↑</button><button class="btn small" data-tplmv="${i}|1" title="下へ"${i===tp.length-1?' disabled':''}>↓</button><button class="btn small" data-tpled="${i}">直す</button><button class="x" data-tpldel="${i}" title="このテンプレートを消す">×</button></h5><pre>${esc(x.body)}</pre></div>`).join('')
@@ -6341,6 +6343,69 @@ function loadCaseFiles(cid,force){
   sb.rpc('case_files',{p_case:cid}).then(({data,error})=>{ CASEFL[cid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='case'&&cpCase===cid&&cpTab==='ファイル')renderIdle(); });
   return h&&h.rows;
 }
+/* 顧客（管理会社）ごとの共通ファイル：顧客のページの「ファイル」のタブ。フォルダは案件のファイルと同じ一覧（設定 → ファイル・写真）、
+   業者・職人に見えるかどうかもフォルダで決まる。見えるフォルダのものは、その顧客の全部の案件で業者ページの案件の詳細に出る */
+const CLFL={};
+function loadClientFiles(kid,force){
+  const h=CLFL[kid]; if(!sb||!kid||(!force&&h&&(h.busy||Date.now()-h.at<60000)))return h&&h.rows;
+  CLFL[kid]={at:Date.now(),busy:true,rows:h&&h.rows};
+  sb.rpc('client_files_list',{p_client:kid}).then(({data,error})=>{ CLFL[kid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='client'&&klId===kid&&klTab==='ファイル')renderIdle(); });
+  return h&&h.rows;
+}
+const CCFL={};   /* 案件のファイルのタブに並べる、その案件の顧客の共通ファイル */
+function loadCaseClientFiles(cid,force){
+  const h=CCFL[cid]; if(!sb||(!force&&h&&(h.busy||Date.now()-h.at<60000)))return h&&h.rows;
+  CCFL[cid]={at:Date.now(),busy:true,rows:h&&h.rows};
+  sb.rpc('case_client_files',{p_case:cid}).then(({data,error})=>{ CCFL[cid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='case'&&cpCase===cid&&cpTab==='ファイル')renderIdle(); });
+  return h&&h.rows;
+}
+function clientFilePanel(kc){
+  const rows=loadClientFiles(kc.id), ro=!ME||ME.role==='viewer', KS=fList().map(x=>x.n), NOF='（フォルダなし）', lost=(rows||[]).some(r=>KS.indexOf(r.kind)<0);
+  const shOf=k=>FSHARE.indexOf(k)>=0;
+  const folder=k=>{ const fs=(rows||[]).filter(r=>(KS.indexOf(r.kind)>=0?r.kind:NOF)===k), sh=k!==NOF&&shOf(k);
+    return `<div class="cfold kfold${sh?' sh':''}" data-kfold="${esc(k)}">
+      <div class="cfh"><span class="cfi">📁</span><b>${esc(k)}</b><span class="note" style="margin:0">${rows?fs.length+'個':''}</span>
+        <span class="cfv ${sh?'on':''}">${sh?'業者・職人に見える（この顧客の全部の案件）':'社内だけ（業者には見えない）'}</span><span class="grow"></span>
+        ${ro||k===NOF?'':`<label class="btn small" style="cursor:pointer">＋ ファイルを入れる<input type="file" class="kfin" data-k="${esc(k)}" multiple hidden></label>`}</div>
+      ${fs.length?`<table class="cft"><tbody>${fs.map(r=>`<tr data-kf="${esc(r.id)}"><td>${ro?esc(r.name):`<input type="text" class="kfn" value="${esc(r.name)}">`}</td>
+          <td class="r" style="width:80px">${fsize(r.size)||'—'}</td><td style="width:120px">${esc(r.who||'')}</td><td style="width:60px">${md(String(r.created_at||'').slice(0,10))}</td>
+          <td style="width:150px">${ro?'':`<select class="kfk" title="ほかのフォルダに移す"><option value="${esc(r.kind)}" selected>移す…</option>${KS.filter(x=>x!==r.kind).map(x=>`<option value="${esc(x)}">→ ${esc(x)}</option>`).join('')}</select>`}</td>
+          <td style="width:120px;white-space:nowrap"><button class="btn small" data-kfview="${esc(r.id)}">見る</button>${ro?'':` <button class="btn small danger" data-kfdel="${esc(r.id)}">外す</button>`}</td></tr>`).join('')}</tbody></table>`
+        :`<div class="cfe">${ro?'まだありません':'まだありません。ここにファイルをドラッグ＆ドロップしても入ります'}</div>`}</div>`; };
+  return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">ファイル（${esc(kc.name)}の全部の案件に共通）</h3>
+      <span class="note" style="margin:0">${rows?rows.length+'個':'読み込み中…'}</span><span class="note" style="margin:0" id="kfMsg">${kfBusy?`${kfBusy}個 送っている…`:''}</span><span class="grow"></span>
+      <span class="note" style="margin:0">業者・職人に見えるかどうかは、フォルダで決まる（1個 20MB まで）</span></div>
+    ${KS.concat(lost?[NOF]:[]).map(folder).join('')}
+    <p class="note" style="margin:8px 0 0">管理会社の仕様書・施工の決まりなど、この顧客のどの現場でも職人に見てほしい資料を入れる。「業者・職人に見える」フォルダのものは、この顧客の案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。案件ごとの資料は、案件ページの「ファイル」のタブへ。</p></div>`;
+}
+let kfBusy=0;
+async function kfAdd(files,kind){
+  const kid=klId, kc=DB.clients.find(x=>x.id===kid); files=Array.from(files||[]); if(!files.length||!kc||!sb||fList().every(x=>x.n!==kind))return;
+  let n=0;
+  for(const f of files){
+    if(f.size>20*1024*1024){ toast(`「${f.name}」は大きすぎる（20MBまで）`); continue; }
+    kfBusy++; { const m=document.getElementById('kfMsg'); if(m)m.textContent=`${kfBusy}個 送っている…`; }
+    try{ const ext=((f.name.split('.').length>1?f.name.split('.').pop():'')||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
+      const path=`staff/client/${kid}/files/${Date.now()}-${Math.random().toString(36).slice(2,6)}.${ext}`;
+      const {error}=await sb.storage.from('reports').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false}); if(error)throw error;
+      const {data,error:e2}=await sb.rpc('staff_add_client_file',{p_client:kid,p_kind:kind,p_name:f.name,p_path:path,p_size:f.size,p_mime:f.type||''}); if(e2||!data)throw (e2||new Error('登録できなかった'));
+      n++;
+    }catch(e){ toast(`「${f.name}」を入れられなかった：${(e&&e.message)||e}`); alog('client file up ERR',(e&&e.message)||e); }
+    kfBusy--;
+  }
+  loadClientFiles(kid,true); if(n)toast(`「${kind}」に ${n}個 入れた${FSHARE.indexOf(kind)>=0?`（${kc.name}の全部の案件で、業者・職人に見える）`:'（社内だけ）'}`);
+}
+function kfSet(id,patch){
+  const kid=klId, r=((CLFL[kid]||{}).rows||[]).find(x=>x.id===id); if(!r||!sb)return;
+  const n=Object.assign({},r,patch); n.share=FSHARE.indexOf(n.kind)>=0;
+  if(patch.kind&&patch.kind!==r.kind&&n.share&&!r.share&&!confirm(`「${r.name}」を「${n.kind}」に移すと、この顧客の全部の案件で業者・職人に見えるようになります。移しますか？`)){ render(); return; }
+  Object.assign(r,n); render();
+  sb.rpc('staff_set_client_file',{p_id:id,p_kind:n.kind,p_name:n.name}).then(({data,error})=>{ if(error||!data)toast('直せなかった'); loadClientFiles(kid,true); });
+}
+async function kfView(path){
+  const {data,error}=await sb.storage.from('reports').createSignedUrl(path,3600);
+  if(error||!data||!data.signedUrl){ toast('開けなかった'); return; } window.open(data.signedUrl,'_blank','noopener');
+}
 /* 案件のメンバー（見るだけ）：発注していない業者にも、業者ページで案件の詳細・写真・「業者に見せる」ファイルを見せる。鍵情報と金額は出さない */
 const CASEMEM={};
 function loadCaseMembers(cid,force){
@@ -6402,7 +6467,11 @@ function caseFilePanel(c){
       <span class="note" style="margin:0">業者・職人に見えるかどうかは、フォルダで決まる（1個 20MB まで）</span></div>
     ${KS.concat(lost?[NOF]:[]).map(folder).join('')}
     ${add}
-    <p class="note" style="margin:8px 0 0">「業者・職人に見える」フォルダのファイルは、この案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。現地調査の写真は「写真」のタブに入れると、業者・職人も見られます。</p></div>`;
+    <p class="note" style="margin:8px 0 0">「業者・職人に見える」フォルダのファイルは、この案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。現地調査の写真は「写真」のタブに入れると、業者・職人も見られます。</p></div>
+    ${(()=>{ const kr=loadCaseClientFiles(c.id), kc=clientOf(c.client); if(!kr||!kr.length)return '';   /* 顧客の共通ファイル（顧客のページで入れたもの。ここでは見るだけ） */
+      return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">${esc(c.client||'顧客')}の共通ファイル</h3><span class="note" style="margin:0">${kr.length}個</span><span class="grow"></span>
+        ${kc&&kc.id?`<button class="btn small" data-klgo="${esc(kc.id)}">顧客のページで直す</button>`:''}</div>
+        <table class="cft"><tbody>${kr.map(r=>`<tr><td>📁 ${esc(r.kind)}　${esc(r.name)}</td><td style="width:220px"><span class="cfv ${r.share?'on':''}">${r.share?'業者・職人に見える':'社内だけ'}</span></td><td style="width:70px"><button class="btn small" data-kfview2="${esc(r.path)}">見る</button></td></tr>`).join('')}</tbody></table></div>`; })()}`;
 }
 /* 案件だけのフォルダを保存する（作る・名前と見え方を変える・消す）。名前を変えたフォルダのファイルも一緒に移る */
 function cfFolderName(c,n,was){
@@ -7506,11 +7575,14 @@ document.addEventListener('drop',e=>{
 
 /* 案件ページ：パソコンの写真をドラッグ＆ドロップで入れる（工程のチップのドラッグとは別。ファイルの時だけ） */
 const isFileDrag=e=>!dragId&&e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf('Files')>=0;
-document.addEventListener('dragover',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
+document.addEventListener('dragover',e=>{ if(tab==='client'&&klTab==='ファイル'&&isFileDrag(e)){ e.preventDefault(); document.querySelectorAll('.kfold').forEach(f=>f.classList.toggle('drag',f===e.target.closest('.kfold'))); return; }
+  if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
   const z=document.getElementById('cpDrop'); if(z)z.classList.toggle('drag',!!e.target.closest('#cpDrop'));
   document.querySelectorAll('.cfold,.phadd').forEach(f=>f.classList.toggle('drag',f===e.target.closest('.cfold,.phadd'))); });
 document.addEventListener('dragleave',e=>{ const z=document.getElementById('cpDrop'); if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag'); });
-document.addEventListener('drop',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
+document.addEventListener('drop',e=>{ if(tab==='client'&&klTab==='ファイル'&&isFileDrag(e)){ e.preventDefault(); document.querySelectorAll('.kfold').forEach(f=>f.classList.remove('drag'));
+    const fo=e.target.closest('.kfold'); if(fo&&fo.dataset.kfold!=='（フォルダなし）')kfAdd(e.dataTransfer.files,fo.dataset.kfold); else toast('ファイルは、入れたいフォルダの上に落としてください'); return; }
+  if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
   const z=document.getElementById('cpDrop'); if(z)z.classList.remove('drag');
   document.querySelectorAll('.cfold,.phadd').forEach(f=>f.classList.remove('drag'));
   if(cpTab==='ファイル'){ const fo=e.target.closest('.cfold'); if(fo)cfAdd(e.dataTransfer.files,fo.dataset.cfold); else toast('ファイルは、入れたいフォルダの上に落としてください'); return; }
@@ -7775,6 +7847,11 @@ document.addEventListener('click',e=>{
       else if(d.cfed){ cfEd={cid:cpCase,n:d.cfed}; cfNew=null; render(); const i=document.querySelector('[data-cfedrow] .cfedn'); if(i)i.focus(); }
       else if(d.cfedno){ cfEd=null; render(); } else if(d.cfedgo)cfFolderEdit(false); else if(d.cfeddel)cfFolderEdit(true);
       return; } }
+  { const kv=e.target.closest('[data-kfview]'); if(kv){ const r=((CLFL[klId]||{}).rows||[]).find(x=>x.id===kv.dataset.kfview); if(r)kfView(r.path); return; }
+    const kv2=e.target.closest('[data-kfview2]'); if(kv2){ kfView(kv2.dataset.kfview2); return; }
+    const kg=e.target.closest('[data-klgo]'); if(kg){ tab='client'; klId=kg.dataset.klgo; klTab='ファイル'; render(); return; }
+    const kd=e.target.closest('[data-kfdel]'); if(kd&&sb){ if(!confirm('このファイルを外しますか？（この顧客の全部の案件から消えます。元に戻せません）'))return; const kid=klId;
+      sb.rpc('staff_del_client_file',{p_id:kd.dataset.kfdel}).then(async({data})=>{ if(data){ await sb.storage.from('reports').remove([data]); toast('ファイルを外した'); } else toast('外せなかった'); loadClientFiles(kid,true); }); return; } }
   { const cv=e.target.closest('[data-cfview]'); if(cv){ cfView(cv.dataset.cfview); return; }
     const cd=e.target.closest('[data-cfdel]'); if(cd&&sb){ if(!confirm('このファイルを外しますか？（元に戻せません）'))return; const cid=cpCase;
       sb.rpc('staff_del_file',{p_id:cd.dataset.cfdel}).then(async({data})=>{ if(data){ await sb.storage.from('reports').remove([data]); toast('ファイルを外した'); } else toast('外せなかった'); loadCaseFiles(cid,true); }); return; } }
@@ -8033,6 +8110,8 @@ document.addEventListener('change',e=>{
   if(el.classList&&el.classList.contains('fsel')){ el.classList.toggle('on',el.value==='1'); return; }
   if(el.classList&&el.classList.contains('phin')){cpAddFiles(el.files,el.dataset.k,el.dataset.p); el.value=''; return;}
   if(el.classList&&el.classList.contains('cfin')){cfAdd(el.files,el.dataset.k); el.value=''; return;}
+  if(el.classList&&el.classList.contains('kfin')){kfAdd(el.files,el.dataset.k); el.value=''; return;}
+  if(el.classList&&(el.classList.contains('kfk')||el.classList.contains('kfn'))){ const tr=el.closest('[data-kf]'); if(tr)kfSet(tr.dataset.kf,el.classList.contains('kfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }
   if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }
   if(el.id==='mTab'){mTab=el.value;mQ='';render();return;}
   if(el.dataset&&el.dataset.klorg!=null){ klMove(el.dataset.klorg,el.value); return; }

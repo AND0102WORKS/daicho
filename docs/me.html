@@ -699,7 +699,10 @@ async function openInfo(pid){
     <div class="isec">写真（${d.photos||0}枚）</div>
     <div id="infoPh">${d.photos?'<div class="meta">読み込み中…</div>':'<div class="meta">まだ写真はありません</div>'}</div>`;
   /* 図面・資料：会社が「業者に見せる」を付けたファイルだけ。本体は会社の窓口（Edge Function）を通して受け取る */
-  (mem?sb.rpc('my_member_files',{p_token:token,p_case:String(pid).slice(2)}):sb.rpc('my_case_files',{p_token:token,p_proc:pid})).then(({data})=>{ const fl=Array.isArray(data)?data:[], fb=document.getElementById('infoFl'); if(!fb||!fl.length)return;
+  /* 顧客（管理会社）の共通ファイル：その管理会社の全部の現場に出す資料（仕様書・決まりなど）。会社が「業者に見せる」フォルダに入れたものだけ */
+  Promise.all([mem?sb.rpc('my_member_files',{p_token:token,p_case:String(pid).slice(2)}):sb.rpc('my_case_files',{p_token:token,p_proc:pid}),
+    Promise.resolve(sb.rpc('my_client_files',{p_token:token,p_ref:pid})).catch(()=>({data:[]}))]).then(([r1,r2])=>{ const data=(Array.isArray(r1.data)?r1.data:[]).concat((Array.isArray(r2.data)?r2.data:[]).map(f=>Object.assign({},f,{kind:f.kind+'（'+(d.client||'管理会社')+'の共通）'})));
+    const fl=data, fb=document.getElementById('infoFl'); if(!fb||!fl.length)return;
     const kb=n=>!(+n)?'':n<1048576?Math.max(1,Math.round(n/1024))+'KB':(Math.round(n/104857.6)/10)+'MB';
     const url=f=>`${SB_URL}/functions/v1/case-photos?t=${encodeURIComponent(token)}&p=${encodeURIComponent(pid)}&f=${encodeURIComponent(f.id)}`;
     fb.innerHTML=[...new Set(fl.map(f=>f.kind))].map(k=>{ const g=fl.filter(f=>f.kind===k);

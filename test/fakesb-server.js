@@ -64,6 +64,11 @@ pg.connect().then(()=>pg.query("select set_config('request.jwt.claim.sub','00000
     if(req.method==='GET'&&req.url.startsWith('/functions/v1/case-photos')){   // 画像そのもの（Edge Function の GET のまね）
       const u=new URL(req.url,'http://x'), g=k=>u.searchParams.get(k)||'';
       if(g('f')){   // 案件のファイル：「業者に見せる」が付いたものだけ
+        if(g('f').startsWith('KF')){   // 顧客の共通ファイル：その案件の顧客の、業者に見せるものだけ
+          q("select f.path,f.mime from vendors v join (select id,case_id,who from procs union all select 'M:'||m.case_id,m.case_id,v2.name from case_members m join vendors v2 on v2.id=m.vendor_id) p on p.who=v.name join cases c on c.id=p.case_id join client_files f on f.client_id=c.client_id and f.share where v.token=$1 and v.active and p.id=$2 and f.id=$3",[g('t'),g('p'),g('f')]).then(r=>{
+            const f=r.rows.length&&path.join(STORE,'reports',r.rows[0].path);
+            if(f&&fs.existsSync(f)){ res.setHeader('Content-Type',r.rows[0].mime||'application/octet-stream'); res.end(fs.readFileSync(f)); } else { res.statusCode=404; res.end(); } }).catch(()=>{ res.statusCode=404; res.end(); });
+          return; }
         q("select f.path,f.mime from vendors v join (select id,case_id,who from procs union all select 'M:'||m.case_id,m.case_id,v2.name from case_members m join vendors v2 on v2.id=m.vendor_id) p on p.who=v.name join case_files f on f.case_id=p.case_id and f.share where v.token=$1 and v.active and p.id=$2 and f.id=$3",[g('t'),g('p'),g('f')]).then(r=>{
           const f=r.rows.length&&path.join(STORE,'reports',r.rows[0].path);
           if(f&&fs.existsSync(f)){ res.setHeader('Content-Type',r.rows[0].mime||'application/octet-stream'); res.end(fs.readFileSync(f)); } else { res.statusCode=404; res.end(); } }).catch(()=>{ res.statusCode=404; res.end(); });

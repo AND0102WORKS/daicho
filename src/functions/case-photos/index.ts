@@ -4,6 +4,7 @@
 //   proc の代わりに "M:<案件 id>" ＝ 案件のメンバー（発注していないが、会社が見せることにした業者）として見る
 //   GET  ?t=<token>&p=<proc>&i=<写真 id> → 写真そのもの（画像）
 //   GET  ?t=<token>&p=<proc>&f=<ファイル id> → 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ。一覧は RPC my_case_files
+//        f が KF で始まるとき ＝ 顧客（管理会社）の共通ファイル。その案件の顧客の、業者に見せるフォルダのものだけ。一覧は RPC my_client_files
 //   POST {token, proc, del:<写真 id>} → 自分が入れた写真を外す {ok}（完了報告が承認される前だけ。登録と本体をまとめて消す）
 //   業者ページは保存領域を直接は見ない・消さない（見る・外すはここを通す）
 // 写真の場所（path）や期限つきリンクは返さない：場所にはほかの業者のフォルダ名（＝その業者のリンク）が入っているため、画像はここを通して渡す。
@@ -40,8 +41,12 @@ Deno.serve(async (req) => {
       const { db, bucket } = client(u.searchParams.get("s"));
       const c = t && p && (i || fid) ? await caseOf(db, t, p) : null;
       if (!c) return new Response("not found", { status: 404, headers: cors });
-      if (fid) {   // 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ
-        const { data: cf } = await db.from("case_files").select("path,name,mime").eq("id", fid).eq("case_id", c.case_id).eq("share", true).maybeSingle();
+      if (fid) {   // 案件のファイル（図面・資料）。「業者に見せる」が付いたものだけ。KF… は顧客の共通ファイル（その案件の顧客のもの）
+        let cf: { path: string; name: string; mime: string } | null = null;
+        if (fid.startsWith("KF")) {
+          const { data: cs } = await db.from("cases").select("client_id").eq("id", c.case_id).maybeSingle();
+          if (cs && cs.client_id) ({ data: cf } = await db.from("client_files").select("path,name,mime").eq("id", fid).eq("client_id", cs.client_id).eq("share", true).maybeSingle());
+        } else ({ data: cf } = await db.from("case_files").select("path,name,mime").eq("id", fid).eq("case_id", c.case_id).eq("share", true).maybeSingle());
         if (!cf) return new Response("not found", { status: 404, headers: cors });
         const { data: fb } = await db.storage.from(bucket).download(cf.path);
         if (!fb) return new Response("not found", { status: 404, headers: cors });
