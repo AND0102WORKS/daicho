@@ -6775,7 +6775,7 @@ function vPayInvoices(){
 }
 /* 請求書・支払明細書の書面（業者ページの書面と同じ形） */
 function invoiceDoc(v){
-  const V=vendorOf(v.who)||{}, stmt=v.kind==='支払明細書', items=v.items||[], AW='アンドワークス株式会社', vname=V.full||v.who;
+  const V=vendorOf(v.who)||{}, stmt=v.kind==='支払明細書', items=v.items||[], AW=(DB.co&&DB.co.name)||(DB.cfg&&DB.cfg.company)||'アンドワークス株式会社', vname=V.full||v.who;
   const mm=String(v.month||''), mlab=mm?`${+mm.slice(0,4)}年${+mm.slice(5,7)}月`:'';
   return `<h2 style="text-align:center;letter-spacing:.4em">${stmt?'支払明細書':'請求書'}</h2>
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">${esc(stmt?vname+' 様':AW+' 御中')}</b><br>${mlab}分（${md(v.from)}〜${md(v.to)}）</div>
