@@ -107,6 +107,7 @@ main{padding-bottom:96px}
 .jc .jst{font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;color:#fff}.jc .jamt{float:right;color:var(--ink);font-size:15px}
 .jc.k-ask,.jc.k-wait,.jc.k-back{border-left-color:var(--warn)}.jc.k-due,.jc.k-chk{border-left-color:#C98A00}.jc.k-now{border-left-color:#3D6DB5}
 .jc.k-pend{border-left-color:#8A949B;border-left-style:dashed}.jc.k-soon,.jc.k-tent{border-left-color:var(--acc)}.jc.k-okd{border-left-color:var(--ok)}.jc.k-billed,.jc.k-paid,.jc.k-done{border-left-color:#8A949B}
+.jc button.done,button.done.big{background:var(--ok);color:#fff}button.done.big{display:block;width:100%;margin-top:12px}.rhint{margin:6px 0 0;font-size:12.5px;color:var(--sub)}
 .jc .row{margin-top:9px}.jc .row .sub,.jc .row a.map{flex:1;text-align:center;white-space:nowrap;padding-left:6px;padding-right:6px}.jc .row button.done{flex-basis:100%}
 .cmon{display:flex;font-size:13px;font-weight:800;color:var(--sub);margin:14px 0 6px}.cmon span{margin-left:auto;font-weight:400}
 #cq{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 6px;font-family:inherit}
@@ -435,7 +436,7 @@ function jcard(x){
       +`<div class="row">${info}</div><div class="askb"><button type="button" class="ok" data-ans="${pid}|1">受けられる</button><button type="button" class="ng" data-ans="${pid}|0">都合が悪い</button></div>`; }
   else if(x.k==='pend') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+`<div class="onote">日程は入っていますが、まだ確定ではありません。会社から発注書が届くと「返事する」に移り、承諾すると確定します。</div><div class="row">${info}${map}</div>`;
   else if(x.k==='wait') act=ordLink(p)+`<div class="row">${info}${map}</div>`;
-  else if(x.k==='soon'||x.k==='tent') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+ordLink(p)+`<div class="row">${info}${map}</div>`;
+  else if(x.k==='soon'||x.k==='tent') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+ordLink(p)+`<div class="row">${info}${map}${repOk(x)?`<button class="sub" type="button" data-photo="1">写真</button>${repBox(p)}`:''}</div>`+(repOk(x)?'<p class="rhint">作業日より早く終わったときも、ここから出せます</p>':'');
   else if(x.k==='now'||x.k==='due'||x.k==='back'||x.k==='chk'||x.k==='okd')
     act=(x.k==='now'&&p.addr?`<div class="addr">${esc(p.addr)}</div>`:'')+(x.k==='now'&&p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')
       +`<div class="row">${info}${x.k==='now'?map:''}<button class="sub" type="button" data-photo="1">写真</button>${p.noord?'':repBox(p)}</div>`;
@@ -677,6 +678,9 @@ async function openInfo(pid){
       ${mem?`<tr><th>あなた</th><td>見るだけ（会社がこの現場のメンバーに入れています）</td></tr>`:`<tr><th>あなたの作業</th><td><b>${esc(d.kind||'')}</b>　${s?md(s)+(e&&e!==s?' 〜 '+md(e):''):'日程未定'}${d.ask==='打診中'?'　<span class="tag" style="background:var(--amber-bg)">打診中</span>':''}</td></tr>`}
       ${d.plan?`<tr><th>完了予定</th><td>${md(d.plan)}</td></tr>`:''}
     </tbody></table>
+    ${(()=>{ if(mem)return ''; const x=ALL.find(y=>y.p.proc_id===pid); if(!repOk(x))return '';   /* 詳細の中にも完了報告（カードを探さなくても出せる） */
+      const r=x.p.rep; return !r||r.st==='差し戻し'?`<button class="done big" type="button" data-rep="1" data-pid="${esc(pid)}">${r?'報告を出し直す':'完了報告をする'}</button>`
+        :`<div class="rst ${r.st==='承認'?'ok':'wait'}" style="margin-top:10px">${r.st==='承認'?'完了報告：承認済み':'完了報告済み（会社の確認待ち）'}</div>`; })()}
     <div class="isec">作業の内容（${its.length}件）</div>
     ${its.length?`<div class="aits" style="margin-top:0">${its.map(i=>`<div>・${mem&&i.kind?`<span style="font-weight:800">${esc(i.kind)}</span>　`:''}${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}${i.memo?`<span class="imemo">${esc(i.memo)}</span>`:''}</div>`).join('')}</div>`
       :'<div class="meta">内容の明細は、発注書でお知らせします</div>'}
@@ -709,6 +713,10 @@ function ordLink(p){
                                 :`<a class="olink" href="${href}">発注書を見る（${esc(o.order_no)}・${esc((SLABEL[o.order_st]||[o.order_st])[0])}）</a>`; }
   return ME&&ME.type==='外注'&&p.prog!=='仮'?`<div class="onote">発注書はまだ届いていません。届くと、ここから見て承諾できます</div>`:'';
 }
+/* 完了報告を出せる工程か：発注書を承諾した（または発注書の要らない）工程で、作業中・これから・作業日を過ぎた・差し戻し・報告済み・承認済み。
+   作業日の前でも出せる（早く終わったとき）。仮の予定・発注書の無い工程・承諾前は出さない */
+function repOk(x){ if(!x||!x.p||x.p.noord||x.p.prog==='仮')return false; if(['now','due','back','chk','okd'].indexOf(x.k)>=0)return true;
+  if(x.k!=='soon')return false; const o=JO[x.p.proc_id]; return !!o&&o.order_st!=='送付済'&&o.order_st!=='下書き'; }
 /* 工程カードの下：完了報告の状態とボタン */
 function repBox(p){
   const r=p.rep;
@@ -1091,7 +1099,7 @@ document.addEventListener('click',async e=>{
     return; }
   if(e.target.id==='reload'){ loadOrders(); load(); if(mode==='bill')loadBill(); if(mode==='prof')loadProf(); return; }
   /* 完了報告 */
-  const rb=e.target.closest('[data-rep]'); if(rb){ openReport(rb.closest('.job').dataset.id); return; }
+  const rb=e.target.closest('[data-rep]'); if(rb){ if(rb.dataset.pid)document.getElementById('docm').hidden=true; openReport(rb.dataset.pid||rb.closest('.job').dataset.id); return; }
   if(e.target.id==='rClose'){ document.getElementById('rm').hidden=true; return; }
   if(e.target.id==='rSend'){ sendReport(); return; }
   /* 写真 */
