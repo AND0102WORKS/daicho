@@ -58,7 +58,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   let t=await T('#main'); ok('本部：全チームの一覧（先月分）に C の差し引き 386,000 と B の 86,000', t.includes('Cチーム')&&t.includes('386,000')&&t.includes('86,000')&&t.includes('チーム → 本部'), t.slice(0,400));
   await p.screenshot({path:__dirname+'/seisan1.png'});
   await p.click('tr[data-seiorg="fc_c"] button'); await w(1200);
-  t=await T('#seiSheet'); ok('精算書：見出し・振り込む額・①〜⑥・式', t.includes('精算書 Cチーム')&&t.includes('本部からCチームへ振り込む額')&&t.includes('386,000円')&&t.includes('みほんハイツ 101')&&t.includes('AW-H1288')&&t.includes('Bチーム → Cチーム')&&t.includes('Cチーム → Dチーム')&&t.includes('みほんクリーン')&&t.includes('× 10%')&&t.includes('FC顧客の売り上げ')&&t.includes('本部案件')&&t.includes('チーム間受注')&&t.includes('チーム間発注')&&t.includes('本部支払い案件')&&t.includes('本部ロイヤリティ')&&t.includes('ほかのチームから頼まれた仕事')&&t.includes('480,000 ＋ 120,000 ＋ 86,000 − 40,000 − 212,000 − 48,000'), t.slice(0,600));
+  t=await T('#seiSheet'); ok('精算書：見出し・振り込む額・①〜⑥・式', t.includes('精算書 Cチーム')&&t.includes('本部からCチームへ振り込む額')&&t.includes('386,000円')&&t.includes('みほんハイツ 101')&&t.includes('AW-H1288')&&t.includes('Bチーム → Cチーム')&&t.includes('Cチーム → Dチーム')&&t.includes('みほんクリーン')&&t.includes('× 10%')&&t.includes('FC顧客売上')&&t.includes('本部案件')&&t.includes('チーム間受注')&&t.includes('チーム間発注')&&t.includes('本部支払い案件')&&t.includes('本部ロイヤリティ')&&t.includes('ほかのチームから頼まれた仕事')&&t.includes('480,000 ＋ 120,000 ＋ 86,000 − 40,000 − 212,000 − 48,000'), t.slice(0,600));
   ok('精算書：チームが払う職人は「参考」に出て、引かれない', t.includes('参考：チームが払う職人への発注 1件 60,000円')&&!t.includes('C専属の職人'), t.slice(-500));
   await p.screenshot({path:__dirname+'/seisan2.png',fullPage:true});
   await p.click('#seiClose'); await w(1500);

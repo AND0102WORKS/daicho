@@ -5896,7 +5896,7 @@ function vSeisan(){
       return `<tr data-seiorg="${esc(o.id)}" style="cursor:pointer"><td><span class="orgdot" style="display:inline-block;margin-right:6px;background:${esc(orgCol(o.id))}"></span><b>${esc(o.name)}</b></td>
         <td class="r">${yen(d.s1)}</td><td class="r">${yen(+d.s2+ +d.s3)}</td><td class="r">${yen(d.s4)}</td><td class="r">${yen(d.s5)}</td><td class="r">${yen(d.s6)}<small class="tx">${+d.rate}%</small></td>
         <td class="r"><b>${yen(amt)}</b><small class="tx">${+d.total>=0?'本部 → チーム':'チーム → 本部'}</small></td><td>${x.closed?'<span class="st done">締めた</span>':'<span class="note" style="margin:0">まだ</span>'}</td><td><button class="btn small" data-seiorg="${esc(o.id)}">精算書を見る →</button></td></tr>`; }).join('');
-    return head+`<div class="tw"><table><thead><tr><th>チーム</th><th class="r">① FC顧客の売り上げ</th><th class="r">②③ 本部案件・チーム間受注</th><th class="r">④ チーム間発注</th><th class="r">⑤ 本部支払い案件</th><th class="r">⑥ 本部ロイヤリティ</th><th class="r">差し引き</th><th>締め</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    return head+`<div class="tw"><table><thead><tr><th>チーム</th><th class="r">① FC顧客売上</th><th class="r">②③ 本部案件・チーム間受注</th><th class="r">④ チーム間発注</th><th class="r">⑤ 本部支払い案件</th><th class="r">⑥ 本部ロイヤリティ</th><th class="r">差し引き</th><th>締め</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="note">完工にした月で数えます。金額は税抜。計算の決まりは、どのチームも同じです。</p>`;
   }
   seiLoad(seiOrg,seiMon); const x=SEI[seiKey(seiOrg,seiMon)];
@@ -5917,15 +5917,15 @@ function seiSheet(x,hq){
       <div class="seitot"><small>${esc(lab)}</small><b>${amt.toLocaleString()}円</b></div></div>
     <div class="seiclose">${x.closed?`<span class="st done">締めた</span> ${md(String(x.closed_at||'').slice(0,10))}${x.closed_by?' '+esc(x.closed_by):''}。このあと案件を直しても、この数字は変わりません。${hq?'<button class="btn small" id="seiOpen">締めを取り消す</button>':''}`
       :`まだ締めていません。案件を直すと数字が変わります。${hq?'<button class="btn small primary" id="seiClose">この月を締める</button>':''}`}</div>
-    <div class="seiboxes">${box('① FC顧客の売り上げ',d.s1)}${box('② 本部案件',d.s2)}${box('③ チーム間受注',d.s3)}${box('④ チーム間発注',d.s4,1)}${box('⑤ 本部支払い案件',d.s5,1)}${box('⑥ 本部ロイヤリティ',d.s6,1)}</div>
-    ${sec(1,'FC顧客の売り上げ','自分のチームの顧客から受けた仕事の売上',d.s1,0,['顧客','物件','完工日','金額'],d.own.map(r=>`<tr><td>${esc(r.client||'')}</td><td>${esc(r.prop||'')}</td><td>${md(r.done||'')}</td><td class="r">${(+r.amt).toLocaleString()}</td></tr>`),'この月に完工にした案件はありません。')}
+    <div class="seiboxes">${box('① FC顧客売上',d.s1)}${box('② 本部案件',d.s2)}${box('③ チーム間受注',d.s3)}${box('④ チーム間発注',d.s4,1)}${box('⑤ 本部支払い案件',d.s5,1)}${box('⑥ 本部ロイヤリティ',d.s6,1)}</div>
+    ${sec(1,'FC顧客売上','自分のチームの顧客から受けた仕事の売上',d.s1,0,['顧客','物件','完工日','金額'],d.own.map(r=>`<tr><td>${esc(r.client||'')}</td><td>${esc(r.prop||'')}</td><td>${md(r.done||'')}</td><td class="r">${(+r.amt).toLocaleString()}</td></tr>`),'この月に完工にした案件はありません。')}
     ${sec(2,'本部案件','本部から頼まれた仕事',d.s2,0,TH2,d.from_hq.map(r=>r2(r.from,d.org,r)),'ありません。')}
     ${sec(3,'チーム間受注','ほかのチームから頼まれた仕事',d.s3,0,TH2,d.from_team.map(r=>r2(r.from,d.org,r)),'ありません。')}
     ${sec(4,'チーム間発注','ほかのチームに頼んだ仕事',d.s4,1,TH2,d.to_team.map(r=>r2(d.org,r.to,r)),'ありません。')}
     ${sec(5,'本部支払い案件','本部が代わりに業者へ払った分',d.s5,1,['業者','発注番号','物件','内容','完工日','金額'],d.vendor.map(r=>`<tr><td>${esc(r.who||'')}</td><td>${esc(r.no||'—')}</td><td>${esc(r.prop||'')}</td><td>${esc(r.kind||'')}</td><td>${md(r.done||'')}</td><td class="r">${(+r.amt).toLocaleString()}</td></tr>`),'ありません。')}
     ${tp.length?`<div class="seiref">参考：チームが払う職人への発注　${tp.length}件 ${tpSum.toLocaleString()}円（${tp.slice(0,3).map(r=>esc((r.no?r.no+' ':'')+(r.prop||''))).join('、')}${tp.length>3?' ほか':''}）。${esc(tn)}が自分で払うので、ここからは引きません。</div>`:''}
     ${+mt.n?`<div class="seiref">参考：注文済みの材料・経費　${+mt.n}件 ${(+mt.amt).toLocaleString()}円。だれが払ったかは台帳に入っていないので、ここからは引いていません。</div>`:''}
-    ${sec(6,'本部ロイヤリティ',`①の売り上げ ${(+d.s1).toLocaleString()} × ${+d.rate}%（②本部案件・③チーム間受注には掛かりません）`,d.s6,1,null,[],'')}
+    ${sec(6,'本部ロイヤリティ',`①の売上 ${(+d.s1).toLocaleString()} × ${+d.rate}%（②本部案件・③チーム間受注には掛かりません）`,d.s6,1,null,[],'')}
     <div class="seifoot"><span>${(+d.s1).toLocaleString()} ＋ ${(+d.s2).toLocaleString()} ＋ ${(+d.s3).toLocaleString()} − ${(+d.s4).toLocaleString()} − ${(+d.s5).toLocaleString()} − ${(+d.s6).toLocaleString()}</span><span class="grow"></span><small>${+d.total>=0?'差し引き':'差し引き（チームから本部へ）'}</small><b>${amt.toLocaleString()}円</b></div></div>`;
 }
 async function seiCloseMonth(open){ const tn=orgName(seiOrg), ml=`${seiMon.slice(0,4)}年${+seiMon.slice(5,7)}月分`;
