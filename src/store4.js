@@ -119,7 +119,7 @@ function kvFlat(){
   const num=o=>{ const r={}; Object.entries(o||{}).forEach(([k,v])=>{ const n=Math.round(+v||0); if(n)r[k]=n; }); return r; };
   const off={}; Object.entries(DB.off||{}).forEach(([who,m])=>Object.entries(m||{}).forEach(([month,days])=>{ const d=(days||[]).map(Number).join(','); if(d)off[who+'|'+month]=d; }));
   const skip={}; Object.keys(DB.skip||{}).forEach(k=>{ if(DB.skip[k])skip[k]=1; });
-  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null),ctypes:JSON.stringify(DB.ctypes||null),vtypes:JSON.stringify(DB.vtypes||null),afsts:JSON.stringify(DB.afsts||null),dchk:JSON.stringify(DB.dchk||null)};
+  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null),ibx:JSON.stringify(DB.ibx||null),ctypes:JSON.stringify(DB.ctypes||null),vtypes:JSON.stringify(DB.vtypes||null),afsts:JSON.stringify(DB.afsts||null),dchk:JSON.stringify(DB.dchk||null)};
 }
 const kvChanged=(cur,old)=>[...new Set([...Object.keys(cur),...Object.keys(old)])].filter(k=>cur[k]!==old[k]);
 const kvSplit=k=>{ const i=k.lastIndexOf('|'); return [k.slice(0,i),k.slice(i+1)]; };
@@ -189,7 +189,8 @@ async function dbLoad(){
     else if(r.key==='vendor_types'&&Array.isArray(r.value)&&r.value.length)DB.vtypes=r.value;   /* 協力業者の取引の種類 */
     else if(r.key==='after_sts'&&Array.isArray(r.value)&&r.value.length)DB.afsts=r.value;
     else if(r.key==='done_checks'&&Array.isArray(r.value)&&r.value.length)DB.dchk=r.value;   /* 完工にするときの確認の項目（会社ごと）。無ければ画面の既定 */   /* アフター対応のステータス */
-    else if(r.key==='reps'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.reps=r.value;   /* {req:営業担当が空の案件を止めるか} */
+    else if(r.key==='reps'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.reps=r.value;
+    else if(r.key==='inbox'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.ibx=r.value;   /* {off:届いた依頼の帯・印を出さないか}（自動の読み込みを止めている間など） */   /* {req:営業担当が空の案件を止めるか} */
     else if(r.key==='co'&&r.value&&typeof r.value==='object')DB.co=r.value;   /* 請求書に載せる自社の情報 */
     else if(r.key==='pl_items'&&r.value&&typeof r.value==='object')DB.plItems=r.value;   /* 月次の科目（売上原価の内訳・販管費）。無ければ画面の既定 */   /* 会社ごとの設定（ボリュームの点数など）。無ければ画面の既定 */
     else if(String(r.key).indexOf(SKIP_KEY)===0&&r.value===true)DB.skip[String(r.key).slice(SKIP_KEY.length)]=1; });   /* 見送った受注受付 */
@@ -254,6 +255,7 @@ async function dbSaveNow(){
     if(cur.sts!==kvSaved.sts&&DB.sts)sets.push({org:orgNew(),key:'statuses',value:DB.sts});
     if(cur.kinds!==kvSaved.kinds&&DB.kinds)sets.push({org:orgNew(),key:'kinds',value:DB.kinds});
     if(cur.reps!==kvSaved.reps&&DB.reps)sets.push({org:orgNew(),key:'reps',value:DB.reps});
+    if(cur.ibx!==kvSaved.ibx&&DB.ibx)sets.push({org:orgNew(),key:'inbox',value:DB.ibx});
     if(cur.ctypes!==kvSaved.ctypes&&DB.ctypes)sets.push({org:orgNew(),key:'case_types',value:DB.ctypes});
     if(cur.vtypes!==kvSaved.vtypes&&DB.vtypes)sets.push({org:orgNew(),key:'vendor_types',value:DB.vtypes});
     if(cur.afsts!==kvSaved.afsts&&DB.afsts)sets.push({org:orgNew(),key:'after_sts',value:DB.afsts});
@@ -261,7 +263,7 @@ async function dbSaveNow(){
     if(recv.length){const {error}=await sb.from('receipts').upsert(recv); if(error)throw error; kvSaved.recv=cur.recv;}
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
-    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
+    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ibx=cur.ibx; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
     dbState='保存した '+new Date().toTimeString().slice(0,5); moneySoon();
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);
