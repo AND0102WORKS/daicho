@@ -885,6 +885,8 @@ async function loadBill(){
   const keep=SEL, seen=BSEEN; billSelReset(); if(keep)SEL=new Set([...SEL].filter(id=>keep.has(id)||!seen.has(id)));
   BSEEN=new Set(bOk().map(x=>x.id)); drawBill();
 }
+/* 選んだ物件を、会社が支払に使う口座ごとに分ける（口座の名前は my_billing が返す。無ければ1つ） */
+function bAccts(its){ const m=new Map(); its.forEach(x=>{ const a=x.acct||''; if(!m.has(a))m.set(a,[]); m.get(a).push(x); }); return [...m.keys()].sort().map(a=>({a,its:m.get(a)})); }
 function drawBill(){
   if(!BILL)return;
   const el=document.getElementById('blist'), V=BILL.vendor, invs=BILL.invoices||[], items=BILL.items||[], ok=bOk();
@@ -912,10 +914,10 @@ function drawBill(){
 function billCta(){
   const c=document.getElementById('bcta'); const on=mode==='bill'&&BT==='go'&&BILL&&bOk().some(bIn);
   c.hidden=!on; document.body.classList.toggle('ctaon',!!on); if(!on)return;
-  const its=bOk().filter(x=>bIn(x)&&SEL.has(x.id)), sub=its.reduce((a,x)=>a+bAmt(x),0), tax=bTax(sub), V=BILL.vendor;
+  const its=bOk().filter(x=>bIn(x)&&SEL.has(x.id)), sub=its.reduce((a,x)=>a+bAmt(x),0), tax=bAccts(its).reduce((t,g)=>t+bTax(g.its.reduce((a,x)=>a+bAmt(x),0)),0), V=BILL.vendor;   /* 税は請求書（口座）ごとに計算して足す */
   document.getElementById('bctaL').textContent=its.length?(V.taxable?`${its.length}件・税込（小計 ${yen(sub)}＋税 ${yen(tax)}）`:`${its.length}件・消費税なし`):'請求する物件にチェックを入れてください';
   document.getElementById('bctaT').textContent=its.length?yen(sub+tax):'';
-  const g=document.getElementById('bctaGo'); g.disabled=!its.length; g.textContent=its.length?`${its.length}件で請求書を作る`:'請求書を作る';
+  const g=document.getElementById('bctaGo'), na=bAccts(its).length; g.disabled=!its.length; g.textContent=its.length?`${its.length}件で請求書を作る${na>1?`（${na}枚）`:''}`:'請求書を作る';
 }
 /* 履歴：出した請求書・届いた支払明細書（請求書ごと。押すと中の物件が開く）。物件名で探せる */
 function billHist(){
@@ -927,7 +929,7 @@ function billHist(){
   return h+l.map(({v,i})=>{ const stmt=v.kind==='支払明細書', due=payDue(v.month||''), its=v.items||[], open=!!q||BOPEN[v.id];
     const [lab,cls]=v.st==='支払済'?['支払済み'+(v.paid_date?' '+md(v.paid_date):''),'ok']:stmt&&v.st==='発行'?['確認してください','ng']:[due?(due<today?'支払予定日 '+md(due)+'（過ぎています）':'支払予定 '+md(due)):'支払待ち','wait'];
     return `<div class="binv"><button type="button" class="h" data-bopen="${esc(v.id)}"><span class="p"><b>${mlab(v.month||'')}分・${md(jDay(v.issued_at))} ${stmt?'支払明細書':'発行'}</b>
-        <small>${its.length}件　${esc((its[0]||{}).prop||'')}${its.length>1?' ほか':''}</small><span class="bst ${cls}">${esc(lab)}</span></span>
+        <small>${its.length}件　${esc((its[0]||{}).prop||'')}${its.length>1?' ほか':''}${v.acct?`　〔${esc(v.acct)}〕`:''}</small><span class="bst ${cls}">${esc(lab)}</span></span>
         <span class="a">${yen(v.total)}<i>${open?'閉じる ⌃':'開く ⌄'}</i></span></button>
       ${open?`<div class="sub">${its.map(x=>`<div class="r"><span>${esc(x.prop)} <small>${esc(x.kind||'')}・${md(x.done_date)}</small></span><span>${yen(bAmt(x))}</span></div>`).join('')}
         <button type="button" data-doc="${i}">${stmt&&v.st==='発行'?'支払明細書を見て確認する':'請求書を見る・印刷する'}</button></div>`:''}</div>`; }).join('');
@@ -967,6 +969,7 @@ function invoiceDoc(v,V){
     <div class="dsum">${v.taxable?`<div><span>小計（10%対象・税抜）</span><span>${yen(v.subtotal)}</span></div><div><span>消費税（10%）</span><span>${yen(v.tax)}</span></div>`:''}
       <div class="g"><span>合計${v.taxable?'（税込）':''}</span><span>${yen(v.total)}</span></div></div>
     ${v.taxable?'':'<div class="dnote">消費税は含みません（免税事業者）。</div>'}
+    ${v.acct?`<div class="dnote">支払の区分：${esc(v.acct)}</div>`:''}
     ${stmt?'<div class="dnote">内容に誤りがある場合は、7日以内にご連絡ください。ご連絡がない場合は、内容をご確認いただいたものとして取り扱います。</div>':''}`;
 }
 let DOCI=null;
@@ -1149,18 +1152,21 @@ document.addEventListener('click',async e=>{
     if(BILL.vendor.whole){ const old=bOk().filter(x=>x.done_date<BF).map(x=>x.done_date).sort()[0]; if(old)BF=old; }
     billSelReset(); drawBill(); return; }
   if(e.target.id==='bctaGo'){ const V=BILL.vendor, its=bOk().filter(x=>bIn(x)&&SEL.has(x.id)).sort((a,b)=>a.done_date.localeCompare(b.done_date)); if(!its.length)return;
-    const sub=its.reduce((a,x)=>a+bAmt(x),0), tax=bTax(sub), mon=closeMonth(BTo,V.close);
-    document.getElementById('preBody').innerHTML=invoiceDoc({kind:'請求書',month:mon,period_from:BF,period_to:BTo,items:its,subtotal:sub,tax,total:sub+tax,taxable:V.taxable,inv:V.inv||'',issued_at:fmt(new Date())},V);
-    document.getElementById('preFacts').innerHTML=`<div><span>載せる物件</span><b>${its.length}件</b></div><div><span>支払予定日</span><b>${md(payDue(mon))}</b></div><div><span>出したあと</span><b>取り消しは会社に連絡</b></div>`;
+    const mon=closeMonth(BTo,V.close), gs=bAccts(its);
+    /* 会社が支払に使う口座が違う物件は、請求書が口座ごとに分かれる（押すのは1回。台帳が分けて作る） */
+    document.getElementById('preBody').innerHTML=(gs.length>1?`<div class="bnote" id="preSplit"><span>会社の支払の口座が分かれているため、請求書は <b>${gs.length}枚</b>に分かれます（${gs.map(g=>esc(g.a||'そのほか')+' '+g.its.length+'件').join('・')}）。押すのは1回だけです。</span></div>`:'')
+      +gs.map(g=>{ const sub=g.its.reduce((a,x)=>a+bAmt(x),0), tax=bTax(sub); return `<div class="predoc">${invoiceDoc({kind:'請求書',month:mon,period_from:BF,period_to:BTo,items:g.its,subtotal:sub,tax,total:sub+tax,taxable:V.taxable,inv:V.inv||'',issued_at:fmt(new Date()),acct:gs.length>1?g.a:''},V)}</div>`; }).join('<hr style="border:0;border-top:1px dashed #bbb;margin:18px 0">');
+    document.getElementById('preFacts').innerHTML=`<div><span>載せる物件</span><b>${its.length}件${gs.length>1?`（請求書 ${gs.length}枚）`:''}</b></div><div><span>支払予定日</span><b>${md(payDue(mon))}</b></div><div><span>出したあと</span><b>取り消しは会社に連絡</b></div>`;
     document.getElementById('prem').hidden=false; return; }
   if(e.target.id==='preBack'){ document.getElementById('prem').hidden=true; return; }
   if(e.target.id==='preGo'&&!busy){ const ids=bOk().filter(x=>bIn(x)&&SEL.has(x.id)).map(x=>x.id); const btn=e.target;
-    busy=true; btn.disabled=true; btn.textContent='送っています…';
+    busy=true; btn.disabled=true; btn.textContent='送っています…'; const had=new Set((BILL.invoices||[]).map(v=>v.id));
     const {error}=await sb.rpc('issue_invoice_pick',{p_token:token,p_from:BF,p_to:BTo,p_reports:ids}); busy=false; btn.disabled=false; btn.textContent='請求書を出す';
     if(error){ const m=error.message||''; alert('出せませんでした：'+(/empty|changed/.test(m)?'選んだ物件の中に、もう請求できないものがあります。画面を新しくしてから選び直してください':/whole/.test(m)?'締日までの承認済みを全部載せてください（会社の決まりで、月まとめで請求します）':/range/.test(m)?'期間の選び方が正しくありません':m)); await loadBill(); document.getElementById('prem').hidden=true; return; }
     document.getElementById('prem').hidden=true; BT='hist'; BQ=''; SEL=null;   /* 出したあとは、残りの物件に全部チェックを入れ直す */
     await loadBill(); loadAll();
-    const v0=(BILL.invoices||[])[0]; if(v0)BOPEN[v0.id]=true; drawBill(); openDoc(0); return; }
+    const nw=(BILL.invoices||[]).filter(v=>!had.has(v.id)); nw.forEach(v=>BOPEN[v.id]=true); if(!nw.length){ const v0=(BILL.invoices||[])[0]; if(v0)BOPEN[v0.id]=true; }
+    drawBill(); if(nw.length>1)alert(`請求書を ${nw.length}枚に分けて出しました（会社の支払の口座ごと）。履歴で1枚ずつ見られます。`); else openDoc(0); return; }
   const db2=e.target.closest('[data-doc]'); if(db2){ openDoc(+db2.dataset.doc); return; }
   if(e.target.id==='docClose'){ document.getElementById('docm').hidden=true; document.getElementById('docPrint').hidden=false; return; }
   const infb=e.target.closest('[data-info]'); if(infb){ openInfo(infb.dataset.info); return; }
