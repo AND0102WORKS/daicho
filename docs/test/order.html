@@ -21,6 +21,7 @@ h1{font-size:24px;margin:0;letter-spacing:.3em}
 .lead{margin-top:8px;font-size:13px}
 .from{font-size:12.5px;line-height:1.55}
 .from .k{color:var(--sub);font-size:11.5px}
+.from .team{margin-top:6px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#FAF9F6}.from .team .k{display:block}   /* どのチームからの発注か（チームのある会社だけ） */
 .from b{font-size:14.5px}
 .amount{margin-top:18px;display:flex;align-items:baseline;gap:18px;border:2px solid var(--ink);padding:9px 14px;width:fit-content;min-width:56%}
 .amount .k{font-size:13px;font-weight:700}
@@ -214,6 +215,8 @@ async function load(){
   const {data,error}=await sb.rpc('order_view',{p_token:token});
   if(error||!data||!data.length){ el.innerHTML='<div class="err">発注書が見つかりません。リンクを確認してください。</div>'; return; }
   O=data[0];
+  /* 発注元：設定の事業者情報（会社の名前・住所・電話）と、チームがある会社ではどのチームからの発注か。読めなければ今までの書き方 */
+  O.co={name:'アンドワークス株式会社',addr:'東京都江戸川区'}; try{ const r=await sb.rpc('order_issuer',{p_token:token}); if(r&&r.data&&r.data.name)O.co=r.data; }catch(e){}
   try{ const r=await sb.rpc('order_staff',{p_token:token}); const s=(r&&r.data)||{}; O.rep=s.rep||''; O.mgr=s.mgr||''; O.after=!!s.after; if(O.after)document.title='アフター対応依頼'; }catch(e){}   /* この現場の担当（営業担当・施工管理） */
   const all=O.lines||[], ls=all.filter(l=>!l.np), others=all.filter(l=>l.np);   /* ls＝この発注の明細（金額あり）／others＝この現場のほかの工事（検査の発注書に、金額なしで載る） */
   const NP=!ls.length&&(others.length>0||/検査/.test(O.kind||''));   /* 金額を載せない発注書（社内の検査） */
@@ -232,7 +235,8 @@ async function load(){
   el.innerHTML=`<div class="top"><h1>${O.after?'アフター対応依頼':'発注書'}</h1><div class="no"><span class="k">発注No.</span><b>${esc(O.order_no||'—')}</b></div></div>
     <div class="party">
       <div><div class="to">${esc(O.who)} 様</div><div class="lead">${NP?'下記の現場の検査をお願いいたします。この現場の全体の工事は、下の一覧のとおりです。':'下記のとおり発注いたします。'+(others.length?'この現場の全体の工事は、下の一覧のとおりです。':'')}</div></div>
-      <div class="from"><div class="k">発注元</div><b>アンドワークス株式会社</b><br>東京都江戸川区</div>
+      <div class="from"><div class="k">発注元</div><b>${esc(O.co.name)}</b>${O.co.addr?'<br>'+esc(O.co.addr):''}${O.co.tel?'<br>TEL '+esc(O.co.tel):''}
+        ${O.co.team?`<div class="team"><span class="k">担当チーム</span><b>${esc(O.co.team)}</b>${O.co.rep?`　代表 ${esc(O.co.rep)}`:''}</div>`:''}</div>
     </div>
     <div class="band">
       ${NP?`<div class="amount"><span class="k">ご依頼</span><span class="v" style="font-size:20px">${esc(O.kind||'検査')}</span></div>`:`<div class="amount"><span class="k">発注金額 <small>${taxable?'（税込）':'（消費税なし）'}</small></span><span class="v">${yen(sub+tax)}</span></div>`}
