@@ -48,6 +48,19 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const st2=await one("select client,client_id from cases where id='C1302'");
   ok('顧客も、前の名前で保存して番号が外れない', st2.client==='日本財託（新）'&&st2.client_id===cid, st2);
   ok('業者ページの予定（my_schedule）が、そのあとも工程を返す', (await q("select * from my_schedule((select token from vendors where id='V1'),'2000-01-01','2100-01-01')")).some(r=>r.proc_id==='P1'));
+  // 支払済み・入金・休みの記録（2026-12-19）：名前と月が行の見出し。前の名前で書かれても、今の名前の行に入る
+  ok('名前を変えたあと、前の名前の行（0 円の片付けの行）を画面が作らない', (await one("select count(*)::int n from payments where who='長沼俊介'")).n===0&&(await one("select count(*)::int n from receipts where client='日本財託'")).n===0);
+  await q("insert into payments(org,who,month,amount) values ('hq','長沼俊介','2026-11',30000) on conflict (org,who,month) do update set amount=excluded.amount");
+  const py=await q("select who,month,amount,vendor_id from payments order by who,month");
+  ok('前の名前で支払済みを入れても、今の名前の行に入る（前の名前の行に取り残されない）', py.length===1&&py[0].who==='長沼 俊介（新）'&&py[0].amount===30000&&py[0].vendor_id==='V1', py);
+  await q("insert into payments(org,who,month,amount) values ('hq','長沼俊介','2026-11',0) on conflict (org,who,month) do update set amount=excluded.amount");
+  ok('前の名前の 0 円の書き込み（古い版の画面の片付け）では、今の行の金額は消えない', (await one("select amount from payments where vendor_id='V1' and month='2026-11'")).amount===30000);
+  await q("delete from payments where who='長沼俊介'");
+  await q("insert into receipts(org,client,month,amount) values ('hq','日本財託','2026-11',120000) on conflict (org,client,month) do update set amount=excluded.amount");
+  const rc2=await q("select client,amount from receipts where client_id='"+cid+"'");
+  ok('前の名前で入金を入れても、今の名前の行に入る', rc2.length===1&&rc2[0].client==='日本財託（新）'&&rc2[0].amount===120000, rc2);
+  await q("insert into days_off(org,who,month,days) values ('hq','長沼俊介','2026-12','{5,6}') on conflict (org,who,month) do update set days=excluded.days");
+  ok('前の名前で休みを入れても、今の名前の行に入る', (r=>r.length===1&&r[0].who==='長沼 俊介（新）'&&r[0].vendor_id==='V1')(await q("select who,vendor_id from days_off where month='2026-12'")));
   await q("insert into vendors(id,name,full_name,type,def_kind) values ('V10','長沼俊介','','外注','内装')");
   await q("insert into procs(id,case_id,kind,who) values ('PN5','C1302','内装','長沼俊介')");
   ok('前の名前を別の業者が使い始めたら、その名前はその業者のもの', (await one("select vendor_id from procs where id='PN5'")).vendor_id==='V10'&&(await one("select vendor_id from procs where id='P1'")).vendor_id==='V1');

@@ -22,10 +22,10 @@ async function caseOf(db: ReturnType<typeof client>["db"], token: string, proc: 
   if (!v) return null;
   if (proc.startsWith("M:")) {   // 案件のメンバー（見るだけ）："M:<案件 id>"。会社がその案件のメンバーに足した業者だけ
     const { data: m } = await db.from("case_members").select("case_id").eq("case_id", proc.slice(2)).eq("vendor_id", v.id).maybeSingle();
-    return m ? { case_id: m.case_id as string, name: v.name as string, org: v.org as string } : null;
+    return m ? { case_id: m.case_id as string, vid: v.id as string, org: v.org as string } : null;
   }
-  const { data: p } = await db.from("procs").select("case_id").eq("id", proc).eq("who", v.name).maybeSingle();
-  return p ? { case_id: p.case_id as string, name: v.name as string, org: v.org as string } : null;
+  const { data: p } = await db.from("procs").select("case_id").eq("id", proc).eq("vendor_id", v.id).maybeSingle();   // 業者は名前でなく番号で確かめる
+  return p ? { case_id: p.case_id as string, vid: v.id as string, org: v.org as string } : null;
 }
 // 「社内だけ」にした写真の区分（設定 → ファイル・写真）。その区分の写真は業者に渡さない（本人が入れた写真は別）
 async function hiddenCats(db: ReturnType<typeof client>["db"], org: string) {
@@ -53,8 +53,8 @@ Deno.serve(async (req) => {
         return new Response(fb, { headers: { ...cors, "Content-Type": cf.mime || fb.type || "application/octet-stream",
           "Content-Disposition": "inline; filename*=UTF-8''" + encodeURIComponent(cf.name || "file"), "Cache-Control": "private, max-age=600" } });
       }
-      const { data: f } = await db.from("photos").select("path,cat,who").eq("id", i).eq("case_id", c.case_id).maybeSingle();
-      if (!f || (f.who !== c.name && (await hiddenCats(db, c.org)).has(f.cat))) return new Response("not found", { status: 404, headers: cors });
+      const { data: f } = await db.from("photos").select("path,cat,vendor_id").eq("id", i).eq("case_id", c.case_id).maybeSingle();
+      if (!f || (f.vendor_id !== c.vid && (await hiddenCats(db, c.org)).has(f.cat))) return new Response("not found", { status: 404, headers: cors });
       const { data: blob } = await db.storage.from(bucket).download(f.path);
       if (!blob) return new Response("not found", { status: 404, headers: cors });
       return new Response(blob, { headers: { ...cors, "Content-Type": blob.type || "image/jpeg", "Cache-Control": "private, max-age=3600" } });
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     const c = token && proc ? await caseOf(db, token, proc) : null;
     if (del) {   // 自分が入れた写真を外す。決まり（承認前だけ）は DB の del_my_photo
       if (!c) return json({ ok: false });
-      const { data: f } = await db.from("photos").select("path").eq("id", String(del)).eq("case_id", c.case_id).eq("who", c.name).maybeSingle();
+      const { data: f } = await db.from("photos").select("path").eq("id", String(del)).eq("case_id", c.case_id).eq("vendor_id", c.vid).maybeSingle();
       if (!f) return json({ ok: false });
       const { data: done } = await db.rpc("del_my_photo", { p_token: token, p_id: String(del) });
       if (done !== true) return json({ ok: false });
@@ -72,9 +72,9 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (!c) return json({ photos: [] });
-    const { data: ph } = await db.from("photos").select("id,cat,phase,who,created_at").eq("case_id", c.case_id).order("created_at").limit(600);
+    const { data: ph } = await db.from("photos").select("id,cat,phase,vendor_id,created_at").eq("case_id", c.case_id).order("created_at").limit(600);
     const hid = await hiddenCats(db, c.org);
-    return json({ photos: (ph || []).filter((r) => r.who === c.name || !hid.has(r.cat)).map((r) => ({ id: r.id, cat: r.cat, phase: r.phase, mine: r.who === c.name })) });
+    return json({ photos: (ph || []).filter((r) => r.vendor_id === c.vid || !hid.has(r.cat)).map((r) => ({ id: r.id, cat: r.cat, phase: r.phase, mine: r.vendor_id === c.vid })) });
   } catch (_e) {
     return json({ photos: [], error: "failed" });
   }
