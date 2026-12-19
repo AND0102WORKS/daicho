@@ -1,4 +1,4 @@
-// 発注の原価の呼び出し：単価の欄を押すと候補（単価表 → 前回の単価 → 実行予算）／職種の見出しで「単価を入れる」／候補から単価表に登録（./reset.sh のあとに node yobidashi.js）
+// 発注の原価の呼び出し：単価の欄を押すと候補（単価表 → 前回の単価 → 実行予算）／下の帯の「実際原価をまとめて入れる」（確かめの窓）／候補から単価表に登録（./reset.sh のあとに node yobidashi.js）
 const {chromium}=require('playwright');const {spawn}=require('child_process');const {Client}=require('pg');
 (async()=>{
   const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect();
@@ -63,20 +63,36 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('.psug [data-preg="0"]'); await saved();
   const np=await one("select * from prices where name='ルームクリーニング'");
   ok('押すと、その業者の単価として単価表に入り、行にも入る（設定を開かなくてよい）', !!np&&+np.price===18000&&np.who===VA&&(await price('LA'))===18000, np&&{p:np.price,w:np.who});
-  // ② 職種の見出しの「単価を入れる」
+  // ② 下の帯の「実際原価をまとめて入れる」（12/19）：確かめの窓で行ごとの候補を見て、チェックした行にだけ入る
   await q("update lines set price=0 where case_id='C1302'"); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1400); await open();
-  ok('職種の見出しに「単価を入れる（4行）」', (await T('[data-gprice]')).includes('単価を入れる（4行）'));
+  ok('職種の見出しの「単価を入れる」は無くなり、下の帯に「実際原価をまとめて入れる 4行」', !(await p.$('[data-gprice]'))&&(await T('#bulkPrice')).includes('実際原価をまとめて入れる')&&(await T('#bulkPrice')).includes('4行'));
   await p.selectOption('tr.ghead .gwho',VA); await w();
-  await p.click('[data-gprice]'); await saved();
+  await p.click('#bulkPrice'); await w();
+  const bk=await p.$$eval('.dlg.bulk .blist .brw',a=>a.map(x=>({id:x.dataset.bl,on:!!(x.querySelector('[data-bon]')||{}).checked,t:x.textContent.replace(/\s+/g,' ')})));
+  ok('窓に4行。候補の順：単価表（ルームクリーニング 18,000・網戸 2,500）→ その業者の前回（エアコン洗浄 5,500）。候補の無い行はチェックなし', bk.length===4&&bk.find(x=>x.id==='LA').t.includes('単価表')&&bk.find(x=>x.id==='LA').t.includes('18,000')&&bk.find(x=>x.id==='LB').t.includes('前回')&&bk.find(x=>x.id==='LB').t.includes('5,500')&&bk.find(x=>x.id==='LD').t.includes('2,500')&&!bk.find(x=>x.id==='LC').on&&bk.find(x=>x.id==='LC').t.includes('候補なし'), bk);
+  ok('下に合計の変わり方と、ボタン「3行に入れる」', (await T('.dlg.bulk .bsum')).includes('→')&&(await T('#bGo'))==='3行に入れる');
+  await p.click('.dlg.bulk [data-bon="LD"]'); await w();
+  ok('チェックを外すと「2行に入れる」', (await T('#bGo'))==='2行に入れる');
+  await p.click('#bGo'); await saved();
   const g={a:await price('LA'),b:await price('LB'),c:await price('LC'),d:await price('LD')};
-  ok('押すと：単価表にある行（ルームクリーニング 18,000・網戸 2,500）と、その業者の前回の単価（エアコン洗浄 5,500）が入る。どちらにも無い行は空のまま', g.a===18000&&g.b===5500&&g.c===0&&g.d===2500, g);
-  ok('知らせに内訳（単価表から2行・前回の単価から1行・1行は手で入れる）', (t=>t.includes('単価表から 2行')&&t.includes('から 1行')&&t.includes('1行は無い'))(await T('body')));
-  ok('見出しのボタンは「単価を入れる（1行）」になる', (await T('[data-gprice]')).includes('（1行）'));
+  ok('押すと、チェックした行だけ入る（網戸は外したので空のまま）', g.a===18000&&g.b===5500&&g.c===0&&g.d===0, g);
+  ok('知らせ「2行の実際原価を入れた」', (await T('body')).includes('2行の実際原価を入れた'));
   await p.evaluate(()=>undo()); await saved();
   ok('元に戻すで、入れる前に戻る', (await price('LA'))===0&&(await price('LB'))===0);
-  // 発注先を選ばずに押す：単価表だけ
-  await open(); await p.click('[data-gprice]'); await saved();
-  ok('発注先を選ばずに押すと、単価表にある行だけ入る（前回の単価は使わない）', (await price('LD'))===2500&&(await price('LB'))===0, {d:await price('LD'),b:await price('LB')});
+  // ▾ で別の候補に変える・手で直した行は最初は対象外
+  await open(); await q("update lines set price=19999, budget=20000 where id='LA'"); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1400); await open();
+  await p.click('#bulkPrice'); await w();
+  ok('手で直した行（予算と違う額）は、最初は窓に出ない', !(await p.$('.dlg.bulk [data-bl="LA"]')));
+  await p.click('.dlg.bulk [data-ball="1"]'); await w();
+  ok('「全部の行」で出る（チェックは自分で付ける…候補があれば付く）', !!(await p.$('.dlg.bulk [data-bl="LA"]')));
+  const opts=await p.$$eval('.dlg.bulk [data-bpick="LA"] option',a=>a.map(x=>x.textContent));
+  ok('▾ に、単価表・前回の発注・実行予算と同じ が並ぶ', opts.some(x=>x.includes('単価表'))&&opts.some(x=>x.includes('予算')), opts);
+  const bi=opts.findIndex(x=>x.includes('予算'));
+  await p.selectOption('.dlg.bulk [data-bpick="LA"]',String(bi)); await w();
+  for(const id of ['LB','LD']){ const cb=await p.$(`.dlg.bulk [data-bon="${id}"]`); if(cb&&await cb.isChecked())await cb.click(); }
+  await p.click('#bGo'); await saved();
+  ok('▾ で選んだ「実行予算と同じ」20,000 が入る', (await price('LA'))===20000, await price('LA'));
+  await q("update lines set price=0, budget=20000 where id='LA'"); await q("update lines set budget=null, price=(case when id='LD' then 2500 else 0 end) where id<>'LA' and case_id='C1302'"); await open(); await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1400);
   // 実行予算の残り（下の帯・職種の見出し。打っている途中で変わる）
   await open();
   const zt=async()=>({box:await T('#zanBox'),g:await T('[data-gz]')});
