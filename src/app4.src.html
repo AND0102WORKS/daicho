@@ -893,6 +893,12 @@ function kvFlat(){
   return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null),ibx:JSON.stringify(DB.ibx||null),ctypes:JSON.stringify(DB.ctypes||null),vtypes:JSON.stringify(DB.vtypes||null),afsts:JSON.stringify(DB.afsts||null),dchk:JSON.stringify(DB.dchk||null)};
 }
 const kvChanged=(cur,old)=>[...new Set([...Object.keys(cur),...Object.keys(old)])].filter(k=>cur[k]!==old[k]);
+/* 業者・顧客の名前を変えたとき：支払済み・休み・入金の「保存済みの控え」も新しい名前に付け替える。
+   行の名前はデータベースが番号をたどって直すので、画面からは書かない（前の名前の行を 0 で上書きしない） */
+function kvRenamed(kinds,old,nw){
+  if(!old||!nw||old===nw)return;
+  kinds.forEach(k=>{ const o=kvSaved[k]||{}; Object.keys(o).forEach(key=>{ if(key.indexOf(old+'|')===0){ o[nw+key.slice(old.length)]=o[key]; delete o[key]; } }); });
+}
 const kvSplit=k=>{ const i=k.lastIndexOf('|'); return [k.slice(0,i),k.slice(i+1)]; };
 const SKIP_KEY='inbox_skip:';
 
@@ -1385,6 +1391,7 @@ function renameVendor(old,nw){
   (DB.invoices||[]).forEach(x=>{if(x.who===old)x.who=nw;});
   { const o=DB.paid||{}; Object.keys(o).forEach(key=>{ if(key.indexOf(old+'|')===0){ o[nw+key.slice(old.length)]=o[key]; delete o[key]; } }); }   /* 支払済みの記録 */
   if(DB.off&&DB.off[old]){DB.off[nw]=DB.off[old]; delete DB.off[old];}
+  if(typeof kvRenamed==='function')kvRenamed(['paid','off'],old,nw);   /* 支払済み・休みの行の名前は、データベースが業者の番号をたどって直す */
 }
 /* 顧客の改名：案件・単価表・入金の記録も追随 */
 function renameClient(old,nw){
@@ -1393,6 +1400,7 @@ function renameClient(old,nw){
   (DB.prices||[]).forEach(x=>{if(x.client===old)x.client=nw;});
   (DB.bills||[]).forEach(x=>{if(x.client===old)x.client=nw;});
   ['recv'].forEach(k=>{const o=DB[k]||{}; Object.keys(o).forEach(key=>{ if(key.indexOf(old+'|')===0){o[nw+key.slice(old.length)]=o[key]; delete o[key];} });});   /* 入金の記録だけ（支払済みは業者の名前なので触らない） */
+  if(typeof kvRenamed==='function')kvRenamed(['recv'],old,nw);   /* 入金の行の名前は、データベースが顧客の番号をたどって直す */
 }
 /* 参照されている発注先・顧客は消せない */
 const vendorRefs=nm=>DB.procs.filter(p=>p.who===nm).length+(DB.lines||[]).filter(l=>l.who===nm).length+(DB.orders||[]).filter(o=>o.who===nm).length+(DB.prices||[]).filter(x=>x.who===nm).length

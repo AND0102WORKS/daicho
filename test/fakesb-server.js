@@ -11,16 +11,16 @@ async function handle(body){
   const {op,table,rows,ids,range,fn,args,conflict}=body;
   if(op==='upload'){ const f=path.join(STORE,body.bucket,body.path); fs.mkdirSync(path.dirname(f),{recursive:true}); fs.writeFileSync(f,Buffer.from(body.b64,'base64')); return {path:body.path}; }
   if(op==='fn'&&body.name==='case-photos'){   // src/functions/case-photos と同じ確かめ方：その業者の工程の案件の写真だけ。場所（path）は返さない
-    const b=body.body||{}; const v=await q('select name,org from vendors where token=$1 and active',[b.token]); if(!v.rows.length)return {photos:[]};
+    const b=body.body||{}; const v=await q('select id,name,org from vendors where token=$1 and active',[b.token]); if(!v.rows.length)return {photos:[]};
     const p=String(b.proc||'').startsWith('M:')?await q('select m.case_id from case_members m join vendors v on v.id=m.vendor_id where v.token=$1 and v.active and m.case_id=$2',[b.token,String(b.proc).slice(2)])   // 案件のメンバー（見るだけ）
-      :await q('select case_id from procs where id=$1 and who=$2',[b.proc,v.rows[0].name]); if(!p.rows.length)return {photos:[]};
+      :await q('select case_id from procs where id=$1 and vendor_id=$2',[b.proc,v.rows[0].id]);   // 業者は番号で確かめる if(!p.rows.length)return {photos:[]};
     if(b.del){   // 自分が入れた写真を外す（Edge Function の POST {del} のまね）：登録を消してから本体も消す
-      const f=await q('select path from photos where id=$1 and case_id=$2 and who=$3',[b.del,p.rows[0].case_id,v.rows[0].name]); if(!f.rows.length)return {ok:false};
+      const f=await q('select path from photos where id=$1 and case_id=$2 and vendor_id=$3',[b.del,p.rows[0].case_id,v.rows[0].id]); if(!f.rows.length)return {ok:false};
       const d=await q('select del_my_photo($1,$2) r',[b.token,b.del]); if(d.rows[0].r!==true)return {ok:false};
       try{ fs.unlinkSync(path.join(STORE,'reports',f.rows[0].path)); }catch(e){} return {ok:true}; }
-    const ph=await q('select id,cat,phase,who from photos where case_id=$1 order by created_at',[p.rows[0].case_id]);
+    const ph=await q('select id,cat,phase,vendor_id from photos where case_id=$1 order by created_at',[p.rows[0].case_id]);
     const hs=await q("select value from settings where org=$1 and key='photo_cats'",[v.rows[0].org]), hv=hs.rows.length&&Array.isArray(hs.rows[0].value)?hs.rows[0].value:[], hid=hv.filter(x=>x&&x.hide).map(x=>x.n);   // 「社内だけ」の区分は渡さない（本人の写真は別）
-    return {photos:ph.rows.filter(r=>r.who===v.rows[0].name||hid.indexOf(r.cat)<0).map(r=>({id:r.id,cat:r.cat,phase:r.phase,mine:r.who===v.rows[0].name}))}; }
+    return {photos:ph.rows.filter(r=>r.vendor_id===v.rows[0].id||hid.indexOf(r.cat)<0).map(r=>({id:r.id,cat:r.cat,phase:r.phase,mine:r.vendor_id===v.rows[0].id}))}; }
   if(op==='fn'&&body.name==='notify-order'){   // src/functions/notify-order のまね：送ったことにして記録だけ残す（携帯の通知は登録のある台数、メールはアドレスがあれば）
     if((body.body||{}).status||(body.body||{}).test_mail){ const k=(await q("select name,value from app_secrets")).rows, g=n=>(k.find(x=>x.name===n)||{}).value||'';
       if(!(body.body||{}).test_mail)return {ok:true,mail_ready:!!(g('RESEND_API_KEY')&&g('MAIL_FROM')),has_key:!!g('RESEND_API_KEY'),from:g('MAIL_FROM'),push_ready:true};

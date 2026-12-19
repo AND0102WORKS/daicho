@@ -122,6 +122,12 @@ function kvFlat(){
   return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null),ibx:JSON.stringify(DB.ibx||null),ctypes:JSON.stringify(DB.ctypes||null),vtypes:JSON.stringify(DB.vtypes||null),afsts:JSON.stringify(DB.afsts||null),dchk:JSON.stringify(DB.dchk||null)};
 }
 const kvChanged=(cur,old)=>[...new Set([...Object.keys(cur),...Object.keys(old)])].filter(k=>cur[k]!==old[k]);
+/* 業者・顧客の名前を変えたとき：支払済み・休み・入金の「保存済みの控え」も新しい名前に付け替える。
+   行の名前はデータベースが番号をたどって直すので、画面からは書かない（前の名前の行を 0 で上書きしない） */
+function kvRenamed(kinds,old,nw){
+  if(!old||!nw||old===nw)return;
+  kinds.forEach(k=>{ const o=kvSaved[k]||{}; Object.keys(o).forEach(key=>{ if(key.indexOf(old+'|')===0){ o[nw+key.slice(old.length)]=o[key]; delete o[key]; } }); });
+}
 const kvSplit=k=>{ const i=k.lastIndexOf('|'); return [k.slice(0,i),k.slice(i+1)]; };
 const SKIP_KEY='inbox_skip:';
 

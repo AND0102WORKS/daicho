@@ -1216,6 +1216,7 @@ function renameVendor(old,nw){
   (DB.invoices||[]).forEach(x=>{if(x.who===old)x.who=nw;});
   { const o=DB.paid||{}; Object.keys(o).forEach(key=>{ if(key.indexOf(old+'|')===0){ o[nw+key.slice(old.length)]=o[key]; delete o[key]; } }); }   /* 支払済みの記録 */
   if(DB.off&&DB.off[old]){DB.off[nw]=DB.off[old]; delete DB.off[old];}
+  if(typeof kvRenamed==='function')kvRenamed(['paid','off'],old,nw);   /* 支払済み・休みの行の名前は、データベースが業者の番号をたどって直す */
 }
 /* 顧客の改名：案件・単価表・入金の記録も追随 */
 function renameClient(old,nw){
@@ -1224,6 +1225,7 @@ function renameClient(old,nw){
   (DB.prices||[]).forEach(x=>{if(x.client===old)x.client=nw;});
   (DB.bills||[]).forEach(x=>{if(x.client===old)x.client=nw;});
   ['recv'].forEach(k=>{const o=DB[k]||{}; Object.keys(o).forEach(key=>{ if(key.indexOf(old+'|')===0){o[nw+key.slice(old.length)]=o[key]; delete o[key];} });});   /* 入金の記録だけ（支払済みは業者の名前なので触らない） */
+  if(typeof kvRenamed==='function')kvRenamed(['recv'],old,nw);   /* 入金の行の名前は、データベースが顧客の番号をたどって直す */
 }
 /* 参照されている発注先・顧客は消せない */
 const vendorRefs=nm=>DB.procs.filter(p=>p.who===nm).length+(DB.lines||[]).filter(l=>l.who===nm).length+(DB.orders||[]).filter(o=>o.who===nm).length+(DB.prices||[]).filter(x=>x.who===nm).length
