@@ -26,10 +26,10 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.evaluate(()=>{ document.querySelectorAll('.ask').forEach(x=>x.remove()); openCasePage('C1302','見積・発注'); oMode='発注'; render(); }); await w();
   await q("update lines set order_id='', price=0 where case_id='C1302'"); await q("delete from orders where case_id='C1302'"); await q("update procs set order_id='' where id='P1'");
   await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(1400); await p.evaluate(()=>render()); await w();
-  ok('発注のタブ：下の帯に「単価表から実際原価をまとめて入れる（3行）」', (await T('#applyPrice')).includes('単価表から実際原価をまとめて入れる（3行）'));
-  await p.click('#applyPrice'); await saved();
+  ok('発注のタブ：下の帯に「実際原価をまとめて入れる 3行」', (await T('#bulkPrice')).includes('実際原価をまとめて入れる')&&(await T('#bulkPrice')).includes('3行'));
+  await p.click('#bulkPrice'); await w(); await p.click('#bGo'); await saved();
   const pr=await q("select id,price from lines where case_id='C1302' order by id");
-  ok('押すと、単価表にある行の実際原価がまとめて入る（無い行はそのまま）', pr.map(x=>x.price).join(',')==='20000,6000,0'&&(await T('#applyPrice')).includes('（1行）'), pr);
+  ok('押すと、単価表にある行の実際原価がまとめて入る（無い行はそのまま）', pr.map(x=>x.price).join(',')==='20000,6000,0', pr);
   await p.setViewportSize({width:1440,height:640}); await w(); await p.evaluate(()=>{ fitLnw(); }); await w();
   const vis=await p.evaluate(()=>{ const t=document.querySelector('.lnw'), r=t.getBoundingClientRect(), tr=t.querySelector('tbody tr[data-l]'); return {h:Math.round(tr.getBoundingClientRect().height),win:innerHeight}; });
   ok('文字「大きく」（最初）：明細の1行は 44px 前後（文字 14.5）', vis.h>=40&&vis.h<=50&&(await T('.lnfs .on'))==='大きく', vis);

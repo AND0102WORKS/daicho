@@ -25,10 +25,10 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.fill('#prT','見本ルームクリーニング\t式\t18000\t12000\n見本コーキング打替\t式\t1500'); await p.click('.ask #askYes'); await saved();
   const rc=await one("select sell,price from prices where name='見本ルームクリーニング'"), ck=await one("select sell,price from prices where name='見本コーキング打替'");
   ok('貼り付け：数字が2つの行は 販売・原価 の順に入る。1つの行は原価に入る', rc.sell===18000&&rc.price===12000&&ck.sell===0&&ck.price===1500, {rc,ck});
-  // 見積・発注：「単価表から単価を入れる」
+  // 見積・発注：「予定原価をまとめて入れる」（確かめの窓でそのまま入れる）
   await p.evaluate(()=>{ tab='order'; oFilter='すべて'; oCase='C1302'; oView='make'; oMode='見積'; render(); }); await w();
-  ok('ボタンの名前は「単価表から単価を入れる」', (await T('#applyPrice')).includes('単価表から単価を入れる'));
-  await p.click('#applyPrice'); await saved();
+  ok('ボタンの名前は「予定原価をまとめて入れる」（12/19）', (await T('#bulkPrice')).includes('予定原価をまとめて入れる'));
+  await p.click('#bulkPrice'); await w(); await p.click('#bGo'); await saved();
   const la=await one("select sell,price from lines where id='LA'"), lb=await one("select sell,price from lines where id='LB'"), lc=await one("select sell,price from lines where id='LC'");
   ok('手で足した行：販売が空なら販売価格、原価が空なら原価が入る', la.sell===1200&&la.price===850&&lc.sell===18000&&lc.price===12000, {la,lc});
   ok('依頼元の発注書から来た行：原価（原価）だけ入り、販売は触らない', lb.sell===0&&lb.price===850, lb);
