@@ -107,6 +107,8 @@ main{padding-bottom:96px}
 .jc .jst{font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;color:#fff}.jc .jamt{float:right;color:var(--ink);font-size:15px}
 .jc.k-ask,.jc.k-wait,.jc.k-back{border-left-color:var(--warn)}.jc.k-due,.jc.k-chk{border-left-color:#C98A00}.jc.k-now{border-left-color:#3D6DB5}
 .jc.k-pend{border-left-color:#8A949B;border-left-style:dashed}.jc.k-soon,.jc.k-tent{border-left-color:var(--acc)}.jc.k-okd{border-left-color:var(--ok)}.jc.k-billed,.jc.k-paid,.jc.k-done{border-left-color:#8A949B}
+.jc button.done,button.done.big{background:var(--ok);color:#fff}button.done.big{display:block;width:100%;margin-top:12px}.rhint{margin:6px 0 0;font-size:12.5px;color:var(--sub)}
+.otm{display:inline-block;margin-left:6px;border:1px solid #9AA1A6;border-radius:6px;padding:0 6px;font-size:12.5px;color:var(--ink);white-space:nowrap}   /* どのチームからの発注か */
 .jc .row{margin-top:9px}.jc .row .sub,.jc .row a.map{flex:1;text-align:center;white-space:nowrap;padding-left:6px;padding-right:6px}.jc .row button.done{flex-basis:100%}
 .cmon{display:flex;font-size:13px;font-weight:800;color:var(--sub);margin:14px 0 6px}.cmon span{margin-left:auto;font-weight:400}
 #cq{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 6px;font-family:inherit}
@@ -339,7 +341,7 @@ const SLABEL={'送付済':['承諾待ち','wait'],'承諾':['承諾済み','ok']
 /* 発注の一覧（送付済み以降）。承諾待ちを上に。押すと発注書（承諾ボタンのあるページ）を開く */
 async function loadOrders(){
   const el=document.getElementById('olist');
-  const {data,error}=await sb.rpc('my_orders',{p_token:token});
+  const {data,error}=await sb.rpc('my_orders',{p_token:token}); await loadIss();
   if(error){ el.innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; return null; }
   const rows=data||[], wait=rows.filter(o=>o.st==='送付済');
   /* 日程の打診（返事待ち）。発注の一覧の一番上に出す */
@@ -362,7 +364,7 @@ async function loadOrders(){
     return `<a class="ord ${o.st==='送付済'?'wait':''}" href="order.html?t=${encodeURIComponent(o.order_token)}&v=${encodeURIComponent(token)}">
       <div class="top"><span class="no">発注No. ${esc(o.order_no)}</span><span class="st ${cls}">${esc(lab)}</span></div>
       <div class="prop">${esc(o.prop)}</div>
-      <div class="meta"><span class="tag">${esc(o.kind||'工事')}</span>　工期 ${term}${o.due&&o.st==='送付済'?`　回答期限 ${md(o.due)}`:''}</div>
+      <div class="meta"><span class="tag">${esc(o.kind||'工事')}</span>${teamTag(o.order_token)}　工期 ${term}${o.due&&o.st==='送付済'?`　回答期限 ${md(o.due)}`:''}</div>
       <div class="amt">${yen(amt)} <small>${tax?'（税込）':'（消費税なし）'}</small></div>
       <div class="go">${o.st==='送付済'?'発注書を見て承諾する':'発注書を見る'}</div></a>`; };
   const act=rows.filter(o=>o.st==='送付済'||o.st==='承諾'), past=rows.filter(o=>o.st!=='送付済'&&o.st!=='承諾');
@@ -394,6 +396,11 @@ const JST={pend:['発注待ち','c-gry'],ask:['日程の相談','c-red'],wait:['
 const CTABS=[['ans','返事する',['ask','wait']],['pend','発注待ち',['pend']],['go','進行中',['now','soon','tent']],['rep','報告',['back','due','chk','okd']],['past','過去',['billed','paid','done']],['mem','見るだけ',[]]];   /* 見るだけ＝会社が案件のメンバーに入れた現場（発注は無い） */
 let MEM=[];
 const tabOf=k=>CTABS.find(t=>t[2].indexOf(k)>=0)[0];
+/* 発注元：会社の名前と、発注書ごとのチームの名前（チームが2つ以上ある会社だけ）。読めなければ今までどおり */
+let ISS=null;
+async function loadIss(){ try{ const r=await sb.rpc('my_issuer',{p_token:token}); ISS=r&&r.data&&typeof r.data==='object'?r.data:{}; }catch(e){ ISS={}; } }
+const teamOf=tok=>tok&&ISS&&ISS.teams&&ISS.teams[tok]||'';
+const teamTag=tok=>{ const t=teamOf(tok); return t?`<span class="otm" title="どのチームからの発注か">発注：${esc(t)}</span>`:''; };
 async function loadAll(){
   if(!token||!ME)return;
   const t=new Date(), a=new Date(t), b=new Date(t); a.setDate(a.getDate()-400); b.setDate(b.getDate()+365);
@@ -401,6 +408,7 @@ async function loadAll(){
   if(rj.error){ document.getElementById('homeView').innerHTML='<div class="err">読み込めませんでした。電波の良いところで「更新」を押してください。</div>'; return; }
   JO={}; (ro.data||[]).forEach(x=>{ JO[x.proc_id]=x; }); ASKS=ra.data||[];
   try{ const rm=await sb.rpc('my_member_cases',{p_token:token}); MEM=Array.isArray(rm.data)?rm.data:[]; }catch(e){ MEM=[]; }
+  await loadIss();
   AIT={}; if(ASKS.length){ const ri=await sb.rpc('my_ask_items',{p_token:token}); (ri.data||[]).forEach(x=>{ AIT[x.proc_id]=x.items||[]; }); }
   const paidOf={}; ((rb.data&&rb.data.invoices)||[]).forEach(v=>(v.items||[]).forEach(i=>{ if(i.proc_id)paidOf[i.proc_id]=v; }));
   const today=fmt(new Date()), old14=(d=>{ d.setDate(d.getDate()-14); return fmt(d); })(new Date()), asked={}; ASKS.forEach(x=>{ asked[x.proc_id]=1; });
@@ -435,14 +443,14 @@ function jcard(x){
       +`<div class="row">${info}</div><div class="askb"><button type="button" class="ok" data-ans="${pid}|1">受けられる</button><button type="button" class="ng" data-ans="${pid}|0">都合が悪い</button></div>`; }
   else if(x.k==='pend') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+`<div class="onote">日程は入っていますが、まだ確定ではありません。会社から発注書が届くと「返事する」に移り、承諾すると確定します。</div><div class="row">${info}${map}</div>`;
   else if(x.k==='wait') act=ordLink(p)+`<div class="row">${info}${map}</div>`;
-  else if(x.k==='soon'||x.k==='tent') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+ordLink(p)+`<div class="row">${info}${map}</div>`;
+  else if(x.k==='soon'||x.k==='tent') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+ordLink(p)+`<div class="row">${info}${map}${repOk(x)?`<button class="sub" type="button" data-photo="1">写真</button>${repBox(p)}`:''}</div>`+(repOk(x)?'<p class="rhint">作業日より早く終わったときも、ここから出せます</p>':'');
   else if(x.k==='now'||x.k==='due'||x.k==='back'||x.k==='chk'||x.k==='okd')
     act=(x.k==='now'&&p.addr?`<div class="addr">${esc(p.addr)}</div>`:'')+(x.k==='now'&&p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')
       +`<div class="row">${info}${x.k==='now'?map:''}<button class="sub" type="button" data-photo="1">写真</button>${p.noord?'':repBox(p)}</div>`;
   else act=`<div class="row">${info}</div>`;
   const amt=+p.amt||0, ex=r&&+r.extra?`<small style="color:var(--sub)">（追加 ${yen(r.extra)}${r.st==='承認'?'':'・申請中'}）</small>`:'';
   return `<div class="job jc k-${x.k}${x.k==='ask'?' askc':''}" data-id="${pid}"><div class="jtop"><span class="jst ${col}">${lab}</span>${esc(sub)}</div>
-    <div class="prop">${esc(p.prop)}</div><div class="meta">${when}　<span class="tag">${esc(p.kind||'工程')}</span>${amt&&x.k!=='ask'?`<b class="jamt">${yen(amt)}</b>`:''} ${ex}</div>${act}</div>`;
+    <div class="prop">${esc(p.prop)}</div><div class="meta">${when}　<span class="tag">${esc(p.kind||'工程')}</span>${teamTag(JO[p.proc_id]&&JO[p.proc_id].order_token)}${amt&&x.k!=='ask'?`<b class="jamt">${yen(amt)}</b>`:''} ${ex}</div>${act}</div>`;
 }
 /* ---- 来月の予定を出す（「予定を管理する」印の付いた人だけ）。来月の分は15日までに出す。今月・締切後は「休みの希望」として出し、会社が確かめる ---- */
 let PLAN=null, PMON='', PSEL=null, PMSG='';
@@ -670,6 +678,7 @@ async function openInfo(pid){
   const its=d.items||[], ps=d.procs||[];
   body.innerHTML=`<h3 class="ih">${esc(d.prop||'')}</h3>
     <table class="it"><tbody>
+      ${(()=>{ const t=!mem&&JO[pid]&&teamOf(JO[pid].order_token); return t?`<tr><th>発注元</th><td>${esc((ISS&&ISS.name)||'')} <b>${esc(t)}</b></td></tr>`:''; })()}
       <tr><th>依頼元</th><td>${esc(d.client||'—')}</td></tr>
       <tr><th>住所</th><td>${d.addr?esc(d.addr):'<span class="noinfo">まだ登録されていません（会社に確認してください）</span>'}
         ${q?` <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${q}">地図</a>`:''}</td></tr>
@@ -677,6 +686,9 @@ async function openInfo(pid){
       ${mem?`<tr><th>あなた</th><td>見るだけ（会社がこの現場のメンバーに入れています）</td></tr>`:`<tr><th>あなたの作業</th><td><b>${esc(d.kind||'')}</b>　${s?md(s)+(e&&e!==s?' 〜 '+md(e):''):'日程未定'}${d.ask==='打診中'?'　<span class="tag" style="background:var(--amber-bg)">打診中</span>':''}</td></tr>`}
       ${d.plan?`<tr><th>完了予定</th><td>${md(d.plan)}</td></tr>`:''}
     </tbody></table>
+    ${(()=>{ if(mem)return ''; const x=ALL.find(y=>y.p.proc_id===pid); if(!repOk(x))return '';   /* 詳細の中にも完了報告（カードを探さなくても出せる） */
+      const r=x.p.rep; return !r||r.st==='差し戻し'?`<button class="done big" type="button" data-rep="1" data-pid="${esc(pid)}">${r?'報告を出し直す':'完了報告をする'}</button>`
+        :`<div class="rst ${r.st==='承認'?'ok':'wait'}" style="margin-top:10px">${r.st==='承認'?'完了報告：承認済み':'完了報告済み（会社の確認待ち）'}</div>`; })()}
     <div class="isec">作業の内容（${its.length}件）</div>
     ${its.length?`<div class="aits" style="margin-top:0">${its.map(i=>`<div>・${mem&&i.kind?`<span style="font-weight:800">${esc(i.kind)}</span>　`:''}${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}${i.memo?`<span class="imemo">${esc(i.memo)}</span>`:''}</div>`).join('')}</div>`
       :'<div class="meta">内容の明細は、発注書でお知らせします</div>'}
@@ -687,7 +699,10 @@ async function openInfo(pid){
     <div class="isec">写真（${d.photos||0}枚）</div>
     <div id="infoPh">${d.photos?'<div class="meta">読み込み中…</div>':'<div class="meta">まだ写真はありません</div>'}</div>`;
   /* 図面・資料：会社が「業者に見せる」を付けたファイルだけ。本体は会社の窓口（Edge Function）を通して受け取る */
-  (mem?sb.rpc('my_member_files',{p_token:token,p_case:String(pid).slice(2)}):sb.rpc('my_case_files',{p_token:token,p_proc:pid})).then(({data})=>{ const fl=Array.isArray(data)?data:[], fb=document.getElementById('infoFl'); if(!fb||!fl.length)return;
+  /* 顧客（管理会社）の共通ファイル：その管理会社の全部の現場に出す資料（仕様書・決まりなど）。会社が「業者に見せる」フォルダに入れたものだけ */
+  Promise.all([mem?sb.rpc('my_member_files',{p_token:token,p_case:String(pid).slice(2)}):sb.rpc('my_case_files',{p_token:token,p_proc:pid}),
+    Promise.resolve(sb.rpc('my_client_files',{p_token:token,p_ref:pid})).catch(()=>({data:[]}))]).then(([r1,r2])=>{ const data=(Array.isArray(r1.data)?r1.data:[]).concat((Array.isArray(r2.data)?r2.data:[]).map(f=>Object.assign({},f,{kind:f.kind+'（'+(d.client||'管理会社')+'の共通）'})));
+    const fl=data, fb=document.getElementById('infoFl'); if(!fb||!fl.length)return;
     const kb=n=>!(+n)?'':n<1048576?Math.max(1,Math.round(n/1024))+'KB':(Math.round(n/104857.6)/10)+'MB';
     const url=f=>`${SB_URL}/functions/v1/case-photos?t=${encodeURIComponent(token)}&p=${encodeURIComponent(pid)}&f=${encodeURIComponent(f.id)}&s=test`;
     fb.innerHTML=[...new Set(fl.map(f=>f.kind))].map(k=>{ const g=fl.filter(f=>f.kind===k);
@@ -709,6 +724,10 @@ function ordLink(p){
                                 :`<a class="olink" href="${href}">発注書を見る（${esc(o.order_no)}・${esc((SLABEL[o.order_st]||[o.order_st])[0])}）</a>`; }
   return ME&&ME.type==='外注'&&p.prog!=='仮'?`<div class="onote">発注書はまだ届いていません。届くと、ここから見て承諾できます</div>`:'';
 }
+/* 完了報告を出せる工程か：発注書を承諾した（または発注書の要らない）工程で、作業中・これから・作業日を過ぎた・差し戻し・報告済み・承認済み。
+   作業日の前でも出せる（早く終わったとき）。仮の予定・発注書の無い工程・承諾前は出さない */
+function repOk(x){ if(!x||!x.p||x.p.noord||x.p.prog==='仮')return false; if(['now','due','back','chk','okd'].indexOf(x.k)>=0)return true;
+  if(x.k!=='soon')return false; const o=JO[x.p.proc_id]; return !!o&&o.order_st!=='送付済'&&o.order_st!=='下書き'; }
 /* 工程カードの下：完了報告の状態とボタン */
 function repBox(p){
   const r=p.rep;
@@ -938,7 +957,7 @@ function calDraw(){
 }
 /* 請求書（業者が発行）／支払明細書（会社が発行）の書面 */
 function invoiceDoc(v,V){
-  const stmt=v.kind==='支払明細書', items=v.items||[], AW='アンドワークス株式会社', vname=V.full||V.name||v.who;
+  const stmt=v.kind==='支払明細書', items=v.items||[], AW=(ISS&&ISS.name)||'アンドワークス株式会社', vname=V.full||V.name||v.who;
   return `<h2>${stmt?'支払明細書':'請求書'}</h2>
     <div class="two"><div><b style="font-size:16px">${esc(stmt?vname+' 様':AW+' 御中')}</b><br>${mlab(v.month||'')}分（${md(v.period_from)}〜${md(v.period_to)}）</div>
       <div style="text-align:right">発行日 ${md(jDay(v.issued_at))}<br><b>${esc(stmt?AW:vname)}</b>${!stmt&&v.taxable&&v.inv?`<br>登録番号 ${esc(v.inv)}`:''}${stmt&&v.taxable&&v.inv?`<br>（貴社登録番号 ${esc(v.inv)}）`:''}</div></div>
@@ -1091,7 +1110,7 @@ document.addEventListener('click',async e=>{
     return; }
   if(e.target.id==='reload'){ loadOrders(); load(); if(mode==='bill')loadBill(); if(mode==='prof')loadProf(); return; }
   /* 完了報告 */
-  const rb=e.target.closest('[data-rep]'); if(rb){ openReport(rb.closest('.job').dataset.id); return; }
+  const rb=e.target.closest('[data-rep]'); if(rb){ if(rb.dataset.pid)document.getElementById('docm').hidden=true; openReport(rb.dataset.pid||rb.closest('.job').dataset.id); return; }
   if(e.target.id==='rClose'){ document.getElementById('rm').hidden=true; return; }
   if(e.target.id==='rSend'){ sendReport(); return; }
   /* 写真 */

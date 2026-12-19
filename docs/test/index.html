@@ -550,12 +550,22 @@ table.ln tr.ghead .btn.primary,.obot #applyPrice.primary,#pdfOpen.primary{backgr
 table.ln tr.gh th{text-align:center;font-size:12.5px;padding:3px 4px;border-bottom:0}
 table.ln td.ro{color:var(--sub)}
 .mtimp td{font-size:12.5px;padding:3px 6px;vertical-align:middle}.mtimp tr.un td{background:var(--warn-bg)}.mtimp tr.sk td{color:var(--sub)}
-.psug{position:fixed;z-index:60;background:var(--card);border:1px solid var(--acc);border-radius:9px;box-shadow:0 8px 22px rgba(0,0,0,.16);font-size:12.5px;overflow:hidden}
-.psug .pi{display:flex;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line2);align-items:center;cursor:pointer}.psug .pi:hover,.psug .pi.on{background:#E6F2F2}
-.psug .k{font-size:12.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:#EEF0F1;white-space:nowrap}.psug .k.a{background:#DDEDED;color:var(--acc)}
-.psug .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psug .t small{color:var(--sub)}.psug b{font-size:13px}
-.psug .pr{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:12.5px;padding:1px 6px;cursor:pointer;color:var(--sub);white-space:nowrap}.psug .pr:hover{color:var(--acc);border-color:var(--acc)}
-.psug .ph{padding:4px 10px;font-size:12.5px;color:var(--sub);background:var(--card2)}
+.psug{position:fixed;z-index:60;background:var(--card);border:1px solid var(--acc);border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.18);font-size:13px;overflow:hidden}
+.psug .phd{display:flex;align-items:center;gap:8px;padding:8px 10px 6px}.psug .phd span{color:var(--sub);font-size:12.5px;white-space:nowrap}.psug .phd input{flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:13px}
+.psug .ptb{display:flex;align-items:flex-end;padding:0 10px;border-bottom:1px solid var(--line)}.psug .sp{flex:1}
+.psug .ptb .tb{border:0;background:none;padding:6px 14px;font-weight:700;font-size:13px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer}.psug .ptb .tb.on{color:var(--acc);border-bottom-color:var(--acc)}
+.psug .ptb .tb i{font-style:normal;font-size:11.5px;background:#EEF0F1;border-radius:8px;padding:0 6px;margin-left:4px;font-weight:600}
+.psug .pme{align-self:center;font-size:12.5px;color:var(--sub);white-space:nowrap;padding-bottom:3px}
+.psug .plist{max-height:300px;overflow:auto}
+.psug .rw{display:grid;grid-template-columns:48px 170px minmax(0,1fr) 58px 68px 104px;align-items:center;border-bottom:1px solid var(--line2);cursor:pointer}.psug .rw.t{grid-template-columns:76px minmax(0,1fr) 36px 104px 68px 104px}
+.psug .rw>*{padding:6px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.psug .rw:hover,.psug .rw.on{background:#E6F2F2}
+.psug .rw .d,.psug .rw small{color:var(--sub);font-size:12px}.psug .rw .q{text-align:right;color:var(--sub);font-size:12px}.psug .rw .q.du{color:#8A6417}.psug .rw b{text-align:right;font-size:14px}.psug .rw .g{text-align:right}
+.psug em{font-style:normal;font-size:11px;border-radius:6px;padding:0 5px;margin-left:4px}.psug em.mine{color:var(--acc);background:#DDEDED}.psug em.near{color:#8A6417;background:#FBF3E2}
+.psug .pr{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:11.5px;padding:1px 6px;cursor:pointer;color:var(--sub);white-space:nowrap}.psug .pr:hover{color:var(--acc);border-color:var(--acc)}
+.psug .pnone{padding:12px 10px;color:var(--sub);font-size:12.5px}
+.psug .pft{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--card2)}.psug .pft button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:2px 8px;font-size:12.5px;cursor:pointer;white-space:nowrap}.psug .pft button:hover{border-color:var(--acc);color:var(--acc)}
+.psug .ph{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.ln .x.pk2{border:1px solid var(--line);background:var(--card);border-radius:5px;width:20px;height:24px;padding:0;margin-left:2px;color:var(--acc);font-size:11px;cursor:pointer;vertical-align:middle}table.ln .x.pk2.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .zan{display:inline-flex;align-items:center;gap:12px;white-space:nowrap}.zan .zk{display:inline-flex;align-items:baseline;gap:5px}.zan .zk small{color:var(--sub);font-size:12.5px}.zan .zk b{font-size:13.5px}
 .zan .zk.big b{font-size:17px;color:var(--ok)}.zan .zk.big.ng b{color:var(--warn)}
 .zan .zbar{display:inline-flex;width:120px;height:8px;border-radius:5px;background:#E6E9E9;overflow:hidden}.zan .zbar i{display:block;height:100%}.zan .zbar .d{background:var(--acc)}.zan .zbar .w{background:#8FBFC2}.zan .zbar.ng .d,.zan .zbar.ng .w{background:var(--warn)}
@@ -606,10 +616,16 @@ label.estup{cursor:pointer}
 .pdftot .grow{flex:1}.pdftot .ok,.pdftot .ng{font-weight:700;font-size:13.5px;padding:6px 12px;border-radius:8px}.pdftot .ok{background:#e3f4ea;color:#17683a}.pdftot .ng{background:#fde8e6;color:#b3261e}
 .pdfwhy{margin:-4px 0 10px;padding:9px 14px;border:1px solid #f1c4bf;border-radius:10px;background:#fff7f6;font-size:12.5px;line-height:1.6}.pdfwhy ul{margin:3px 0 0;padding-left:18px}.pdfwhy ul ul{color:#55616b}.pdfwhy .hit{margin-left:8px;background:#b3261e;color:#fff;border-radius:5px;padding:0 6px;font-size:12.5px}
 tr.badln td{background:#fff1ef}td .dng{display:block;color:#b3261e;font-size:12.5px;font-weight:700}
-.ncdlg{max-width:560px}.dlg.ncdoc{max-width:1240px;width:96vw}.ncwrap{display:flex;gap:14px;align-items:flex-start}.ncform{flex:1;min-width:0}.ncdoc .ncview{flex:0 0 46%;border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:72vh;background:#fff;position:sticky;top:0}
+.ncdlg{max-width:560px}
+/* 新しい案件の窓：上＝必ず見る所（枠で囲む）、下＝タブ（日付／現場／そのほか）。欄は1列で、名前を左に */
+.ncmain{border:1.5px solid var(--ink);border-radius:10px;padding:10px 12px}.ncmh{margin:0 0 8px;font-weight:700;font-size:12.5px;color:var(--sub)}.ncmh span{font-weight:400;margin-left:8px}
+.ncr2{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin:0 0 7px}.ncr2:last-child{margin-bottom:0}.ncr2 label.fl{margin:0;font-size:14px;color:var(--ink)}.ncr2 input,.ncr2 select{width:100%;min-width:0}
+.nctabs{display:flex;gap:4px;margin:14px 0 0;border-bottom:1.5px solid var(--line)}.nctabs button{border:1.5px solid transparent;border-bottom:none;background:none;padding:7px 12px;font-weight:700;font-size:14px;color:var(--sub);border-radius:8px 8px 0 0;margin-bottom:-1.5px;cursor:pointer;font-family:inherit}
+.nctabs button.on{background:var(--card2);color:var(--ink);border-color:var(--line)}.nctabs em{font-style:normal;font-size:12.5px;background:var(--line);border-radius:9px;padding:0 6px;margin-left:5px;color:var(--ink)}.nctabs em:empty{display:none}.nctabs button.doc em{background:#CFE3D8}
+.ncpane{background:var(--card2);border:1.5px solid var(--line);border-top:none;border-radius:0 0 10px 10px;padding:10px 12px}.dlg.ncdoc{max-width:1240px;width:96vw}.ncwrap{display:flex;gap:14px;align-items:flex-start}.ncform{flex:1;min-width:0}.ncdoc .ncview{flex:0 0 46%;border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:72vh;background:#fff;position:sticky;top:0}
 .ncread{border:1.5px dashed var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px;background:var(--card2);font-size:12.5px}.ncread.on{border-color:var(--ok,#2E7D5B);background:#EEF6F1}.ncrd1{display:flex;flex-direction:column;gap:2px}.ncrd2{display:flex;gap:8px;margin-top:8px}.ncread textarea{width:100%;margin-top:8px;font-size:12.5px}
 .nccand{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:12.5px}.nch{display:flex;gap:10px;align-items:baseline}.ncocr{color:var(--warn);font-size:12.5px}.ncr{display:flex;align-items:center;gap:6px;margin-top:5px}.ncr .ncl{width:118px;flex:0 0 118px;color:var(--sub)}.ncr .li{flex:1;height:28px}.ncr small{color:var(--sub);white-space:nowrap;width:120px;overflow:hidden;text-overflow:ellipsis}.ncbar{display:flex;align-items:center;gap:8px;margin-top:8px}
-.fg .fromdoc input,.fg .fromdoc select{border-left:3px solid #8FB8A4}.fg .fromdoc .fl::after{content:'書類から';margin-left:6px;font-size:12.5px;color:var(--sub);font-weight:400}
+.fg .fromdoc input,.fg .fromdoc select,.ncr2.fromdoc input,.ncr2.fromdoc select{border-left:3px solid #8FB8A4}.ncr2.fromdoc .fl::after,.fg .fromdoc .fl::after{content:'書類から';margin-left:6px;font-size:12.5px;color:var(--sub);font-weight:400}
 .ncdone{background:var(--card2)}.ncdone .btn{margin-left:8px}.ncw{border:1px solid #E6D9A8;background:#FBF7E8;border-radius:8px;padding:7px 10px;margin-top:8px;font-size:12.5px}.ncw .btn{margin-left:6px}.nclines{display:block;margin-top:10px;font-size:12.5px}.nclines small{display:block;color:var(--sub);margin-left:20px}
 .crtab{width:100%;border-collapse:collapse;font-size:12.5px}.crtab th{text-align:left;font-weight:600;color:var(--sub);font-size:12.5px;padding:4px 6px;border-bottom:1px solid var(--line)}.crtab td{padding:5px 6px;border-bottom:1px solid #EEF0F2;vertical-align:middle}.crtab td:first-child{width:120px;color:var(--sub)}.crtab td:first-child small{display:block;color:#8A6D1E;font-size:12.5px}
 .crop{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;border:1px solid transparent;cursor:pointer;min-height:30px}.crop.on{border-color:#8FB8A4;background:#F3F8F5}.crop .li{flex:1;height:28px;min-width:0}.crempty{color:var(--sub)}.crsame td{color:var(--sub)}.crtag{margin-left:8px;font-size:12.5px;border:1px solid var(--line);border-radius:4px;padding:0 5px}
@@ -800,8 +816,8 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 
 /* ---- 表と JS 項目の対応 ---- */
 const TABLES={
-  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles','st_why','done_check'],
-          map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind',doneChk:'done_check'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date'], bools:['live','plan_manual']},
+  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles','st_why','done_check','work_start'],
+          map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind',doneChk:'done_check',workStart:'work_start'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date','work_start'], bools:['live','plan_manual']},
   procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at'],
           map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
   lines: {cols:['id','org','case_id','no','name','spec','qty','unit','sell','price','kind','who','memo','cut','src','order_id','cost_qty','cost_unit','budget'],
@@ -881,7 +897,7 @@ function kvFlat(){
   const num=o=>{ const r={}; Object.entries(o||{}).forEach(([k,v])=>{ const n=Math.round(+v||0); if(n)r[k]=n; }); return r; };
   const off={}; Object.entries(DB.off||{}).forEach(([who,m])=>Object.entries(m||{}).forEach(([month,days])=>{ const d=(days||[]).map(Number).join(','); if(d)off[who+'|'+month]=d; }));
   const skip={}; Object.keys(DB.skip||{}).forEach(k=>{ if(DB.skip[k])skip[k]=1; });
-  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null),ctypes:JSON.stringify(DB.ctypes||null),vtypes:JSON.stringify(DB.vtypes||null),afsts:JSON.stringify(DB.afsts||null),dchk:JSON.stringify(DB.dchk||null)};
+  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null),ibx:JSON.stringify(DB.ibx||null),ctypes:JSON.stringify(DB.ctypes||null),vtypes:JSON.stringify(DB.vtypes||null),afsts:JSON.stringify(DB.afsts||null),dchk:JSON.stringify(DB.dchk||null)};
 }
 const kvChanged=(cur,old)=>[...new Set([...Object.keys(cur),...Object.keys(old)])].filter(k=>cur[k]!==old[k]);
 const kvSplit=k=>{ const i=k.lastIndexOf('|'); return [k.slice(0,i),k.slice(i+1)]; };
@@ -951,7 +967,8 @@ async function dbLoad(){
     else if(r.key==='vendor_types'&&Array.isArray(r.value)&&r.value.length)DB.vtypes=r.value;   /* 協力業者の取引の種類 */
     else if(r.key==='after_sts'&&Array.isArray(r.value)&&r.value.length)DB.afsts=r.value;
     else if(r.key==='done_checks'&&Array.isArray(r.value)&&r.value.length)DB.dchk=r.value;   /* 完工にするときの確認の項目（会社ごと）。無ければ画面の既定 */   /* アフター対応のステータス */
-    else if(r.key==='reps'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.reps=r.value;   /* {req:営業担当が空の案件を止めるか} */
+    else if(r.key==='reps'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.reps=r.value;
+    else if(r.key==='inbox'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.ibx=r.value;   /* {off:届いた依頼の帯・印を出さないか}（自動の読み込みを止めている間など） */   /* {req:営業担当が空の案件を止めるか} */
     else if(r.key==='co'&&r.value&&typeof r.value==='object')DB.co=r.value;   /* 請求書に載せる自社の情報 */
     else if(r.key==='pl_items'&&r.value&&typeof r.value==='object')DB.plItems=r.value;   /* 月次の科目（売上原価の内訳・販管費）。無ければ画面の既定 */   /* 会社ごとの設定（ボリュームの点数など）。無ければ画面の既定 */
     else if(String(r.key).indexOf(SKIP_KEY)===0&&r.value===true)DB.skip[String(r.key).slice(SKIP_KEY.length)]=1; });   /* 見送った受注受付 */
@@ -1016,6 +1033,7 @@ async function dbSaveNow(){
     if(cur.sts!==kvSaved.sts&&DB.sts)sets.push({org:orgNew(),key:'statuses',value:DB.sts});
     if(cur.kinds!==kvSaved.kinds&&DB.kinds)sets.push({org:orgNew(),key:'kinds',value:DB.kinds});
     if(cur.reps!==kvSaved.reps&&DB.reps)sets.push({org:orgNew(),key:'reps',value:DB.reps});
+    if(cur.ibx!==kvSaved.ibx&&DB.ibx)sets.push({org:orgNew(),key:'inbox',value:DB.ibx});
     if(cur.ctypes!==kvSaved.ctypes&&DB.ctypes)sets.push({org:orgNew(),key:'case_types',value:DB.ctypes});
     if(cur.vtypes!==kvSaved.vtypes&&DB.vtypes)sets.push({org:orgNew(),key:'vendor_types',value:DB.vtypes});
     if(cur.afsts!==kvSaved.afsts&&DB.afsts)sets.push({org:orgNew(),key:'after_sts',value:DB.afsts});
@@ -1023,7 +1041,7 @@ async function dbSaveNow(){
     if(recv.length){const {error}=await sb.from('receipts').upsert(recv); if(error)throw error; kvSaved.recv=cur.recv;}
     if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
-    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
+    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ibx=cur.ibx; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
     dbState='保存した '+new Date().toTimeString().slice(0,5); moneySoon();
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);
@@ -1903,6 +1921,8 @@ const recvKeys=c=>[c&&c.recv,...recvAdds(c)].filter(Boolean);
 const caseOfRecv=key=>(DB._all||DB.cases).find(c=>recvKeys(c).indexOf(key)>=0);   /* 隠している案件（使い始めの日より前など）に付いた発注書も「くっつけ済み」と数える */
 /* 使い始めの日（設定）より前に届いた依頼：台帳では回さない（今までのやり方で終わらせる）。消さずに、帯と確かめの窓に出さないだけ。使い始めの日を変えれば戻る */
 const inboxBefore=r=>!!(DB.startFrom&&r&&r.recvDate&&String(r.recvDate).slice(0,10)<DB.startFrom);
+/* 届いた依頼の帯・印を出さない（設定。自動の読み込みを止めている間など）。データは消さない。「その他」から開ける */
+const inboxOff=()=>!!(DB.ibx&&DB.ibx.off);
 function pendingInbox(){
   if(!INBOX)return [];
   return INBOX.filter(r=>r.key&&!(DB.skip&&DB.skip[r.key])&&!caseOfRecv(r.key)&&!inboxBefore(r));
@@ -2109,7 +2129,7 @@ function inboxSheet(){
   document.body.appendChild(el); sum();
 }
 function inboxBanner(){
-  if(tab!=='ledger')return '';   /* 見積・発注の画面には出さない（明細を広く見せる）。届いた件数は、メニューの「案件台帳」の印で分かる */
+  if(tab!=='ledger'||inboxOff())return '';   /* 帯を出さない設定のときも出さない。見積・発注の画面には出さない（明細を広く見せる）。届いた件数は、メニューの「案件台帳」の印で分かる */
   const p=pendingInbox();
   let msg, sty='margin:12px 0 0', btn='', sub='';
   if(inboxMsg){ msg=inboxMsg; sty+=';background:var(--warn-bg);border-color:var(--warn)'; }
@@ -2316,13 +2336,17 @@ function pdfToLines(rows,force){
     const frag=r=>!!r&&r.length>0&&r.pg===H.pg&&r.every(c=>c.t.length<=3&&isNaN(pnum(c.t)))&&Math.abs(r.y-H.y)<=hh*2.2;
     const up=frag(rows[hi-1])?rows[hi-1]:[], dn=frag(rows[hi+1])?rows[hi+1]:[];
     if(up.length||dn.length){ const add=[];
-      up.forEach(c=>{ const d=dn.find(e=>ovx(c,e)>0); add.push(d?{x:Math.min(c.x,d.x),w:Math.max(c.x+c.w,d.x+d.w)-Math.min(c.x,d.x),h:c.h,t:c.t+d.t}:c); });
-      dn.forEach(e=>{ if(!up.some(c=>ovx(c,e)>0))add.push(e); });
+      /* 写真・画像（OCR）では、2段の見出しの片方の段（「量」「位」など）を読み落とすことがある。残った1文字が見出しの頭か尻なら、見出しとして補う */
+      const hasPrice=H.some(c=>pcolKind(c.t)==='price'), HALF={'数':'数量','金':'金額','備':'備考','量':'数量','額':'金額','価':'単価','位':'単位'};
+      const fill=c=>{ const t=c.t.replace(/\s/g,''); const v=t==='単'?(hasPrice?'単位':'単価'):HALF[t]; return v?Object.assign({},c,{t:v}):c; };
+      up.forEach(c=>{ const d=dn.find(e=>ovx(c,e)>0); add.push(d?{x:Math.min(c.x,d.x),w:Math.max(c.x+c.w,d.x+d.w)-Math.min(c.x,d.x),h:c.h,t:c.t+d.t}:fill(c)); });
+      dn.forEach(e=>{ if(!up.some(c=>ovx(c,e)>0))add.push(fill(e)); });
       const nh=H.concat(add.filter(c=>!H.some(x=>ovx(x,c)>0))).sort((a,b)=>a.x-b.x); nh.y=H.y; nh.pg=H.pg;
       const h2=isHead(nh); if(h2&&Object.keys(h2).length>Object.keys(cols).length){ cols=h2; if(dn.length)hfrag=dn; } } }
   /* 列の幅：見出しの文字の幅から始めて、その下の行の文字（見出しと重なるもの）で広げる。左寄せ・右寄せのどちらの表でも列が分かる */
   const ov=(c,g)=>Math.min(c.x+c.w,g.b)-Math.max(c.x,g.a);
-  if(cols){ for(let pass=0;pass<2;pass++)rows.slice(hi+1).forEach(r=>r.forEach(c=>{ const ks=Object.keys(cols).filter(k=>ov(c,cols[k])>0);
+  const TOTR=/^(小計|合計|総合計|消費税|税込|総額|値引)/;   /* 合計の行は、表の列とずれた所に書いてあることが多いので、列の幅には使わない */
+  if(cols){ for(let pass=0;pass<2;pass++)rows.slice(hi+1).filter(r=>!TOTR.test(r.map(c=>c.t).join('').replace(/\s/g,''))).forEach(r=>r.forEach(c=>{ const ks=Object.keys(cols).filter(k=>ov(c,cols[k])>0);
     if(ks.length===1){ const g=cols[ks[0]]; g.a=Math.min(g.a,c.x); g.b=Math.max(g.b,c.x+c.w); } })); }
   const STOP=/^(小計|合計|総合計|消費税|税込|総額|値引|御?請求|お?支払|振込)/;
   const clean=t=>String(t||'').replace(/^[・･●■◆▪\-－]\s*/,'').replace(/^\d+[\s.．、]+(?=\D)/,'').trim();
@@ -2362,7 +2386,7 @@ function pdfToLines(rows,force){
     for(const r0 of rows.slice(hi+1)){
       if(r0===hfrag)continue;   /* 2段の見出しの下の段 */
       if(r0.pg!=null&&r0.pg!==lastPg){ lastPg=r0.pg; if(!rows.slice(hi+1).some(x=>x.pg===r0.pg&&isHead(x))&&mapOf(r0.pg)){ flush(null); dead=false; miss=0; } }   /* 次のページで表が続く */
-      const mf=mapOf(r0.pg), r=mf?r0.map(c=>{ const x0=mf(c.x), x1=mf(c.x+c.w); return Object.assign({},c,{x:x0,w:Math.max(1,x1-x0)}); }):r0; if(mf)r.y=r0.y;
+      const mf=mapOf(r0.pg), r=mf?r0.map(c=>{ const x0=mf(c.x), x1=mf(c.x+c.w); return Object.assign({},c,{x:x0,w:Math.max(1,x1-x0)}); }):r0; if(mf){ r.y=r0.y; const k0=Object.keys(cols).find(k=>cols[k].k==='no'); if(k0&&r.length>2&&/^\d{1,3}$/.test(r[0].t)&&r.slice(1).some(c=>isNaN(pnum(c.t))))r[0]=Object.assign({},r[0],{x:cols[k0].a,w:cols[k0].b-cols[k0].a}); }   /* 行の頭の番号は、番号の列に置く（ページで列の幅が違うと、名称の列にずれる） */
       if(isHead(r)||(force&&r.length>1&&r.map(c=>c.t).join('|')===rows[hi].map(c=>c.t).join('|'))){ dead=false; miss=0; continue; }   /* 次のページでもう一度出る見出し */
       const first=r.map(c=>c.t).join('').replace(/\s/g,'');
       if(STOP.test(first)){ if(/^値引/.test(first)){ const v=lastNum(r); if(!isNaN(v)&&v)skipped.push({t:'値引',v:-Math.abs(v)}); }
@@ -2370,10 +2394,10 @@ function pdfToLines(rows,force){
       if(dead)continue;
       const o={name:'',spec:'',qty:'',unit:'',price:'',amt:'',memo:'',cprice:'',camt:''}; let h=10, any=false;
       r.forEach(c=>{ h=c.h||h; let best=null,bo=-1e9; keys.forEach(k=>{ const o2=ov(c,cols[k]); if(o2>bo){bo=o2;best=k;} });   /* いちばん重なる列（重ならなければ、いちばん近い列） */
-        best=cols[best].k; if(best==='no'||best==='mat'||best==='kindx'||best==='skip')return;   /* 番号・材工・工事区分などの列は明細に入れない */
+        const bcol=cols[best]; best=bcol.k; if(best==='no'||best==='mat'||best==='kindx'||best==='skip')return;   /* 番号・材工・工事区分などの列は明細に入れない */
         if(best==='other'){ if(!isNaN(pnum(c.t))||/^\(?[\d,]+\)?$/.test(c.t))return; best='memo'; }   /* 知らない列：数字は捨て、文字は備考へ */
         any=true; if((best==='cprice'||best==='camt')&&isNaN(pnum(c.t)))return;
-        if(['qty','price','amt'].indexOf(best)>=0&&isNaN(pnum(c.t))){ const m=/^([\d,.]+)\s*(\D{1,3})$/.exec(c.t); if(m&&best==='qty'){ o.qty=m[1]; o.unit=o.unit||m[2]; return; } best=o.name?'memo':'name'; }
+        if(['qty','price','amt'].indexOf(best)>=0&&isNaN(pnum(c.t))){ const m=/^([\d,.]+)\s*(\D{1,3})$/.exec(c.t); if(m&&best==='qty'){ o.qty=m[1]; o.unit=o.unit||m[2]; return; } best=o.name&&c.x+c.w>bcol.a?'memo':'name'; }   /* 数字の列の手前にはみ出した文字は、名称の続き */
         o[best]=o[best]?o[best]+(best==='name'||best==='memo'||best==='spec'?' ':'')+c.t:c.t; });
       const q=pnum(o.qty), p=pnum(o.price), a=pnum(o.amt);
       if(!any)continue;   /* 番号だけの空の行（Excel の空いた行）は飛ばす */
@@ -2935,7 +2959,7 @@ function orderPanel(c){
     const cost=`<td class="gc"><input type="number" class="li${diffQ?' dq':''}" data-lf="cqty" value="${costQty(l)}" step="0.1" title="原価の数量。販売と違う数量にできる（例：販売は 20㎡、発注は 1式）"></td>
       <td class="gc"><select class="li${diffQ?' dq':''}" data-lf="cunit">${opts(UNITS,costUnit(l))}</select></td>
       <td class="gc" style="white-space:nowrap"><input type="number" class="li${M==='発注'&&hasBud(l)&&budP(l)!==(+l.price||0)?' dq':''}" data-lf="price" value="${M==='見積'?budP(l):(l.price||0)}" style="width:calc(100% - 24px)"${M==='見積'&&hasBud(l)&&budP(l)!==(+l.price||0)?` title="実際原価は ${yen(l.price||0)}（発注のタブで直した）"`:''}>${
-        l.order?'':`<button class="x pk" data-pick="${l.id}" title="単価表から選ぶ／登録する">表</button>`}</td>
+        l.order?'':`<button type="button" class="x pk2" data-pick2="${l.id}" title="弊社の発注の履歴・単価表から選ぶ">▾</button>`}</td>
       <td class="r gc am">${cs?yen(cs):'—'}</td>`;
     const kd=kidsOf(l.id), kc_=kd.reduce((a,m)=>a+(M==='見積'?matBud(m):matSee(m)),0), cs2=cs+kc_;   /* 粗利は、子明細（材料・経費）も引く */
     const prof=`<td class="r gp" style="color:${sv&&sv-cs2<0?'var(--warn)':'var(--sub)'}"${kc_?` title="販売 ${yen(sv)} −（${M==='見積'?'予定原価':'原価'} ${yen(cs)} ＋ 材料・経費 ${yen(kc_)}）"`:''}>${sv?yen(sv-cs2):'—'}</td>`;
@@ -3458,7 +3482,7 @@ function renderTabs(){
   issues().forEach(i=>{const c=B[i.c]; if(c&&c.live)seen.add(i.k+'|'+i.c);});
   const n=seen.size;
   document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>
-    `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}${k==='ledger'&&INBOX&&pendingInbox().length?`<i class="bdg" title="依頼元の発注書が届いている（まだ取り込んでいない件数）">${pendingInbox().length}</i>`:''}${k==='after'&&afOpen().length?`<i class="bdg">${afOpen().length}</i>`:''}</button>`).join('');
+    `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}${k==='ledger'&&INBOX&&!inboxOff()&&pendingInbox().length?`<i class="bdg" title="依頼元の発注書が届いている（まだ取り込んでいない件数）">${pendingInbox().length}</i>`:''}${k==='after'&&afOpen().length?`<i class="bdg">${afOpen().length}</i>`:''}</button>`).join('');
   renderOrgSw();
   const slim=document.body.classList.contains('slim'), mf=document.getElementById('menuFold'); if(mf){ mf.textContent=slim?'≫':'≪ メニューをたたむ'; mf.title=slim?'メニューを開く':'メニューをたたんで、画面を広く使う'; }
   document.getElementById('src').innerHTML=(HIDE?'':`<button class="btn small" id="hideOn" title="押した時点にある案件をすべて画面から隠す。データは消えない。このブラウザだけ">今までの案件を隠す</button><br>`)+
@@ -3480,7 +3504,7 @@ function vLedger(){
   const sales=list.reduce((a,c)=>a+salesEx(c),0), cost=list.reduce((a,c)=>a+costOf(c.id),0), costI=list.reduce((a,c)=>a+costIncOf(c.id),0);
   const clients=['すべて',...CLIENTS().filter(c=>DB.cases.some(x=>x.client===c)),
     ...[...new Set(DB.cases.map(c=>c.client).filter(c=>c&&!isClient(c)))]];
-  const ibWait=pendingInbox().length>0;   /* 届いた依頼があるときは、帯の「確かめて取り込む」が主役。案件を追加は白にする */
+  const ibWait=!inboxOff()&&pendingInbox().length>0;   /* 届いた依頼があるときは、帯の「確かめて取り込む」が主役。案件を追加は白にする */
   return `<div class="bar">
       <h2>案件台帳</h2>
       <input type="search" id="fQ" placeholder="物件名・顧客で探す" value="${esc(fQ)}" style="flex:0 1 300px;min-width:200px">
@@ -3489,7 +3513,9 @@ function vLedger(){
       ${moreMenu('ledMore',[
         `<button class="btn" id="bulkCase" title="依頼元の一覧表を見ながら、何件かをまとめて入れて、一度に案件にする"${orgAll()?' disabled':''}>まとめて案件を立てる</button>`,
         canDl===false?'':'<button class="btn" id="expCsv">CSVで出す</button>',
-        '<button class="btn" id="reloadInbox2">届いた依頼を読み直す</button>'])}
+        inboxOff()?`<button class="btn" id="impInbox" title="帯を出さない設定のあいだも、ここから開いて取り込める">届いた依頼を見る（${pendingInbox().length}件）</button>`:'',
+        '<button class="btn" id="reloadInbox2">届いた依頼を読み直す</button>',
+        ME&&ME.role==='hq'?`<button class="btn" id="inboxOffT" title="会社全体の設定。届いた依頼のデータは消さない">${inboxOff()?'届いた依頼の帯を出す':'届いた依頼の帯を出さない'}</button>`:''])}
     </div>
     <div class="bar fbar">
       <select id="fScope" title="表示する範囲">${optsL(['運用中','過去データ込み'],fScope,
@@ -3652,7 +3678,7 @@ function bkZoom(pg,d){ const z=Math.min(3,Math.max(0.5,(+pg.dataset.z||1)+d*0.25
    読むのはブラウザの中だけ（外に送らない）。読んだ値は「候補」として出すだけで、人がチェックして欄に入れる。案件タイプ・営業担当は読まない（人が選ぶ） */
 const NC_LAB=[['code',/^(依頼元)?物件(コード|CD|番号|No\.?|NO\.?|№)$|^(管理|物件管理)番号$/i],['addr',/^(物件)?(所在地|住所)$/],['prop',/^(物件|建物)(名|名称)?$/],['room',/^(号室|部屋番号|部屋No\.?|部屋)$/i],
   ['key',/^鍵(の)?(所在|場所|保管|保管場所|情報|番号)?$/],['madori',/^間取り?$/],['cancel',/^解約(日|予定日)$/],['out',/^退去(日|予定日|日時)$/],['meetT',/^(引渡し?|退去|退室)?立会い?(時刻|時間)$/],['meet',/^(引渡し?|退去|退室)?立会い?(日|日時|予定日|予定日時|予定)?$/],
-  ['want',/^(完成|完了|受渡|引渡)(予定|希望|期)?(日|期限)$/],['kisan',/^(次回)?(入居(予定)?日|起算日)$/]];
+  ['want',/^(完成|完了|受渡|引渡)(予定|希望|期)?(日|期限)$/],['kisan',/^(次回)?(入居(予定)?日|起算日)$/],['start',/^(着工|工事開始|施工開始|作業開始|工事着手)(予定|希望)?日$/]];
 /* 日付：2026年12月5日・2026/12/5・26/12/05・令和8年12月5日・12月5日（年が無いときは今日に近い方の年） */
 function ncDay(t){
   let s=String(t||''); try{ s=s.normalize('NFKC'); }catch(e){}
@@ -3704,7 +3730,7 @@ function ncMeta(rows0){
       if(!v)v=below(hx,hits[n+1]);
       if(!v&&!stacked)v=rs[n].v;   /* 真下に何も無ければ、離れていても右の値 */
       if(!v)return;
-      if(/^(cancel|out|meet|want|kisan)$/.test(hx.k)&&!ncDay(v))return;   /* 日付の欄は、日付が読めたときだけ（表題の「立会・工事依頼書」などを拾わない） */
+      if(/^(cancel|out|meet|want|kisan|start)$/.test(hx.k)&&!ncDay(v))return;   /* 日付の欄は、日付が読めたときだけ（表題の「立会・工事依頼書」などを拾わない） */
       if(hx.k==='meetT'&&!ncTime(v))return;
       m[hx.k]=v; }); });
   const out={};
@@ -3712,7 +3738,7 @@ function ncMeta(rows0){
   else if(m.room)out.room=m.room;
   ['addr','key','code'].forEach(k=>{ if(m[k])out[k]=m[k].replace(/\s*[_|｜]+\s*/g,' ').trim(); });   /* 写真から読んだときの、けい線のかけら（_ |）を外す */
   if(m.madori){ let s=m.madori; try{ s=s.normalize('NFKC'); }catch(e){} const x=/([1-9])\s*(SLDK|LDK|DK|K|R)/i.exec(s); if(x){ const v=+x[1]>=3?'3K以上':x[1]+x[2].toUpperCase().replace('SLDK','LDK'); if(MADORI.indexOf(v)>=0)out.madori=v; } }
-  ['cancel','out','want','kisan'].forEach(k=>{ const d=m[k]&&ncDay(m[k]); if(d)out[k]=d; });
+  ['cancel','out','want','kisan','start'].forEach(k=>{ const d=m[k]&&ncDay(m[k]); if(d)out[k]=d; });
   if(m.meet){ const d=ncDay(m.meet); if(d)out.meet=d; const t=ncTime(m.meet); if(t)out.meetT=t; }
   if(m.meetT){ const t=ncTime(m.meetT); if(t)out.meetT=t; }   /* 時刻だけの欄（「立会時刻」など）があれば、そちらを採る */
   /* 顧客：台帳に登録してある顧客の名前が、書類のどこかに書いてあれば候補（宛名の「御中」の行は見ない）。いくつもあれば全部出して人が選ぶ */
@@ -3749,7 +3775,7 @@ async function ncShowDoc(doc,view,pg,dlg){ dlg.classList.add('ncdoc'); view.hidd
   if(doc.kind==='sheet'){ pg.innerHTML=`<table class="ncsheet">${doc.raw.slice(0,80).map(r=>`<tr>${r.map(c=>`<td>${esc(c.t)}</td>`).join('')}</tr>`).join('')}</table>`; return; }
   await bulkShow(doc.file,view,pg,doc.raw); }
 /* 読み取った項目 → 案件の欄 */
-const NC_CF={prop:'prop',client:'client',addr:'addr',key:'keyInfo',madori:'madori',code:'propCode',cancel:'cancelDate',out:'outDate',meet:'meetDate',meetT:'meetTime',kisan:'kisan',want:'want'};
+const NC_CF={prop:'prop',client:'client',addr:'addr',key:'keyInfo',madori:'madori',code:'propCode',cancel:'cancelDate',out:'outDate',meet:'meetDate',meetT:'meetTime',kisan:'kisan',want:'want',start:'workStart'};
 let cpDoc=null;   /* 案件ページで、書類から入れた欄 {case, f:[欄]}。欄の左に印を出す */
 /* 案件ページ（案件情報）の「書類から読み取る」：今ある案件の空いている欄を、書類から埋める。
    今の値が空の欄は「書類の値」を最初から選ぶ。今の値と違う欄は「今のまま」を最初に選び、人が選んだときだけ書き換える */
@@ -3766,13 +3792,13 @@ function caseReadDoc(cid){
   document.body.appendChild(el);
   const g=id=>el.querySelector('#'+id);
   const curOf=k=>String(c[NC_CF[k]]||'');
-  const showV=(k,v)=>v?(/^(cancel|out|meet|kisan|want)$/.test(k)?esc(md(v)||v):esc(v)):'';
+  const showV=(k,v)=>v?(/^(cancel|out|meet|kisan|want|start)$/.test(k)?esc(md(v)||v):esc(v)):'';
   const draw=()=>{ if(!doc){ g('crBody').innerHTML=''; g('crYes').hidden=true; return; }
     const m=doc.meta;
     const nNew=rows.filter(x=>x.pick==='doc').length, nDiff=rows.filter(x=>x.pick==='cur').length;
     const inp=(x,i)=>x.k==='client'?`<select class="li" data-crv="${i}">${m.client.map(n=>`<option${n===x.v?' selected':''}>${esc(n)}</option>`).join('')}</select>`
       :x.k==='madori'?`<select class="li" data-crv="${i}">${MADORI.map(n=>`<option${n===x.v?' selected':''}>${n}</option>`).join('')}</select>`
-      :`<input type="${/^(cancel|out|meet|kisan|want)$/.test(x.k)?'date':x.k==='meetT'?'time':'text'}" class="li" data-crv="${i}" value="${esc(x.v)}">`;
+      :`<input type="${/^(cancel|out|meet|kisan|want|start)$/.test(x.k)?'date':x.k==='meetT'?'time':'text'}" class="li" data-crv="${i}" value="${esc(x.v)}">`;
     g('crBody').innerHTML=`<div class="nccand crt"><div class="nch"><b>書類から読み取った値</b>${doc.ocr?'<span class="ncocr">写真・スキャンから読んだので、読み違いに気をつける</span>':''}</div>
       ${rows.length?`<p class="note" style="margin:4px 0 6px">空いている欄 ${nNew}つ${nDiff?`・<b style="color:var(--ink,#22303A)">今の値と違う欄 ${nDiff}つ</b>（どちらにするか選ぶ）`:''}${rows.length-nNew-nDiff?`・同じ ${rows.length-nNew-nDiff}つ`:''}</p>
       <table class="crtab"><thead><tr><th>項目</th><th>今の値</th><th>書類の値</th></tr></thead><tbody>
@@ -3811,7 +3837,7 @@ function caseReadDoc(cid){
       toast(`書類から ${f.length}つの欄に入れた${nOver?`（うち ${nOver}つは今の値を書き換えた）`:''}。書類と見比べて確かめてください`,undo); return; } });
 }
 const NC_FIELDS=[['prop','物件名・号室','ncProp'],['client','顧客','ncClient'],['addr','住所','ncAddr'],['key','鍵情報','ncKey'],['madori','間取り','ncMadori'],['code','依頼元の物件コード','ncCode'],
-  ['cancel','解約日','ncCancel'],['out','退去日','ncOut'],['meet','立会日','ncMeet'],['meetT','立会の時刻','ncMeetT'],['kisan','起算日（次回入居日）','ncKisan'],['want','完了希望日','ncWant']];
+  ['cancel','解約日','ncCancel'],['out','退去日','ncOut'],['meet','立会日','ncMeet'],['meetT','立会の時刻','ncMeetT'],['kisan','起算日（次回入居日）','ncKisan'],['want','完了希望日','ncWant'],['start','施工の開始日','ncStart']];
 /* 新しい案件：入力欄に入れて「案件を作る」を押したときだけ案件ができる（空の案件が増えないように）。
    上の「書類から読み取る」に依頼書・発注書・写真・Excel を落とすか、メールの文を貼ると、読んだ値を候補として出す（欄には人が入れる） */
 function newCaseForm(){
@@ -3823,24 +3849,31 @@ function newCaseForm(){
       <div id="ncPasteBox" hidden><textarea id="ncPasteTx" rows="5" placeholder="依頼のメールの本文などを貼り付ける（物件名：○○　住所：○○ のような行を読む）"></textarea><div style="text-align:right;margin-top:4px"><button class="btn small" id="ncPasteGo">この文を読む</button></div></div></div>
     <div class="ncwrap"><div class="ncview" id="ncView" hidden><div class="bkzoom"><span class="note" id="ncVName" style="margin:0 6px 0 2px"></span><button class="btn small" data-ncz="-1">−</button><button class="btn small" data-ncz="1">＋</button><button class="btn small" id="ncRedo">別の書類</button></div><div class="bkpage" id="ncPage"></div></div>
     <div class="ncform"><div id="ncCand"></div>
-    <p class="note" style="margin:0 0 10px">＊は必ず入れる。ほかは後からでも入れられる。</p>
-    <div class="fg">
-      <div class="full" data-ncf="prop"><label class="fl">物件名・号室 ＊</label><input type="text" id="ncProp" placeholder="例：コンシェリア恵比寿 102"></div>
-      <div class="full" data-ncf="addr"><label class="fl">住所</label><input type="text" id="ncAddr" placeholder="例：東京都渋谷区恵比寿1-1-1（職人の地図に使う）"></div>
-      <div class="full" data-ncf="key"><label class="fl">鍵情報</label><input type="text" id="ncKey" placeholder="例：キーボックス 玄関ドアノブ 番号1234（発注書と、作業日が近い業者のページに出る）"></div>
-      <div data-ncf="client"><label class="fl">顧客 ＊</label><select id="ncClient">${opts(CLIENTS(),fClient!=='すべて'?fClient:'','（選ぶ）')}</select></div>
-      <div><label class="fl">案件タイプ ＊</label><select id="ncKind">${opts(KINDS,'')}</select></div>
-      <div data-ncf="madori"><label class="fl">間取り</label><select id="ncMadori"><option value="">（未設定）</option>${MADORI.map(x=>`<option>${x}</option>`).join('')}</select></div>
-      <div><label class="fl">売上（税抜）</label><input type="number" id="ncSales" step="100" value=""></div>
-      ${REPS().length?`<div><label class="fl">営業担当<small style="font-weight:400">（室内確認・立会を行った人）</small></label>${repSel('','id="ncRep"')}</div>`:''}
-      <div data-ncf="cancel"><label class="fl">解約日</label><input type="date" id="ncCancel"></div>
-      <div data-ncf="out"><label class="fl">退去日</label><input type="date" id="ncOut"></div>
-      <div data-ncf="meet"><label class="fl">立会日</label><span style="display:flex;gap:6px"><input type="date" id="ncMeet"><input type="time" id="ncMeetT" style="width:110px" title="立会の時刻"></span></div>
-      <div><label class="fl">立会の種類</label><select id="ncMeetK"><option value="">（未設定）</option>${MEETK.map(x=>`<option>${x}</option>`).join('')}</select></div>
-      <div data-ncf="code"><label class="fl">依頼元の物件コード</label><input type="text" id="ncCode" placeholder="例：001612-0204（発注書とくっつける目印）"></div>
-      <div data-ncf="kisan"><label class="fl">起算日（次回入居日）</label><input type="date" id="ncKisan"></div>
-      <div data-ncf="want"><label class="fl">完了希望日（依頼元）</label><input type="date" id="ncWant"></div>
-      <div class="full"><label class="fl">メモ</label><input type="text" id="ncMemo"></div>
+    <div class="ncmain"><p class="ncmh">必ず見る所<span>＊は必ず入れる。ほかは後からでも入れられる</span></p>
+      <div class="ncr2" data-ncf="prop"><label class="fl">物件名・号室 ＊</label><input type="text" id="ncProp" placeholder="例：コンシェリア恵比寿 102"></div>
+      <div class="ncr2" data-ncf="client"><label class="fl">顧客 ＊</label><select id="ncClient">${opts(CLIENTS(),fClient!=='すべて'?fClient:'','（選ぶ）')}</select></div>
+      <div class="ncr2"><label class="fl">案件タイプ ＊</label><select id="ncKind">${opts(KINDS,'')}</select></div>
+      ${REPS().length?`<div class="ncr2"><label class="fl" title="室内確認・立会を行った人">営業担当${repReq()?' ＊':''}</label>${repSel('','id="ncRep"')}</div>`:''}
+      <div class="ncr2" data-ncf="start"><label class="fl" title="工事に入る予定の日。工程を組むときの目安">施工の開始日</label><input type="date" id="ncStart"></div>
+      <div class="ncr2" data-ncf="want"><label class="fl">完了希望日（依頼元）</label><input type="date" id="ncWant"></div>
+    </div>
+    <div class="nctabs" id="ncTabs"><button type="button" class="on" data-nctab="date">日付<em></em></button><button type="button" data-nctab="site">現場（住所・鍵）<em></em></button><button type="button" data-nctab="etc">そのほか<em></em></button></div>
+    <div class="ncpane" data-ncpane="date">
+      <div class="ncr2" data-ncf="cancel"><label class="fl">解約日</label><input type="date" id="ncCancel"></div>
+      <div class="ncr2" data-ncf="out"><label class="fl">退去日</label><input type="date" id="ncOut"></div>
+      <div class="ncr2" data-ncf="meet"><label class="fl">立会日</label><span style="display:grid;grid-template-columns:1fr 120px;gap:6px"><input type="date" id="ncMeet"><input type="time" id="ncMeetT" title="立会の時刻"></span></div>
+      <div class="ncr2"><label class="fl">立会の種類</label><select id="ncMeetK"><option value="">（未設定）</option>${MEETK.map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <div class="ncr2" data-ncf="kisan"><label class="fl">起算日（次回入居日）</label><input type="date" id="ncKisan"></div>
+    </div>
+    <div class="ncpane" data-ncpane="site" hidden>
+      <div class="ncr2" data-ncf="addr"><label class="fl">住所</label><input type="text" id="ncAddr" placeholder="例：東京都渋谷区恵比寿1-1-1（職人の地図に使う）"></div>
+      <div class="ncr2" data-ncf="key"><label class="fl">鍵情報</label><input type="text" id="ncKey" placeholder="例：キーボックス 玄関 番号1234（発注書と業者のページに出る）"></div>
+      <div class="ncr2" data-ncf="madori"><label class="fl">間取り</label><select id="ncMadori"><option value="">（未設定）</option>${MADORI.map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <div class="ncr2" data-ncf="code"><label class="fl">依頼元の物件コード</label><input type="text" id="ncCode" placeholder="例：001612-0204（発注書とくっつける目印）"></div>
+    </div>
+    <div class="ncpane" data-ncpane="etc" hidden>
+      <div class="ncr2"><label class="fl">売上（税抜）</label><input type="number" id="ncSales" step="100" value="" placeholder="見積・発注のタブで入れてもよい"></div>
+      <div class="ncr2"><label class="fl">メモ</label><input type="text" id="ncMemo"></div>
     </div>
     <div id="ncWarn"></div><div id="ncLinesBox"></div>
     <p class="note" id="ncErr" style="color:var(--warn);margin:8px 0 0"></p></div></div>
@@ -3849,11 +3882,17 @@ function newCaseForm(){
   const g=id=>el.querySelector('#'+id);
   g('ncKind').insertAdjacentHTML('afterbegin','<option value="" selected>（選ぶ）</option>'); g('ncKind').value='';
   g('ncProp').focus();
+  /* 下のタブ：入っている欄の数をタブに出す（書類から入れた欄があるタブは薄い緑） */
+  const tabN=()=>{ el.querySelectorAll('[data-ncpane]').forEach(pn=>{ const b=el.querySelector(`[data-nctab="${pn.dataset.ncpane}"]`); if(!b)return;
+    const n=[...pn.querySelectorAll('input,select')].filter(x=>String(x.value||'').trim()).length; b.querySelector('em').textContent=n||''; b.classList.toggle('doc',!!pn.querySelector('.fromdoc')); }); };
+  el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-nctab]'); if(!b)return;
+    el.querySelectorAll('[data-nctab]').forEach(x=>x.classList.toggle('on',x===b)); el.querySelectorAll('[data-ncpane]').forEach(x=>{ x.hidden=x.dataset.ncpane!==b.dataset.nctab; }); });
+  el.addEventListener('input',tabN); el.addEventListener('change',tabN);
   g('askNo').onclick=()=>el.remove();
   /* 同じ物件が、台帳の進行中の案件や、届いた依頼に、もうあるか（物件コード → 物件名の順に見る） */
   const warn=()=>{ const prop=g('ncProp').value.trim(), code=g('ncCode').value.trim(), cl=g('ncClient').value, out=[];
     if(prop||code){ const d=bulkDup({code,prop},cl); if(d)out.push(`<div class="ncw"><b>台帳に同じ物件の進行中の案件がある</b>（${d.why}）：${esc(d.c.prop)}（${esc(d.c.client||'')}・${esc(d.c.st||'')}）<button class="btn small" data-ncopen="${esc(d.c.id)}">その案件を開く</button></div>`);
-      const k=lkey(prop), ib=pendingInbox().find(r=>(code&&String(r.propCode||'').trim()===code)||(k&&lkey(inboxProp(r))===k));
+      const k=lkey(prop), ib=inboxOff()?null:pendingInbox().find(r=>(code&&String(r.propCode||'').trim()===code)||(k&&lkey(inboxProp(r))===k));
       if(ib)out.push(`<div class="ncw"><b>届いた依頼に同じ物件がある</b>：${esc(inboxProp(ib))}（${esc(ib.client||'')}）。${inboxWait(ib)?'発注メールが届いているもの。':'依頼元の発注書が届いている。'}そちらから入れると、発注書の金額が受注金額になる。<button class="btn small" id="ncInbox">届いた依頼を開く</button></div>`); }
     g('ncWarn').innerHTML=out.join(''); };
   /* 読み取った候補：欄が空のものだけ、最初からチェック */
@@ -3864,7 +3903,7 @@ function newCaseForm(){
     doc.rows=fs.map(f=>({f,v:f[0]==='client'?m.client[0]:m[f[0]],on:!cur(f)}));
     g('ncCand').innerHTML=`<div class="nccand"><div class="nch"><b>書類から読み取った候補</b>${doc.ocr?'<span class="ncocr">写真・スキャンから読んだので、読み違いに気をつける</span>':''}</div>
       ${doc.rows.length?doc.rows.map((x,i)=>`<label class="ncr"><input type="checkbox" data-nci="${i}" ${x.on?'checked':''}><span class="ncl">${x.f[1]}</span>${x.f[0]==='client'?`<select class="li" data-ncv="${i}">${m.client.map(n=>`<option${n===x.v?' selected':''}>${esc(n)}</option>`).join('')}</select>`
-        :`<input type="${/^(cancel|out|meet|kisan|want)$/.test(x.f[0])?'date':x.f[0]==='meetT'?'time':'text'}" class="li" data-ncv="${i}" value="${esc(x.v)}">`}<small>${cur(x.f)?'今の欄：'+esc(cur(x.f)):'今は空'}</small></label>`).join('')
+        :`<input type="${/^(cancel|out|meet|kisan|want|start)$/.test(x.f[0])?'date':x.f[0]==='meetT'?'time':'text'}" class="li" data-ncv="${i}" value="${esc(x.v)}">`}<small>${cur(x.f)?'今の欄：'+esc(cur(x.f)):'今は空'}</small></label>`).join('')
         :'<p class="note" style="margin:4px 0 0;color:var(--warn)">案件の情報（物件名・住所・日付など）を見つけられなかった。左の書類を見ながら、下の欄に入れてください。</p>'}
       ${doc.rows.length?`<div class="ncbar"><span class="note" style="margin:0">案件タイプ・営業担当は読まない（選んでください）</span><span class="grow"></span><button class="btn small" id="ncFill">チェックしたものを欄に入れる</button></div>`:''}</div>`; };
   const drawLines=()=>{ const ls=doc&&doc.lines||[]; g('ncLinesBox').innerHTML=ls.length?`<label class="nclines"><input type="checkbox" id="ncLines"> 案件を作ったあと、この書類の明細（${ls.length}行・${yen(ls.reduce((a,l)=>a+Math.round((+l.qty||0)*(+l.price||0)),0))} 税抜）も取り込む<small>読み取りの確認の画面に進む。受注金額は「受注を確定する」で決める</small></label>`:''; };
@@ -3887,17 +3926,17 @@ function newCaseForm(){
     if(t.dataset&&t.dataset.ncz){ bkZoom(g('ncPage'),+t.dataset.ncz); return; }
     if(t.id==='ncFill'){ let n=0; doc.rows.forEach(x=>{ if(!x.on||!x.v)return; const f=g(x.f[2]); if(!f)return;
         if(f.tagName==='SELECT'&&![...f.options].some(o=>o.value===x.v))return; f.value=x.v; n++; const w=f.closest('[data-ncf]'); if(w)w.classList.add('fromdoc'); });
-      if(n)doc.filled=n; drawCand(); warn(); toast(n?`${n}項目を欄に入れた。書類と見比べて確かめてください`:'入れるものが無い（チェックを入れてください）'); return; }
+      if(n)doc.filled=n; drawCand(); warn(); tabN(); toast(n?`${n}項目を欄に入れた。書類と見比べて確かめてください`:'入れるものが無い（チェックを入れてください）'); return; }
     if(t.id==='ncAgain'){ doc.filled=0; drawCand(); return; }
     if(t.dataset&&t.dataset.ncopen){ const id=t.dataset.ncopen; el.remove(); selCase=id; render(); return; }
     if(t.id==='ncInbox'){ el.remove(); importInbox(); return; } });
   g('askYes').onclick=()=>{
     const prop=g('ncProp').value.trim(), client=g('ncClient').value, kind=g('ncKind').value;
-    const miss=[!prop&&'物件名・号室',!client&&'顧客',!kind&&'案件タイプ'].filter(Boolean);
+    const miss=[!prop&&'物件名・号室',!client&&'顧客',!kind&&'案件タイプ',repReq()&&g('ncRep')&&!g('ncRep').value&&'営業担当'].filter(Boolean);
     if(miss.length){ g('ncErr').textContent=miss.join('・')+' を入れてください'; return; }
     snap(); DB.seq++; const id='N'+DB.seq+DEV;
     DB.cases.unshift({id,client,prop,kind,addr:g('ncAddr').value.trim(),madori:g('ncMadori').value,
-      kisan:g('ncKisan').value,want:g('ncWant').value,memo:g('ncMemo').value.trim(),keyInfo:g('ncKey').value.trim(),
+      kisan:g('ncKisan').value,want:g('ncWant').value,workStart:g('ncStart').value,memo:g('ncMemo').value.trim(),keyInfo:g('ncKey').value.trim(),
       cancelDate:g('ncCancel').value,outDate:g('ncOut').value,meetDate:g('ncMeet').value,meetTime:g('ncMeetT').value,meetKind:g('ncMeetK').value,propCode:g('ncCode').value.trim(),rep:g('ncRep')?g('ncRep').value:'',mgr:'',
       st:STATUS[0]||'受付',live:true,ord:'未',sales:+g('ncSales').value||0,add:0,
       bill:fMonth!=='すべて'&&fMonth!=='未設定'?fMonth+'-01':'',done:'',plan:'',report:'',photo:'未'});
@@ -5392,7 +5431,7 @@ function askPricePick(lid){
     if(!price){const v=prompt(`「${p.name}」の単価がまだ無い。単価を入れる（単価表にも保存）`,''); if(v===null)return; price=+String(v).replace(/[,¥￥円\s]/g,''); if(!(price>0))return;}
     snap('pick');
     if(!p.price)p.price=price;
-    l.price=price; if(!l.unit&&p.unit)l.unit=p.unit;
+    setCostPrice(l,price,oMode==='見積'); if(!l.unit&&p.unit)l.unit=p.unit;
     const gotSell=!(+l.sell)&&+p.sell>0; if(gotSell)l.sell=+p.sell;   /* 販売が空のときだけ、販売単価も入れる */
     if(p.who&&!l.who){l.who=p.who; if(!l.kind){const vd=vendorOf(p.who); if(vd&&vd.defKind)l.kind=vd.defKind;}}
     if(p.kind&&!l.kind)l.kind=p.kind;
@@ -5454,52 +5493,125 @@ function lineWho(l){
   const sel=g&&g.querySelector('.gwho'); if(sel&&sel.value)return sel.value;
   const ps=DB.procs.filter(p=>p.case===l.case&&p.kind===l.kind&&p.who&&!p.order); return ps.length===1?ps[0].who:'';
 }
-function priceCands(l){
-  const c=DB.cases.find(x=>x.id===l.case)||{}, who=lineWho(l), u=costUnit(l), out=[];
-  const p=findPrice(l.name,who,u,c.client||''); if(p&&+p.price>0)out.push({tag:'単価表',t:p.name+(p.who?'／'+p.who:''),price:+p.price,reg:0});
-  const hs=priceHist(l.name), inTbl=(w,pr)=>DB.prices.some(x=>priceKey(x.name)===priceKey(l.name)&&(x.who||'')===w&&+x.price===pr);
-  hs.filter(h=>h.who===who).concat(hs.filter(h=>h.who!==who).slice(0,3)).forEach(h=>out.push({tag:'前回',mine:h.who===who,t:h.who,sub:`${md(h.date)} ${h.prop}`.trim()+(h.unit!==u?`　単位 ${h.unit}`:''),price:h.price,who:h.who,unit:h.unit,reg:inTbl(h.who,h.price)?0:1}));
-  if(hasBud(l)&&budP(l)>0)out.push({tag:'予算',t:'実行予算と同じ',price:budP(l),reg:0});
-  return out;
-}
 let psug=null, psugSkip='';
-function priceSugHide(){ if(psug){ psug.el.remove(); psug=null; } }
+/* 名称の近さ：同じ（別名込み）＝100、片方がもう片方を含む＝90、2文字ずつの共通の割合で 0〜60 */
+function nameNear(k,ks){
+  if(!k)return 1; let best=0; const grams=[]; for(let i=0;i+2<=k.length;i++)grams.push(k.slice(i,i+2));
+  ks.forEach(pk=>{ if(!pk)return; if(pk===k){best=100;return;} if(pk.length>=2&&(pk.indexOf(k)>=0||k.indexOf(pk)>=0)){best=Math.max(best,90);return;}
+    if(grams.length){ const n=grams.filter(g=>pk.indexOf(g)>=0).length/grams.length; if(n>=.5)best=Math.max(best,Math.round(n*60)); } });
+  return best;
+}
+/* 弊社の発注の履歴：業者に出した発注書（下書きは数えない）の明細から、名称が同じ・近い行を新しい順に */
+function priceHistAll(q,excl){
+  const k=priceKey(q); if(!k)return [];
+  const om={}; (DB.orders||[]).forEach(o=>{ om[o.id]=o; }); const cm={}; DB.cases.forEach(c=>{ cm[c.id]=c; });
+  const out=[];
+  (DB.lines||[]).forEach(l=>{ if(!l.order||l.id===excl||!(+l.price>0))return; const o=om[l.order]; if(!o||o.st==='下書き'||!o.who)return;
+    const lk=priceKey(l.name), s=nameNear(k,[lk]); if(s<30)return;
+    out.push({who:o.who,price:+l.price,unit:costUnit(l),qty:costQty(l),date:String(o.start||o.sent||''),prop:(cm[l.case]||{}).prop||'',name:l.name||'',near:lk!==k,s}); });
+  return out.sort((a,b)=>((b.s>=90)-(a.s>=90))||b.date.localeCompare(a.date)).slice(0,40);
+}
+function priceTblFor(q,cl){
+  const k=priceKey(q); if(!k)return [];
+  return DB.prices.map(p=>[p,nameNear(k,priceKeys(p))]).filter(x=>x[1]>=30&&+x[0].price>0)
+    .sort((a,b)=>(b[1]-a[1])||((b[0].client===cl)-(a[0].client===cl))||((!b[0].client)-(!a[0].client))||String(a[0].name).localeCompare(String(b[0].name),'ja'))
+    .map(x=>x[0]).slice(0,40);
+}
+function priceSugHide(){ if(psug){ psug.el.remove(); psug=null; } document.querySelectorAll('.x.pk2.on').forEach(b=>b.classList.remove('on')); }
 function priceSugShow(inp){
   priceSugHide(); const tr=inp.closest('tr[data-l]'), l=tr&&DB.lines.find(x=>x.id===tr.dataset.l); if(!l||l.order)return;
-  const cs=priceCands(l); if(!cs.length)return;
-  const el=document.createElement('div'); el.className='psug'; const r=inp.getBoundingClientRect();
-  el.innerHTML=cs.map((x,i)=>`<div class="pi" data-pi="${i}"><span class="k${x.tag==='単価表'||x.mine?' a':''}">${x.tag}</span><span class="t">${esc(x.t)}${x.sub?` <small>${esc(x.sub)}</small>`:''}</span><b>${yen(x.price)}</b>${x.reg?`<button type="button" class="pr" data-preg="${i}" title="この単価を、設定の単価表に登録する（${esc(x.who)}の単価として）。次からは「単価表」として先に出る">単価表に登録</button>`:''}</div>`).join('')
-    +'<div class="ph">押すと入る（↓↑で選んで Enter でも）。手で打ってもよい</div>';
+  const c=DB.cases.find(x=>x.id===l.case)||{}, who=lineWho(l);
+  const el=document.createElement('div'); el.className='psug';
+  el.innerHTML=`<div class="phd"><span>名称で探す</span><input type="text" class="pq" autocomplete="off" value="${esc(l.name||'')}"></div>
+    <div class="ptb"><button type="button" class="tb" data-ptab="h">弊社の発注の履歴<i></i></button><button type="button" class="tb" data-ptab="t">単価表<i></i></button><span class="sp"></span>
+      ${who?`<label class="pme"><input type="checkbox" class="pmine"> ${esc(who)} だけ</label>`:''}</div>
+    <div class="plist"></div>
+    <div class="pft">${!inp.closest('table.ln.m-見積')&&hasBud(l)&&budP(l)>0?`<button type="button" class="pbud" data-pbud="1">実行予算と同じ ${yen(budP(l))}</button>`:''}<button type="button" class="pold" data-pold="1" title="単価表の窓を開く（別名の登録・新しく登録もできる）">単価表を開く</button><span class="sp"></span><span class="ph">押すと入る・↑↓ と Enter・←→ で切り替え・Esc で閉じる</span></div>`;
   document.body.appendChild(el);
-  const w=Math.min(460,window.innerWidth-16); el.style.width=w+'px'; el.style.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';
-  const h=el.offsetHeight; el.style.top=(r.bottom+h+6>window.innerHeight?Math.max(4,r.top-h-4):r.bottom+4)+'px';
-  psug={el,inp,l,cs,i:-1};
-  el.addEventListener('mousedown',e=>{ e.preventDefault(); const g=e.target.closest('[data-preg]'), it=e.target.closest('[data-pi]');
-    if(g){ priceSugReg(+g.dataset.preg); return; } if(it)priceSugPick(+it.dataset.pi); });
+  psug={el,inp,l,who,cl:c.client||'',tab:'h',i:-1,rows:[],est:!!inp.closest('table.ln.m-見積')};
+  const b=inp.parentElement&&inp.parentElement.querySelector('.x.pk2'); if(b)b.classList.add('on');
+  priceSugDraw(true); priceSugPlace(true);
+  el.addEventListener('mousedown',e=>{ if(e.target.closest('.pq')||e.target.closest('.pme'))return; e.preventDefault();
+    const t=e.target.closest('[data-ptab]'); if(t){ psug.tab=t.dataset.ptab; psug.i=-1; priceSugDraw(); return; }
+    if(e.target.closest('[data-pbud]')){ priceSugSet(budP(psug.l),'実行予算と同じ額'); return; }
+    if(e.target.closest('[data-pold]')){ const id=psug.l.id; priceSugHide(); askPricePick(id); return; }
+    const g=e.target.closest('[data-preg]'); if(g){ priceSugReg(+g.dataset.preg); return; }
+    const it=e.target.closest('[data-pi]'); if(it)priceSugPick(+it.dataset.pi); });
+  el.querySelector('.pq').addEventListener('input',()=>{ psug.i=-1; priceSugDraw(true); });
+  const m=el.querySelector('.pmine'); if(m)m.addEventListener('change',()=>{ psug.i=-1; priceSugDraw(); });
 }
+/* 窓の置き場所：欄のすぐ下（入らなければ上）。スクロールしても欄についていく。上か下かは開いたときに決めて、スクロール中は変えない */
+function priceSugPlace(first){
+  if(!psug)return; const {el,inp}=psug, r=inp.getBoundingClientRect();
+  if(!inp.isConnected||r.bottom<0||r.top>window.innerHeight){ priceSugHide(); return; }   /* 欄が画面の外に出たら閉じる */
+  const w=Math.min(640,window.innerWidth-16); el.style.width=w+'px'; el.style.left=Math.max(8,Math.min(r.right+26-w,window.innerWidth-w-8))+'px';
+  const h=el.offsetHeight; if(first)psug.up=r.bottom+h+6>window.innerHeight&&r.top-h-4>=4;
+  el.style.top=(psug.up?r.top-h-4:r.bottom+4)+'px';
+}
+function priceSugDraw(pickTab){
+  if(!psug)return; const {el,l,who,cl}=psug, q=el.querySelector('.pq').value, u=costUnit(l), mine=!!(el.querySelector('.pmine')||{}).checked;
+  let hs=priceHistAll(q,l.id); const nh=hs.length; if(mine)hs=hs.filter(h=>h.who===who); else if(who)hs=hs.filter(h=>h.who===who).concat(hs.filter(h=>h.who!==who));
+  const ts=priceTblFor(q,cl);
+  if(pickTab)psug.tab=nh||!ts.length?'h':'t';
+  const tb=el.querySelectorAll('.ptb .tb'); tb[0].classList.toggle('on',psug.tab==='h'); tb[1].classList.toggle('on',psug.tab==='t');
+  tb[0].querySelector('i').textContent=nh; tb[1].querySelector('i').textContent=ts.length;
+  const pm=el.querySelector('.pme'); if(pm)pm.style.visibility=psug.tab==='h'?'':'hidden';
+  const inTbl=h=>DB.prices.some(x=>priceKey(x.name)===priceKey(h.name)&&(x.who||'')===h.who&&+x.price===h.price);
+  let html='';
+  if(psug.tab==='h'){
+    psug.rows=hs.map(h=>({tag:'前回',t:h.who,price:h.price,who:h.who,unit:h.unit,name:h.name,reg:inTbl(h)?0:1}));
+    html=hs.map((h,i)=>`<div class="pi rw" data-pi="${i}"><span class="d">${md(h.date)}</span><span class="w">${esc(h.who)}${h.who===who?'<em class="mine">この業者</em>':''}</span>`
+      +`<span class="p"><small>${esc(h.prop)}</small>${h.near?`<em class="near" title="名称：${esc(h.name)}">${esc(h.name)}</em>`:''}</span>`
+      +`<span class="q${h.unit!==u?' du':''}"${h.unit!==u?` title="この行の単位は ${esc(u)}"`:''}>${+h.qty||''}${esc(h.unit)}</span><b>${yen(h.price)}</b>`
+      +`<span class="g">${psug.rows[i].reg?`<button type="button" class="pr" data-preg="${i}" title="この単価を、設定の単価表に登録する（${esc(h.who)}の単価として）。次からは単価表のタブにも出る">単価表に登録</button>`:''}</span></div>`).join('')
+      ||`<div class="pnone">${mine?esc(who)+'に':''}この名称で発注した履歴はまだ無い</div>`;
+  }else{
+    psug.rows=ts.map(p=>({tag:'単価表',t:p.name+(p.who?'／'+p.who:''),price:+p.price,unit:p.unit,reg:0}));
+    html=ts.map((p,i)=>`<div class="pi rw t" data-pi="${i}"><span class="d">${esc(p.client||'共通')}</span><span class="w">${esc(p.name)}</span><span class="q${(p.unit||'式')!==u?' du':''}">${esc(p.unit||'式')}</span>`
+      +`<span class="p"><small>${p.sell?'販売 '+yen(p.sell):''}</small></span><b>${yen(p.price)}</b><span class="g"><small>${esc(p.who||'')}</small></span></div>`).join('')
+      ||`<div class="pnone">この名称に合う単価は、単価表に無い</div>`;
+  }
+  el.querySelector('.plist').innerHTML=html;
+  if(psug.up)priceSugPlace();   /* 上に出している窓は、高さが変わったら置き直す */
+}
+function priceSugMove(d){ if(!psug||!psug.rows.length)return; const n=psug.rows.length; psug.i=psug.i<0?(d>0?0:n-1):((psug.i+d)%n+n)%n;
+  psug.el.querySelectorAll('.pi').forEach((x,j)=>x.classList.toggle('on',j===psug.i)); const on=psug.el.querySelector('.pi.on'); if(on)on.scrollIntoView({block:'nearest'}); }
+/* 原価の単価を入れる。見積のタブは予定原価（実行予算）：入力欄で打ったときと同じ動き */
+function setCostPrice(l,v,est){
+  if(est&&hasBud(l)){ if(!l.order&&(+l.price||0)===budP(l))l.price=v; l.budget=v; return; }
+  if(!est&&!hasBud(l)&&(+l.price||0)>0)l.budget=+l.price;   /* 発注のタブ：実行予算として残す */
+  l.price=v;
+}
+function priceSugSet(v,msg){ if(!psug)return; const {l,est}=psug; priceSugHide(); snap('line:'+l.id+':price'); setCostPrice(l,v,est); psugSkip=l.id; save(); render(); toast(`${msg} ${yen(v)} を${est?'予定原価に':''}入れた`,undo); }
 function priceSugPick(i){
-  if(!psug)return; const {l,cs}=psug, x=cs[i]; if(!x)return; priceSugHide();
-  snap('line:'+l.id+':price'); l.price=x.price; psugSkip=l.id; save(); render();
-  toast(`${x.tag==='前回'?`前回の単価（${x.t}）`:x.tag==='単価表'?'単価表の単価':'実行予算と同じ額'} ${yen(x.price)} を入れた`,undo);
+  if(!psug)return; const x=psug.rows[i]; if(!x)return;
+  priceSugSet(x.price,x.tag==='前回'?`前回の単価（${x.t}）`:'単価表の単価');
 }
 function priceSugReg(i){
-  if(!psug)return; const {l,cs}=psug, x=cs[i]; if(!x||!l.name)return; priceSugHide();
+  if(!psug)return; const psug0=psug, {l}=psug, x=psug.rows[i]; if(!x||!l.name)return; priceSugHide();
   snap('pick'); DB.prseq++;
   DB.prices.push({id:'PR'+DB.prseq+DEV,name:l.name.trim(),kind:l.kind||guessKind(l.name),unit:x.unit||costUnit(l),price:x.price,who:x.who||'',client:'',memo:''});
-  l.price=x.price; psugSkip=l.id; save(); render(); toast(`単価表に登録して ${yen(x.price)} を入れた（${x.who||'共通'}）`,undo);
+  setCostPrice(l,x.price,psug0.est); psugSkip=l.id; save(); render(); toast(`単価表に登録して ${yen(x.price)} を入れた（${x.who||'共通'}）`,undo);
 }
-document.addEventListener('focusin',e=>{ const t=e.target; if(!(t&&t.matches&&t.matches('table.ln.m-発注 tr[data-l] input[data-lf="price"]'))){ priceSugHide(); return; }
-  const id=t.closest('tr').dataset.l; if(psugSkip===id){ psugSkip=''; return; } psugSkip=''; if(+t.value>0)return;   /* 金額が入っている行では出さない（実行予算どおりの行が多いので）。出したいときは ↓ キー */
-  priceSugShow(t); });
-document.addEventListener('focusout',e=>{ if(psug&&e.target===psug.inp)setTimeout(()=>{ if(psug&&document.activeElement!==psug.inp)priceSugHide(); },120); });
+const PSUG_IN='table.ln.m-発注 tr[data-l] input[data-lf="price"],table.ln.m-見積 tr[data-l] input[data-lf="price"]';
+document.addEventListener('focusin',e=>{ const t=e.target; if(psug&&psug.el.contains(t))return;
+  if(!(t&&t.matches&&t.matches(PSUG_IN))){ priceSugHide(); return; }
+  const id=t.closest('tr').dataset.l; if(psugSkip===id){ psugSkip=''; return; } psugSkip='';
+  if(!psug||psug.inp!==t)priceSugShow(t); });   /* 単価の欄に入るたびに出す。数字を打ち始めると消える */
+document.addEventListener('focusout',()=>{ if(psug)setTimeout(()=>{ if(psug&&document.activeElement!==psug.inp&&!psug.el.contains(document.activeElement))priceSugHide(); },120); });
 document.addEventListener('input',e=>{ if(psug&&e.target===psug.inp)priceSugHide(); });
-document.addEventListener('scroll',()=>priceSugHide(),true);
-document.addEventListener('keydown',e=>{ if(!psug&&e.key==='ArrowDown'&&e.target&&e.target.matches&&e.target.matches('table.ln.m-発注 tr[data-l] input[data-lf="price"]')){ priceSugShow(e.target); if(psug)e.preventDefault(); return; }
-  if(!psug||e.target!==psug.inp)return;
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); const n=psug.cs.length; psug.i=((psug.i+(e.key==='ArrowDown'?1:-1))%n+n)%n;
-    psug.el.querySelectorAll('.pi').forEach((d,j)=>d.classList.toggle('on',j===psug.i)); }
+document.addEventListener('scroll',e=>{ if(!psug||psug.el.contains(e.target))return; priceSugPlace(); },true);
+window.addEventListener('resize',()=>priceSugPlace());
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-pick2]'); if(!b)return;
+  const inp=b.parentElement.querySelector('input[data-lf="price"]'); if(!inp)return;
+  if(psug&&psug.inp===inp){ priceSugHide(); return; } psugSkip=''; if(document.activeElement===inp)priceSugShow(inp); else inp.focus(); });
+document.addEventListener('keydown',e=>{ const t=e.target;
+  if(!psug&&e.key==='ArrowDown'&&t&&t.matches&&t.matches(PSUG_IN)){ priceSugShow(t); if(psug)e.preventDefault(); return; }
+  if(!psug||!(t===psug.inp||psug.el.contains(t)))return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); priceSugMove(e.key==='ArrowDown'?1:-1); }
+  else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&t===psug.inp){ e.preventDefault(); psug.tab=psug.tab==='h'?'t':'h'; psug.i=-1; priceSugDraw(); }
   else if(e.key==='Enter'&&psug.i>=0){ e.preventDefault(); e.stopPropagation(); priceSugPick(psug.i); }
-  else if(e.key==='Escape')priceSugHide(); },true);
+  else if(e.key==='Escape'){ const inp=psug.inp; priceSugHide(); if(t!==inp)inp.focus(); } },true);
 /* 職種の見出しの「単価を入れる」：実際原価が空の行に、単価表 → その業者の前回の単価（名称・単位が同じ行だけ）をまとめて入れる */
 function groupPrices(cid,kind,who){
   const c=DB.cases.find(x=>x.id===cid)||{}, rows=linesOf(cid).filter(l=>!l.order&&(l.kind||'')===kind&&+l.qty>0&&!(+l.price));
@@ -5831,7 +5943,7 @@ function vRenameAsk(v){
 /* ================= 請求 ================= */
 /* ================= 顧客 =================
    一覧 → 顧客のページ（基本情報・取引条件／案件／請求・入金／発注書の備考テンプレート） */
-const KLTABS=['基本情報','案件','請求・入金','発注書の備考'];
+const KLTABS=['基本情報','案件','請求・入金','発注書の備考','ファイル'];
 const klTerm=nm=>{ const t=termOf(nm); return `${isEom(t)?'月末':t.close+'日'}締め・${(t.payM!==''&&t.payM!=null)?(['当月','翌月','翌々月','3か月後'][+t.payM]||t.payM+'か月後')+((+t.payD||31)>=28?'末':t.payD+'日')+'入金':'サイト'+(t.site||30)+'日'}`; };
 const klOpen=nm=>DB.cases.filter(c=>c.client===nm&&c.live!==false&&!c.done);
 const klUnpaid=nm=>liveBills().filter(b=>b.client===nm&&b.st!=='入金済');
@@ -5954,6 +6066,8 @@ function vClientPage(c){
           <td style="font-size:12.5px;color:var(--sub)">${b?esc(b.no):'—'}</td><td>${md(b?b.due:dueOf(nm,m))}</td><td><span class="vst ${st[0]}"><i></i>${st[1]}</span></td><td class="r">${b&&b.st==='入金済'?yen(b.paidAmt):'—'}</td></tr>`; }).join('')}</tbody></table></div>`
         :'<p class="note" style="margin:0">請求する案件はまだ無い。</p>'}
       <p class="note" style="margin:8px 0 0">請求書を作る・入金済みにするのは「請求」メニューで行う。</p></div>`;
+  } else if(klTab==='ファイル'){
+    body=clientFilePanel(c);
   } else {
     body=`<div class="bar" style="margin:0 0 10px"><h3 class="cph" style="margin:0">発注書の備考テンプレート</h3><span class="note" style="margin:0">この顧客の現場で、協力業者に必ず伝えたい完了の仕様や施工の決まり</span><span class="grow"></span><button class="btn small primary" id="klTplAdd">＋ テンプレートを足す</button></div>
       ${tp.map((x,i)=>`<div class="tpl" data-tpli="${i}"><h5>${esc(x.title)}<span class="cl" style="background:${x.kind?kcol(x.kind):'#E4ECF7'};font-size:12.5px" title="この工事の発注書を作るときに、ボタンで出る">${esc(x.kind||'すべての工事')}</span>${x.always?'<span class="st" title="その工事の発注書を作ると、最初から備考に入る">いつも入れる</span>':''}<span class="grow"></span><button class="btn small" data-tplmv="${i}|-1" title="上へ"${i===0?' disabled':''}>↑</button><button class="btn small" data-tplmv="${i}|1" title="下へ"${i===tp.length-1?' disabled':''}>↓</button><button class="btn small" data-tpled="${i}">直す</button><button class="x" data-tpldel="${i}" title="このテンプレートを消す">×</button></h5><pre>${esc(x.body)}</pre></div>`).join('')
@@ -6335,7 +6449,7 @@ function vCase(){
         ${F('メモ（発注内容）',T('memo'),1)}</div></div>
       <div class="card"><h3 class="cph">日付とお金</h3><div class="fg cpform">
         ${F('解約日',D('cancelDate'))}${F('退去日',D('outDate'))}${F('立会日',`<span style="display:flex;gap:6px">${D('meetDate')}<input type="time" data-cf="meetTime" value="${esc(c.meetTime||'')}" style="width:104px" title="立会の時刻"></span>`)}${F('立会の種類',`<select data-cf="meetKind"><option value="">（未設定）</option>${MEETK.map(x=>`<option${x===c.meetKind?' selected':''}>${x}</option>`).join('')}${c.meetKind&&MEETK.indexOf(c.meetKind)<0?`<option selected>${esc(c.meetKind)}</option>`:''}</select>`)}
-        ${F('起算日（次回入居日）',D('kisan'))}${F('完了希望日（依頼元）',D('want'))}${F('完了予定日（弊社）'+(c.planManual?' 手入力':' 工程の最終日から自動'),D('plan'))}${F('完了日',D('done'))}
+        ${F('起算日（次回入居日）',D('kisan'))}${F('施工の開始日',D('workStart'))}${F('完了希望日（依頼元）',D('want'))}${F('完了予定日（弊社）'+(c.planManual?' 手入力':' 工程の最終日から自動'),D('plan'))}${F('完了日',D('done'))}
         ${F('売上（税抜）',`<input type="number" data-cf="sales" value="${c.sales||0}" step="100">`)}${F('追加受注（税抜）',`<input type="number" data-cf="add" value="${c.add||0}" step="100">`)}
         ${F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`)}${F('報告日',D('report'))}</div>
         <p class="note" style="margin:10px 0 0">案件の番号 ${esc(c.id)}${c.caseNo||c.recv?'　受注受付 '+esc(c.caseNo||c.recv):''}　変えた瞬間に保存される。</p></div>
@@ -6496,6 +6610,69 @@ function loadCaseFiles(cid,force){
   sb.rpc('case_files',{p_case:cid}).then(({data,error})=>{ CASEFL[cid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='case'&&cpCase===cid&&cpTab==='ファイル')renderIdle(); });
   return h&&h.rows;
 }
+/* 顧客（管理会社）ごとの共通ファイル：顧客のページの「ファイル」のタブ。フォルダは案件のファイルと同じ一覧（設定 → ファイル・写真）、
+   業者・職人に見えるかどうかもフォルダで決まる。見えるフォルダのものは、その顧客の全部の案件で業者ページの案件の詳細に出る */
+const CLFL={};
+function loadClientFiles(kid,force){
+  const h=CLFL[kid]; if(!sb||!kid||(!force&&h&&(h.busy||Date.now()-h.at<60000)))return h&&h.rows;
+  CLFL[kid]={at:Date.now(),busy:true,rows:h&&h.rows};
+  sb.rpc('client_files_list',{p_client:kid}).then(({data,error})=>{ CLFL[kid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='client'&&klId===kid&&klTab==='ファイル')renderIdle(); });
+  return h&&h.rows;
+}
+const CCFL={};   /* 案件のファイルのタブに並べる、その案件の顧客の共通ファイル */
+function loadCaseClientFiles(cid,force){
+  const h=CCFL[cid]; if(!sb||(!force&&h&&(h.busy||Date.now()-h.at<60000)))return h&&h.rows;
+  CCFL[cid]={at:Date.now(),busy:true,rows:h&&h.rows};
+  sb.rpc('case_client_files',{p_case:cid}).then(({data,error})=>{ CCFL[cid]={at:Date.now(),rows:error?null:(data||[])}; if(tab==='case'&&cpCase===cid&&cpTab==='ファイル')renderIdle(); });
+  return h&&h.rows;
+}
+function clientFilePanel(kc){
+  const rows=loadClientFiles(kc.id), ro=!ME||ME.role==='viewer', KS=fList().map(x=>x.n), NOF='（フォルダなし）', lost=(rows||[]).some(r=>KS.indexOf(r.kind)<0);
+  const shOf=k=>FSHARE.indexOf(k)>=0;
+  const folder=k=>{ const fs=(rows||[]).filter(r=>(KS.indexOf(r.kind)>=0?r.kind:NOF)===k), sh=k!==NOF&&shOf(k);
+    return `<div class="cfold kfold${sh?' sh':''}" data-kfold="${esc(k)}">
+      <div class="cfh"><span class="cfi">📁</span><b>${esc(k)}</b><span class="note" style="margin:0">${rows?fs.length+'個':''}</span>
+        <span class="cfv ${sh?'on':''}">${sh?'業者・職人に見える（この顧客の全部の案件）':'社内だけ（業者には見えない）'}</span><span class="grow"></span>
+        ${ro||k===NOF?'':`<label class="btn small" style="cursor:pointer">＋ ファイルを入れる<input type="file" class="kfin" data-k="${esc(k)}" multiple hidden></label>`}</div>
+      ${fs.length?`<table class="cft"><tbody>${fs.map(r=>`<tr data-kf="${esc(r.id)}"><td>${ro?esc(r.name):`<input type="text" class="kfn" value="${esc(r.name)}">`}</td>
+          <td class="r" style="width:80px">${fsize(r.size)||'—'}</td><td style="width:120px">${esc(r.who||'')}</td><td style="width:60px">${md(String(r.created_at||'').slice(0,10))}</td>
+          <td style="width:150px">${ro?'':`<select class="kfk" title="ほかのフォルダに移す"><option value="${esc(r.kind)}" selected>移す…</option>${KS.filter(x=>x!==r.kind).map(x=>`<option value="${esc(x)}">→ ${esc(x)}</option>`).join('')}</select>`}</td>
+          <td style="width:120px;white-space:nowrap"><button class="btn small" data-kfview="${esc(r.id)}">見る</button>${ro?'':` <button class="btn small danger" data-kfdel="${esc(r.id)}">外す</button>`}</td></tr>`).join('')}</tbody></table>`
+        :`<div class="cfe">${ro?'まだありません':'まだありません。ここにファイルをドラッグ＆ドロップしても入ります'}</div>`}</div>`; };
+  return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">ファイル（${esc(kc.name)}の全部の案件に共通）</h3>
+      <span class="note" style="margin:0">${rows?rows.length+'個':'読み込み中…'}</span><span class="note" style="margin:0" id="kfMsg">${kfBusy?`${kfBusy}個 送っている…`:''}</span><span class="grow"></span>
+      <span class="note" style="margin:0">業者・職人に見えるかどうかは、フォルダで決まる（1個 20MB まで）</span></div>
+    ${KS.concat(lost?[NOF]:[]).map(folder).join('')}
+    <p class="note" style="margin:8px 0 0">管理会社の仕様書・施工の決まりなど、この顧客のどの現場でも職人に見てほしい資料を入れる。「業者・職人に見える」フォルダのものは、この顧客の案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。案件ごとの資料は、案件ページの「ファイル」のタブへ。</p></div>`;
+}
+let kfBusy=0;
+async function kfAdd(files,kind){
+  const kid=klId, kc=DB.clients.find(x=>x.id===kid); files=Array.from(files||[]); if(!files.length||!kc||!sb||fList().every(x=>x.n!==kind))return;
+  let n=0;
+  for(const f of files){
+    if(f.size>20*1024*1024){ toast(`「${f.name}」は大きすぎる（20MBまで）`); continue; }
+    kfBusy++; { const m=document.getElementById('kfMsg'); if(m)m.textContent=`${kfBusy}個 送っている…`; }
+    try{ const ext=((f.name.split('.').length>1?f.name.split('.').pop():'')||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
+      const path=`staff/client/${kid}/files/${Date.now()}-${Math.random().toString(36).slice(2,6)}.${ext}`;
+      const {error}=await sb.storage.from('reports-test').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false}); if(error)throw error;
+      const {data,error:e2}=await sb.rpc('staff_add_client_file',{p_client:kid,p_kind:kind,p_name:f.name,p_path:path,p_size:f.size,p_mime:f.type||''}); if(e2||!data)throw (e2||new Error('登録できなかった'));
+      n++;
+    }catch(e){ toast(`「${f.name}」を入れられなかった：${(e&&e.message)||e}`); alog('client file up ERR',(e&&e.message)||e); }
+    kfBusy--;
+  }
+  loadClientFiles(kid,true); if(n)toast(`「${kind}」に ${n}個 入れた${FSHARE.indexOf(kind)>=0?`（${kc.name}の全部の案件で、業者・職人に見える）`:'（社内だけ）'}`);
+}
+function kfSet(id,patch){
+  const kid=klId, r=((CLFL[kid]||{}).rows||[]).find(x=>x.id===id); if(!r||!sb)return;
+  const n=Object.assign({},r,patch); n.share=FSHARE.indexOf(n.kind)>=0;
+  if(patch.kind&&patch.kind!==r.kind&&n.share&&!r.share&&!confirm(`「${r.name}」を「${n.kind}」に移すと、この顧客の全部の案件で業者・職人に見えるようになります。移しますか？`)){ render(); return; }
+  Object.assign(r,n); render();
+  sb.rpc('staff_set_client_file',{p_id:id,p_kind:n.kind,p_name:n.name}).then(({data,error})=>{ if(error||!data)toast('直せなかった'); loadClientFiles(kid,true); });
+}
+async function kfView(path){
+  const {data,error}=await sb.storage.from('reports-test').createSignedUrl(path,3600);
+  if(error||!data||!data.signedUrl){ toast('開けなかった'); return; } window.open(data.signedUrl,'_blank','noopener');
+}
 /* 案件のメンバー（見るだけ）：発注していない業者にも、業者ページで案件の詳細・写真・「業者に見せる」ファイルを見せる。鍵情報と金額は出さない */
 const CASEMEM={};
 function loadCaseMembers(cid,force){
@@ -6557,7 +6734,11 @@ function caseFilePanel(c){
       <span class="note" style="margin:0">業者・職人に見えるかどうかは、フォルダで決まる（1個 20MB まで）</span></div>
     ${KS.concat(lost?[NOF]:[]).map(folder).join('')}
     ${add}
-    <p class="note" style="margin:8px 0 0">「業者・職人に見える」フォルダのファイルは、この案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。現地調査の写真は「写真」のタブに入れると、業者・職人も見られます。</p></div>`;
+    <p class="note" style="margin:8px 0 0">「業者・職人に見える」フォルダのファイルは、この案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。現地調査の写真は「写真」のタブに入れると、業者・職人も見られます。</p></div>
+    ${(()=>{ const kr=loadCaseClientFiles(c.id), kc=clientOf(c.client); if(!kr||!kr.length)return '';   /* 顧客の共通ファイル（顧客のページで入れたもの。ここでは見るだけ） */
+      return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">${esc(c.client||'顧客')}の共通ファイル</h3><span class="note" style="margin:0">${kr.length}個</span><span class="grow"></span>
+        ${kc&&kc.id?`<button class="btn small" data-klgo="${esc(kc.id)}">顧客のページで直す</button>`:''}</div>
+        <table class="cft"><tbody>${kr.map(r=>`<tr><td>📁 ${esc(r.kind)}　${esc(r.name)}</td><td style="width:220px"><span class="cfv ${r.share?'on':''}">${r.share?'業者・職人に見える':'社内だけ'}</span></td><td style="width:70px"><button class="btn small" data-kfview2="${esc(r.path)}">見る</button></td></tr>`).join('')}</tbody></table></div>`; })()}`;
 }
 /* 案件だけのフォルダを保存する（作る・名前と見え方を変える・消す）。名前を変えたフォルダのファイルも一緒に移る */
 function cfFolderName(c,n,was){
@@ -6750,7 +6931,7 @@ function vPayInvoices(){
 }
 /* 請求書・支払明細書の書面（業者ページの書面と同じ形） */
 function invoiceDoc(v){
-  const V=vendorOf(v.who)||{}, stmt=v.kind==='支払明細書', items=v.items||[], AW='アンドワークス株式会社', vname=V.full||v.who;
+  const V=vendorOf(v.who)||{}, stmt=v.kind==='支払明細書', items=v.items||[], AW=(DB.co&&DB.co.name)||(DB.cfg&&DB.cfg.company)||'アンドワークス株式会社', vname=V.full||v.who;
   const mm=String(v.month||''), mlab=mm?`${+mm.slice(0,4)}年${+mm.slice(5,7)}月`:'';
   return `<h2 style="text-align:center;letter-spacing:.4em">${stmt?'支払明細書':'請求書'}</h2>
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">${esc(stmt?vname+' 様':AW+' 御中')}</b><br>${mlab}分（${md(v.from)}〜${md(v.to)}）</div>
@@ -7662,11 +7843,14 @@ document.addEventListener('drop',e=>{
 
 /* 案件ページ：パソコンの写真をドラッグ＆ドロップで入れる（工程のチップのドラッグとは別。ファイルの時だけ） */
 const isFileDrag=e=>!dragId&&e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf('Files')>=0;
-document.addEventListener('dragover',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
+document.addEventListener('dragover',e=>{ if(tab==='client'&&klTab==='ファイル'&&isFileDrag(e)){ e.preventDefault(); document.querySelectorAll('.kfold').forEach(f=>f.classList.toggle('drag',f===e.target.closest('.kfold'))); return; }
+  if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
   const z=document.getElementById('cpDrop'); if(z)z.classList.toggle('drag',!!e.target.closest('#cpDrop'));
   document.querySelectorAll('.cfold,.phadd').forEach(f=>f.classList.toggle('drag',f===e.target.closest('.cfold,.phadd'))); });
 document.addEventListener('dragleave',e=>{ const z=document.getElementById('cpDrop'); if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag'); });
-document.addEventListener('drop',e=>{ if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
+document.addEventListener('drop',e=>{ if(tab==='client'&&klTab==='ファイル'&&isFileDrag(e)){ e.preventDefault(); document.querySelectorAll('.kfold').forEach(f=>f.classList.remove('drag'));
+    const fo=e.target.closest('.kfold'); if(fo&&fo.dataset.kfold!=='（フォルダなし）')kfAdd(e.dataTransfer.files,fo.dataset.kfold); else toast('ファイルは、入れたいフォルダの上に落としてください'); return; }
+  if(tab!=='case'||!isFileDrag(e))return; e.preventDefault();
   const z=document.getElementById('cpDrop'); if(z)z.classList.remove('drag');
   document.querySelectorAll('.cfold,.phadd').forEach(f=>f.classList.remove('drag'));
   if(cpTab==='ファイル'){ const fo=e.target.closest('.cfold'); if(fo)cfAdd(e.dataTransfer.files,fo.dataset.cfold); else toast('ファイルは、入れたいフォルダの上に落としてください'); return; }
@@ -7677,6 +7861,7 @@ document.addEventListener('click',e=>{
   { const mb=e.target.closest&&e.target.closest('[data-more]');
     document.querySelectorAll('.more-pop:not([hidden])').forEach(x=>{ if(!mb||x.id!==mb.dataset.more){ x.hidden=true; const b=document.querySelector(`[data-more="${x.id}"]`); if(b)b.setAttribute('aria-expanded','false'); } });
     if(mb){ const pop=document.getElementById(mb.dataset.more); if(pop){ pop.hidden=!pop.hidden; mb.setAttribute('aria-expanded',String(!pop.hidden)); } return; } }
+  if(e.target.id==='inboxOffT'){ const off=!inboxOff(); DB.ibx={off}; save(); render(); toast(off?'届いた依頼の帯と印を出さないようにした（全員共通。「その他」から開ける）':'届いた依頼の帯と印を出すようにした'); return; }
   if(e.target.id==='reloadInbox2'){ reloadInbox().then(()=>toast('届いた依頼を読み直した')); return; }
   { const ch=e.target.closest&&e.target.closest('[data-ckfold]'); if(ch){ const k=ch.dataset.ckfold; ckFold[k]=!ckFold[k]; render(); return; } }
   if(e.target.dataset&&e.target.dataset.estopen!=null){ estOpen=e.target.dataset.estopen==='1'; render(); return; }
@@ -7932,6 +8117,11 @@ document.addEventListener('click',e=>{
       else if(d.cfed){ cfEd={cid:cpCase,n:d.cfed}; cfNew=null; render(); const i=document.querySelector('[data-cfedrow] .cfedn'); if(i)i.focus(); }
       else if(d.cfedno){ cfEd=null; render(); } else if(d.cfedgo)cfFolderEdit(false); else if(d.cfeddel)cfFolderEdit(true);
       return; } }
+  { const kv=e.target.closest('[data-kfview]'); if(kv){ const r=((CLFL[klId]||{}).rows||[]).find(x=>x.id===kv.dataset.kfview); if(r)kfView(r.path); return; }
+    const kv2=e.target.closest('[data-kfview2]'); if(kv2){ kfView(kv2.dataset.kfview2); return; }
+    const kg=e.target.closest('[data-klgo]'); if(kg){ tab='client'; klId=kg.dataset.klgo; klTab='ファイル'; render(); return; }
+    const kd=e.target.closest('[data-kfdel]'); if(kd&&sb){ if(!confirm('このファイルを外しますか？（この顧客の全部の案件から消えます。元に戻せません）'))return; const kid=klId;
+      sb.rpc('staff_del_client_file',{p_id:kd.dataset.kfdel}).then(async({data})=>{ if(data){ await sb.storage.from('reports-test').remove([data]); toast('ファイルを外した'); } else toast('外せなかった'); loadClientFiles(kid,true); }); return; } }
   { const cv=e.target.closest('[data-cfview]'); if(cv){ cfView(cv.dataset.cfview); return; }
     const cd=e.target.closest('[data-cfdel]'); if(cd&&sb){ if(!confirm('このファイルを外しますか？（元に戻せません）'))return; const cid=cpCase;
       sb.rpc('staff_del_file',{p_id:cd.dataset.cfdel}).then(async({data})=>{ if(data){ await sb.storage.from('reports-test').remove([data]); toast('ファイルを外した'); } else toast('外せなかった'); loadCaseFiles(cid,true); }); return; } }
@@ -8185,6 +8375,8 @@ document.addEventListener('change',e=>{
   if(el.classList&&el.classList.contains('fsel')){ el.classList.toggle('on',el.value==='1'); return; }
   if(el.classList&&el.classList.contains('phin')){cpAddFiles(el.files,el.dataset.k,el.dataset.p); el.value=''; return;}
   if(el.classList&&el.classList.contains('cfin')){cfAdd(el.files,el.dataset.k); el.value=''; return;}
+  if(el.classList&&el.classList.contains('kfin')){kfAdd(el.files,el.dataset.k); el.value=''; return;}
+  if(el.classList&&(el.classList.contains('kfk')||el.classList.contains('kfn'))){ const tr=el.closest('[data-kf]'); if(tr)kfSet(tr.dataset.kf,el.classList.contains('kfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }
   if(el.classList&&(el.classList.contains('cfk')||el.classList.contains('cfn'))){ const tr=el.closest('[data-cf]'); if(tr)cfSet(tr.dataset.cf,el.classList.contains('cfk')?{kind:el.value}:{name:el.value.trim()||'（名前なし）'}); return; }
   if(el.id==='mTab'){mTab=el.value;mQ='';render();return;}
   if(el.dataset&&el.dataset.klorg!=null){ klMove(el.dataset.klorg,el.value); return; }
