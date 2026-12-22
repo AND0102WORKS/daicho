@@ -7279,7 +7279,9 @@ function vPay(){
 /* 振込の一覧（経理の担当だけ）：まだ払っていない請求書・支払明細書 */
 function payBankList(){
   if(!(ME&&ME.fin))return;
-  const on=acctOn(), l=(DB.invoices||[]).filter(v=>v.st!=='支払済').map(v=>({v,V:vendorOf(v.who)||{},due:vPayDue(v.who,v.month),a:on?(v.acct||''):''}))
+  /* 使い始めの日より前の案件の分（全員共通で隠している）は出さない。「このブラウザだけ隠す」の分は、振込の漏れにならないよう、ここには出す */
+  const H=new Set(startHidden()||[]);
+  const on=acctOn(), l=(DB.invoices||[]).filter(v=>v.st!=='支払済'&&!invHidden(v,H,DB.reports||[])).map(v=>({v,V:vendorOf(v.who)||{},due:vPayDue(v.who,v.month),a:on?(v.acct||''):''}))
     .sort((a,b)=>(a.a===b.a?0:!a.a?1:!b.a?-1:a.a.localeCompare(b.a,'ja'))||String(a.due).localeCompare(String(b.due))||a.v.who.localeCompare(b.v.who,'ja'));
   const td='border-top:1px solid #ccc;padding:4px', gs=[...new Set(l.map(x=>x.a))];
   const row=x=>`<tr><td style="${td}">${esc(x.due)}</td><td style="${td}">${esc(x.V.full||x.v.who)}</td><td style="${td}">${esc(x.v.month)}</td><td style="${td}">${esc((DB.bank||{})[x.V.id]||'（未登録）')}</td><td style="${td};text-align:right">${yen(x.v.total)}</td></tr>`;
@@ -7737,12 +7739,15 @@ function hideBar(){
   return `<div class="hidebar on"><b>今までの案件 ${HIDE.ids.size.toLocaleString()} 件を隠しています</b>（${md(HIDE.at.slice(0,10))} に隠した。データは消えていません。このブラウザだけ）
     <button class="btn small" id="hideOff">全部表示に戻す</button></div>`;
 }
+/* 隠した案件の分だけでできている請求書・支払明細書か。出している案件の分が1件でも入っていれば（または、どの案件の分か分からなければ）隠さない */
+function invHidden(v,H,reps){ const its=v.items||[]; return its.length>0&&its.every(x=>{ const r=reps.find(y=>y.id===x.report_id); return !!r&&H.has(r.case); }); }
 function withHidden(fn){
   const H=hideIds(); if(!H)return fn();
-  const keep={cases:DB.cases,procs:DB.procs,orders:DB.orders,lines:DB.lines,reports:DB.reports};
+  const keep={cases:DB.cases,procs:DB.procs,orders:DB.orders,lines:DB.lines,reports:DB.reports,invoices:DB.invoices};
   DB.cases=keep.cases.filter(c=>!H.has(c.id)); DB.procs=keep.procs.filter(p=>!H.has(p.case));
   DB.orders=keep.orders.filter(o=>!H.has(o.case)); DB.lines=keep.lines.filter(l=>!H.has(l.case));
   if(keep.reports)DB.reports=keep.reports.filter(r=>!H.has(r.case));
+  if(keep.invoices)DB.invoices=keep.invoices.filter(v=>!invHidden(v,H,keep.reports||[]));   /* 工程だけ隠れて、請求書が「0件・¥0」の行で残らないように */
   DB._all=keep.cases;
   try{ return fn(); } finally { Object.assign(DB,keep); DB._all=null; }
 }
