@@ -14,6 +14,7 @@ let ng=0;const ok=(n,c,x)=>{ console.log((c?'OK  ':'NG  ')+n+(c||x===undefined?'
   ok('2枚：左＝必ず見る所・現場、右＝日付・お金・そのほか', secs.length===2&&secs[0]==='必ず見る所・現場'&&secs[1]==='日付・お金・そのほか', secs);
   const fs=await p.$$eval('.cincols [data-cf]',a=>a.map(x=>x.dataset.cf)), all='prop client kind workStart want addr keyInfo madori keyx warr cancelDate outDate meetDate meetTime meetKind kisan plan done report sales add bill propCode memo'.split(' ');
   ok('今までの欄が全部ある（1つずつ）。ステータスは上の見出しだけ', all.every(f=>fs.filter(x=>x===f).length===1)&&!fs.includes('st')&&!!(await p.$('.cphead .stsel')), fs);
+  ok('日付の並び：完了予定日 → 完了日 → 起算日 → 報告日', fs.join(' ').includes('plan done kisan report'), fs);
   await away(); ok('触っていない行は枠を出さない', (await css('prop','borderTopColor'))===CLR);
   await p.focus('[data-cf="prop"]'); ok('触っている行だけ枠が出る', (await css('prop','borderTopColor'))!==CLR);
   await away(); ok('空の日付は「—」', (await emp('report'))&&(await css('report','color'))===CLR);

@@ -6599,7 +6599,7 @@ function vCase(){
         ${sec('日付',D('cancelDate','解約日')+D('outDate','退去日')
           +F('立会日',`<input type="date" data-cf="meetDate" value="${esc(c.meetDate||'')}"><input type="time" data-cf="meetTime" value="${esc(c.meetTime||'')}" title="立会の時刻">`,c.meetDate||c.meetTime)
           +S('meetKind','立会の種類',`<option value="">（未設定）</option>`+MEETK.map(x=>`<option${x===c.meetKind?' selected':''}>${x}</option>`).join('')+(c.meetKind&&MEETK.indexOf(c.meetKind)<0?`<option selected>${esc(c.meetKind)}</option>`:''),c.meetKind)
-          +D('kisan','起算日（次回入居日）')+D('plan','完了予定日（弊社）',c.planManual?'手入力':'工程の最終日から自動')+D('done','完了日')+D('report','報告日'))}
+          +D('plan','完了予定日（弊社）',c.planManual?'手入力':'工程の最終日から自動')+D('done','完了日')+D('kisan','起算日（次回入居日）')+D('report','報告日'))}
         ${sec('お金',Y('sales','売上（税抜）')+Y('add','追加受注（税抜）')+F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`,c.bill))}
         ${sec('そのほか',(hasRep?F('施工管理',repSel(c.mgr,'data-cf="mgr" title="業者手配を行った人"'),c.mgr):'')
           +T('propCode','依頼元の物件コード','依頼元の発注書と、このコードでくっつける')+T('memo','メモ（発注内容）'))}
