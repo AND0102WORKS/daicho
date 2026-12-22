@@ -478,15 +478,17 @@ table.bd th .ftag{display:block;margin:3px auto 0;width:max-content}
 table.bd th.fd-r,table.bd td.fd-r{box-shadow:inset 3px 0 0 #C8372D;background:#FBECEA}
 table.bd th.fd-b,table.bd td.fd-b{box-shadow:inset 3px 0 0 #2F6DB5;background:#E8F0FA}
 table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#FBF3D6}
-/* 案件をまたぐ工程表（見るだけ）。--gl＝左の列の幅、--gn＝日の数。日の線と土日・今日の色は、行ごとに塗らず --gbg を敷くだけにする（行が多くても重くしない） */
-.ghv{--gl:372px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:calc(100vh - 118px);font-size:14px}
-.ghv .r{display:flex;border-top:1px solid var(--line2);min-width:calc(var(--gl) + var(--gn)*25px)}
-.ghv .l{width:var(--gl);flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 6px;border-right:1px solid var(--line);position:sticky;left:0;z-index:3;background:var(--card)}
+/* 案件をまたぐ工程表（見るだけ）。--gl＝左の列の幅、--gw＝1日の幅、--gn＝日の数。左右にスクロールして月を移る。日の線と土日・今日の色は、行ごとに塗らず --gbg を敷くだけにする（行も日も多くても重くしない） */
+.ghv{--gl:384px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:calc(100vh - 118px);font-size:14px}
+.ghv .r{display:flex;border-top:1px solid var(--line2);width:calc(var(--gl) + var(--gn)*var(--gw))}
+.ghv .l{width:var(--gl);flex:none;display:flex;align-items:center;gap:8px;padding:0 6px;border-right:1px solid var(--line);position:sticky;left:0;z-index:3;background:var(--card)}
 .ghv .t{position:relative;flex:1;overflow:hidden;background:var(--gbg)}
-.ghv .r.hd{position:sticky;top:0;z-index:5;height:62px;border-top:0;box-shadow:0 1px 0 var(--line)}.ghv .hd .l,.ghv .hd .t{background-color:var(--card2)}.ghv .hd .t{background-image:none}
-.ghv .hd .d{position:absolute;bottom:4px;width:calc(100%/var(--gn));text-align:center;font-size:12.5px;line-height:1.25}.ghv .hd .d small{display:block;font-size:12.5px;color:var(--sub)}.ghv .hd .d.sun small{color:var(--warn)}
+.ghv .go{all:unset;box-sizing:border-box;flex:none;width:28px;height:32px;display:grid;place-items:center;color:var(--sub);cursor:pointer;border-radius:6px}.ghv .go svg{width:18px;height:18px}.ghv .go:hover{background:var(--line2);color:var(--acc)}.ghv .go:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.ghv .b.hit{outline:2px solid var(--acc);outline-offset:2px}
+.ghv .r.hd{position:sticky;top:0;z-index:5;height:62px;border-top:0;box-shadow:0 1px 0 var(--line)}.ghv .hd .l,.ghv .hd .t{background-color:var(--card2)}.ghv .hd .t{background-image:none;overflow:visible}
+.ghv .hd .d{position:absolute;bottom:4px;width:var(--gw);text-align:center;font-size:12.5px;line-height:1.25}.ghv .hd .d small{display:block;font-size:12.5px;color:var(--sub)}.ghv .hd .d.sun small{color:var(--warn)}
 .ghv .hd .d.today b{display:inline-block;min-width:21px;background:var(--acc);color:var(--acc-ink);border-radius:9px}
-.ghv .hd .m{position:absolute;top:4px;padding-left:6px;font-weight:900;font-size:13px;white-space:nowrap}
+.ghv .hd .m{position:absolute;top:0;height:22px;border-left:1px solid var(--line)}.ghv .hd .m b{position:sticky;left:var(--gl);display:inline-block;padding:4px 6px 0;font-weight:900;font-size:13px;white-space:nowrap}
 .ghv .r.c{height:52px}.ghv .r.c.op{border-top-color:var(--line)}.ghv .r.p{height:36px}.ghv .r.p .l{background:var(--card2);padding-left:40px}
 .ghv .ar{all:unset;box-sizing:border-box;flex:none;width:28px;height:40px;text-align:center;font-size:16px;color:var(--acc);cursor:pointer;border-radius:6px}.ghv .ar:hover{background:var(--line2)}.ghv .ar:focus-visible,.ghv .nm:focus-visible,.ghv .b:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .ghv .nm{all:unset;flex:1;min-width:0;cursor:pointer}.ghv .nm b,.ghv .nm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghv .nm b{font-size:14.5px}.ghv .nm small{font-size:12.5px;color:var(--sub)}.ghv .nm:hover b{text-decoration:underline;text-underline-offset:3px}
@@ -497,10 +499,10 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 .ghv .b{all:unset;box-sizing:border-box;position:absolute;height:20px;border-radius:5px;cursor:pointer}
 .ghv .c .b{top:25px;background:#DDE3E2;font-size:12.5px;font-weight:700;line-height:20px;padding:0 8px;white-space:nowrap;overflow:hidden}.ghv .c .b.late{box-shadow:inset 0 0 0 1.5px var(--warn)}
 .ghv .p .b{top:8px;background:var(--k);border:1px solid rgba(30,42,50,.18)}.ghv .p .b.yet{background:var(--card);border:1.5px dashed #8A9792}.ghv .p .b.dn{opacity:.55}
-.ghv .bl{position:absolute;font-size:12.5px;line-height:20px;white-space:nowrap;padding-left:6px;pointer-events:none}.ghv .bl.e{transform:translateX(-100%);padding:0 6px 0 0}.ghv .c .bl{top:25px}.ghv .p .bl{top:8px}.ghv .bl .late{color:var(--warn);font-weight:700}
+.ghv .bl{position:absolute;font-size:12.5px;line-height:20px;white-space:nowrap;padding-left:6px;pointer-events:none}.ghv .c .bl{top:25px}.ghv .p .bl{top:8px}.ghv .bl .late{color:var(--warn);font-weight:700}
 .ghv .fl{position:absolute;top:0;bottom:0;width:2px;background:var(--f)}.ghv .ff{position:absolute;top:3px;margin:0;background:var(--f)}.ghv .ff.e{transform:translateX(-100%);margin-left:2px;padding:3px 6px 3px 9px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,14% 50%)}
 .ghv .no{padding:18px;color:var(--sub)}
-@media (max-width:980px){ .ghv{--gl:210px;max-height:none} .ghv .nm small,.ghv .r.c .un{display:none} .ghv .r.p .l{padding-left:12px} .ghv .r.p .s{display:none} .ghv .gkk{width:74px} }
+@media (max-width:980px){ .ghv{--gl:236px;max-height:calc(100vh - 90px)} .ghv .nm small,.ghv .r.c .un{display:none} .ghv .r.p .l{padding-left:12px} .ghv .r.p .s{display:none} .ghv .gkk{width:74px} }
 .flagline{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;font-size:12.5px}
 .pbar{margin:4px 0 4px;min-height:22px}.pbar .flagline{margin:0}
 .avblock{margin:-2px 0 8px}.avwrap{max-height:206px;overflow:auto;margin:0;border-top:0}
@@ -4533,10 +4535,19 @@ function procPanel(c){
 /* ================= 工程表（案件をまたぐ） =================
    見るだけの画面：ここからは何も書き換えない。直すときは案件か帯を押して「工程を組む」へ移る。
    赤を使うのは、工程の終わりが起算日（次回入居日）を過ぎる案件だけ（完了希望日は青い旗を立てるだけ） */
-let ghFrom='', ghQ='', ghRep='すべて', ghKind='すべて', ghView='完工前の案件', ghBad=false, ghRest=false;
-const ghOpen=new Set(), GHN=31;
-const ghStart=()=>addDays(fmtD(new Date()),-6);
+let ghFrom='', ghAt=null, ghGoal=null, ghQ='', ghRep='すべて', ghKind='すべて', ghView='完工前の案件', ghBad=false;
+const ghOpen=new Set(), GHW=27;   /* GHW＝1日の幅（px） */
 const ghDiff=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
+/* 左右のスクロール：ghFrom＝表の左端の日、ghAt＝いま見えている左端の日（通し番号。描き直しても、ほかの画面から戻っても、同じ所を開く） */
+const ghNum=d=>ghDiff('2020-01-01',d), ghBox=()=>document.querySelector('#main .ghv');
+const ghRead=()=>{ const g=ghBox(); if(g&&ghFrom)ghAt=ghNum(ghFrom)+g.scrollLeft/GHW; };
+function fitGantt(){ const g=ghBox(); if(!g)return; g.scrollLeft=((ghAt==null?ghNum(fmtD(new Date()))-6:ghAt)-ghNum(ghFrom))*GHW; }
+/* その日が左端に来るように動かす */
+function ghGo(d){ const g=ghBox(); if(!g)return; ghGoal={d,t:Date.now()}; g.scrollTo({left:Math.max(0,ghDiff(ghFrom,d)*GHW),behavior:'smooth'}); }
+/* 前の月・次の月の1日へ。続けて押したときは、動いている途中の所ではなく、向かっている先から数える */
+function ghMonth(n){ ghRead(); const d=ghGoal&&Date.now()-ghGoal.t<700?ghGoal.d:addDays(ghFrom,Math.round(ghAt-ghNum(ghFrom))), m=ym(d);
+  ghGo((n<0&&d.slice(8)!=='01'?m:addM(m,n))+'-01'); }
+document.addEventListener('scroll',e=>{ if(tab==='gantt'&&e.target&&e.target.classList&&e.target.classList.contains('ghv'))ghRead(); },true);
 /* 工程の今の状態（言葉, 決まっているか）。上から順に当てはまるもの */
 function ghState(p,who,o,r){
   if(p.prog==='完了'||(o&&OFIN.indexOf(o.st)>=0))return ['完了','dn'];
@@ -4550,11 +4561,18 @@ function ghState(p,who,o,r){
   return [isStaffJob(p.kind)?'社内の予定':'未発注','in'];
 }
 function vGantt(){
-  const from=ghFrom||ghStart(), to=addDays(from,GHN-1), today=fmtD(new Date());
-  const days=Array.from({length:GHN},(_,i)=>addDays(from,i)), pc=n=>(n*100/GHN).toFixed(3)+'%';
+  ghRead();   /* 描き直す前に、いま見ている所を覚える */
+  const today=fmtD(new Date());
   const P={}, O={}, R={};
   DB.procs.forEach(p=>{ (P[p.case]=P[p.case]||[]).push(p); }); (DB.orders||[]).forEach(o=>{ O[o.id]=o; });
   (DB.reports||[]).forEach(r=>{ if(!R[r.proc]||String(r.done||'')>=String(R[r.proc].done||''))R[r.proc]=r; });
+  /* 表の端：今の月の2か月前〜6か月先。それより外に案件の日付があれば広げる（日付の打ち間違いで際限なく伸びないように、前後とも限りを置く） */
+  const live=new Set(DB.cases.filter(c=>c.live).map(c=>c.id)), ds=[];
+  DB.cases.forEach(c=>{ if(c.live)ds.push(c.want,c.kisan); }); DB.procs.forEach(p=>{ if(live.has(p.case)&&p.date)ds.push(p.date,endOf(p)); });
+  const ms=ds.filter(Boolean).map(ym), lim=(m,a,b)=>m<a?a:m>b?b:m, tm=ym(today);
+  const m0=lim(ms.reduce((a,m)=>m<a?m:a,addM(tm,-2)),addM(tm,-12),tm), m1=lim(ms.reduce((a,m)=>m>a?m:a,addM(tm,6)),tm,addM(tm,18));
+  const from=m0+'-01', to=addDays(addM(m1,1)+'-01',-1), GHN=ghDiff(from,to)+1, days=Array.from({length:GHN},(_,i)=>addDays(from,i)), pc=n=>(n*GHW)+'px';
+  ghFrom=from;
   const nq=ghQ.trim().toLowerCase();
   const all=DB.cases.filter(c=>c.live&&(ghView==='完工も含む'||(!isDone(c)&&!c.done))).map(c=>{
     const ps=(P[c.id]||[]).map(p=>{ const o=O[p.order], who=p.who||(o&&o.toOrg?orgName(o.toOrg):''), [st,cls]=ghState(p,who,o,R[p.id]); return {p,who,st,cls}; })
@@ -4563,52 +4581,51 @@ function vGantt(){
     return {c,ps,dt,s,e,un:ps.filter(x=>x.cls==='un').length,late:e&&c.kisan&&!c.done&&e>c.kisan?ghDiff(c.kisan,e):0}; });
   const reps=[...new Set(all.flatMap(x=>[x.c.rep,x.c.mgr]).filter(Boolean))].sort(), kinds=[...new Set(all.flatMap(x=>x.ps.map(y=>y.p.kind)).filter(Boolean))].sort((a,b)=>(PKINDS.indexOf(a)+1||99)-(PKINDS.indexOf(b)+1||99));
   if(ghRep!=='すべて'&&reps.indexOf(ghRep)<0)reps.push(ghRep); if(ghKind!=='すべて'&&kinds.indexOf(ghKind)<0)kinds.push(ghKind);
-  const hit=all.filter(x=>(ghRep==='すべて'||x.c.rep===ghRep||x.c.mgr===ghRep)&&(ghKind==='すべて'||x.ps.some(y=>y.p.kind===ghKind))
+  const list=all.filter(x=>(ghRep==='すべて'||x.c.rep===ghRep||x.c.mgr===ghRep)&&(ghKind==='すべて'||x.ps.some(y=>y.p.kind===ghKind))
     &&(!ghBad||x.un||!x.ps.length||x.late)
     &&(!nq||[x.c.prop,x.c.client,...x.ps.map(y=>y.who)].join(' ').toLowerCase().includes(nq)));
   /* 並び：工程の早い順。日付の入った工程が無い案件は後ろ */
-  hit.sort((a,b)=>(a.s||'9')<(b.s||'9')?-1:(a.s||'9')>(b.s||'9')?1:String(a.c.want||a.c.kisan||'9').localeCompare(String(b.c.want||b.c.kisan||'9'))||(a.c.prop||'').localeCompare(b.c.prop||''));
-  /* この期間に工程も旗も無い案件は、下の行を押すまで出さない（空の行が並んで見づらいので）。日付がまだ無い案件は、忘れないようにいつも出す */
-  const inR=d=>!!d&&d>=from&&d<=to, seen=x=>!x.s||(x.s<=to&&x.e>=from)||inR(x.c.want)||inR(x.c.kisan);
-  const rest=hit.filter(x=>!seen(x)).length, list=ghRest?hit:hit.filter(seen);
+  list.sort((a,b)=>(a.s||'9')<(b.s||'9')?-1:(a.s||'9')>(b.s||'9')?1:String(a.c.want||a.c.kisan||'9').localeCompare(String(b.c.want||b.c.kisan||'9'))||(a.c.prop||'').localeCompare(b.c.prop||''));
+  const inR=d=>!!d&&d>=from&&d<=to;
   const span=(s,e)=>{ if(e<from||s>to)return null; const a=Math.max(0,ghDiff(from,s)), z=Math.min(GHN-1,ghDiff(from,e)); return {a,z,css:`left:calc(${pc(a)} + 2px);width:calc(${pc(z-a+1)} - 4px)`}; };
-  /* 帯の横の文字：右の端に近いときは帯の左に出す */
-  const side=(sp,html,n)=>!html?'':sp.z+1+n>GHN&&sp.a>=n?`<span class="bl e" style="left:${pc(sp.a)}">${html}</span>`:`<span class="bl" style="left:${pc(sp.z+1)}">${html}</span>`;
-  const need=t=>Math.ceil(([...t].reduce((a,ch)=>a+(ch.charCodeAt(0)<256?7:12.5),0)+18)/25);   /* 文字がおよそ何日ぶんの幅か */
+  const side=(sp,html)=>html?`<span class="bl" style="left:${pc(sp.z+1)}">${html}</span>`:'';
+  /* 右矢印：その行の開始日へ動かす */
+  const go=(d,n)=>d?`<button class="go" data-ghgo="${d}" title="開始日（${md(d)}）へ動かす" aria-label="${esc(n)} の開始日（${md(d)}）へ動かす"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h12M11.5 7.5L16 12l-4.5 4.5M20 6v12"/></svg></button>`:'<span class="go" style="cursor:default;visibility:hidden"></span>';
+  const need=t=>Math.ceil(([...t].reduce((a,ch)=>a+(ch.charCodeAt(0)<256?7:12.5),0)+18)/GHW);   /* 文字がおよそ何日ぶんの幅か */
   const flags=x=>{ const c=x.c, f=[]; if(inR(c.want))f.push({d:c.want,t:'希望',n:'完了希望日',f:'#2F6DB5'});
     if(inR(c.kisan)){ const col=x.late?'#C8372D':'#6E7A80'; if(f[0]&&f[0].d===c.kisan)Object.assign(f[0],{t:'希望・起算',n:'完了希望日・起算日',f:x.late?col:f[0].f}); else f.push({d:c.kisan,t:'起算',n:'起算日',f:col}); }
     f.sort((a,b)=>a.d<b.d?-1:1);
     const near=f.length===2&&ghDiff(f[0].d,f[1].d)<4;
-    return f.map((y,i)=>{ const k=ghDiff(from,y.d), L=(near&&i===0&&k>=3)||(k>GHN-4&&!(near&&i===1&&k<GHN-2)),
-        at=near&&i===0&&ghDiff(from,f[1].d)>=GHN-2?`calc(${pc(ghDiff(from,f[1].d))} - 76px)`:pc(k);   /* 右の端で2本が並ぶときは、先の札をもう1つぶん左へ */
-      return `<span class="fl" style="left:${pc(k)};--f:${y.f}"></span><span class="ftag ff${L?' e':''}" style="left:${at};--f:${y.f}" title="${y.n} ${md(y.d)}">${y.t} ${md(y.d)}</span>`; }).join(''); };
+    return f.map((y,i)=>{ const k=ghDiff(from,y.d), L=near&&i===0;
+      return `<span class="fl" style="left:${pc(k)};--f:${y.f}"></span><span class="ftag ff${L?' e':''}" style="left:${pc(k)};--f:${y.f}" title="${y.n} ${md(y.d)}">${y.t} ${md(y.d)}</span>`; }).join(''); };
   const rows=list.map(x=>{ const c=x.c, op=ghOpen.has(c.id)&&x.ps.length>0, sp=x.s?span(x.s,x.e):null;
     const names=[...new Set(x.dt.map(y=>y.p.kind))].join(' → '), fits=sp&&(sp.z-sp.a+1)>=need(names);
     const late=x.late?`起算日より ${x.late}日 遅い`:'', lab=[fits?'':esc(names),late?`<span class="late">${late}</span>`:''].filter(Boolean).join('　');
     const tip=`${c.prop||''}　${x.s?spanLabel({date:x.s,end:x.e}):''}${c.want?'　完了希望 '+md(c.want):''}${c.kisan?'　起算 '+md(c.kisan):''}`;
     const sub=[orgAll()?orgName(c.org):'',c.client,c.rep||c.mgr].filter(Boolean).join('・')+'　'+(c.st||'');
     return `<div class="r c${op?' op':''}"><div class="l">${x.ps.length?`<button class="ar" data-ghc="${esc(c.id)}" aria-expanded="${op}" aria-label="${esc(c.prop||'')} の工程を${op?'たたむ':'開く'}">${op?'▼':'▶'}</button>`:'<span class="ar" style="cursor:default"></span>'}
-        <button class="nm" data-pcopen="${esc(c.id)}" title="${esc(tip)}（押すと「工程を組む」へ）"><b>${esc(c.prop||'（物件未入力）')}</b><small>${esc(sub)}</small></button>${!x.ps.length?'<span class="un">工程なし</span>':x.un?`<span class="un">未定 ${x.un}</span>`:''}</div>
-      <div class="t">${flags(x)}${sp?`<button class="b${x.late?' late':''}" data-pcopen="${esc(c.id)}" style="${sp.css}" title="${esc(tip)}">${fits?esc(names):''}</button>${side(sp,lab,need((fits?'':names)+late))}`:''}</div></div>`+
+        <button class="nm" data-pcopen="${esc(c.id)}" title="${esc(tip)}（押すと「工程を組む」へ）"><b>${esc(c.prop||'（物件未入力）')}</b><small>${esc(sub)}</small></button>${!x.ps.length?'<span class="un">工程なし</span>':x.un?`<span class="un">未定 ${x.un}</span>`:''}${go(x.s,c.prop||'')}</div>
+      <div class="t">${flags(x)}${sp?`<button class="b${x.late?' late':''}" data-pcopen="${esc(c.id)}" style="${sp.css}" title="${esc(tip)}">${fits?esc(names):''}</button>${side(sp,lab)}`:''}</div></div>`+
       (op?x.ps.map(({p,who,st,cls})=>{ const q=p.date?span(p.date,endOf(p)):null;
-        return `<div class="r p"><div class="l"><span class="gkk" title="${esc(p.kind)}"><i style="background:${kcol(p.kind)}"></i>${esc(p.kind||'区分なし')}</span><span class="vn" title="${esc(who)}">${esc(who||'—')}</span><span class="${cls==='un'?'un':'s'+(cls==='ok'||cls==='dn'?' g':'')}">${esc(st)}</span></div>
-        <div class="t">${q?`<button class="b ${cls==='yet'||cls==='un'?'yet':cls}" data-pcopen="${esc(c.id)}" style="${q.css};--k:${kcol(p.kind)}" title="${esc(`${p.kind}　${who||'業者未定'}　${spanLabel(p)}　${st}`)}"></button>${side(q,(cls==='dn'?'✓ ':'')+esc(who||'業者未定'),need(who||'業者未定')+1)}`:''}</div></div>`; }).join(''):''); }).join('');
-  const w=d=>new Date(d+'T00:00:00').getDay(), bg=days.map((d,i)=>{ const col=d===today?'#FBEFD9':w(d)===0||w(d)===6?'#F6F5F1':''; return col?`linear-gradient(${col},${col}) ${(i*100/(GHN-1)).toFixed(3)}% 0/${pc(1)} 100% no-repeat`:''; }).filter(Boolean);
-  bg.unshift(`linear-gradient(90deg,transparent calc(100% - 1px),var(--line2) 0) 0 0/${pc(1)} 100%`);
+        return `<div class="r p"><div class="l"><span class="gkk" title="${esc(p.kind)}"><i style="background:${kcol(p.kind)}"></i>${esc(p.kind||'区分なし')}</span><span class="vn" title="${esc(who)}">${esc(who||'—')}</span><span class="${cls==='un'?'un':'s'+(cls==='ok'||cls==='dn'?' g':'')}">${esc(st)}</span>${go(p.date,`${p.kind}　${who}`)}</div>
+        <div class="t">${q?`<button class="b ${cls==='yet'||cls==='un'?'yet':cls}" data-pcopen="${esc(c.id)}" style="${q.css};--k:${kcol(p.kind)}" title="${esc(`${p.kind}　${who||'業者未定'}　${spanLabel(p)}　${st}`)}"></button>${side(q,(cls==='dn'?'✓ ':'')+esc(who||'業者未定'))}`:''}</div></div>`; }).join(''):''); }).join('');
+  /* 背景：日の線・今日・土日（7日ごとに同じ模様を繰り返す） */
+  const w=d=>new Date(d+'T00:00:00').getDay(), sat=(6-w(from)+7)%7, W7=GHW*7;
+  const bg=[`repeating-linear-gradient(90deg,transparent 0 ${GHW-1}px,var(--line2) ${GHW-1}px ${GHW}px)`,`linear-gradient(#FBEFD9,#FBEFD9) ${pc(ghDiff(from,today))} 0/${GHW}px 100% no-repeat`,
+    `linear-gradient(90deg,#F6F5F1 ${GHW*2}px,transparent 0) ${sat*GHW}px 0/${W7}px 100%`];
   const can=list.filter(x=>x.ps.length), opened=can.length>0&&can.every(x=>ghOpen.has(x.c.id));
   return `<div class="bar"><h2>工程表</h2>
-      <button class="btn small" data-gh="prev" title="2週間前へ" aria-label="2週間前へ">◀</button><button class="btn small" data-gh="today">今日</button><button class="btn small" data-gh="next" title="2週間先へ" aria-label="2週間先へ">▶</button>
+      <button class="btn small" data-gh="prev" title="前の月へ" aria-label="前の月へ">◀</button><button class="btn small" data-gh="today">今日</button><button class="btn small" data-gh="next" title="次の月へ" aria-label="次の月へ">▶</button>
       <input type="search" id="ghQ" placeholder="物件・業者で探す" value="${esc(ghQ)}" style="width:170px">
       <select id="ghRep" title="営業担当・施工管理で絞る">${optsL(['すべて',...reps],ghRep,{'すべて':'担当：すべて'})}</select>
       <select id="ghKind" title="この職種の工程がある案件に絞る">${optsL(['すべて',...kinds],ghKind,{'すべて':'職種：すべて'})}</select>
       <select id="ghView" title="案件の絞り込み">${optsL(['完工前の案件','完工も含む'],ghView,{})}</select>
       <label class="chk" style="font-size:14px"><input type="checkbox" id="ghBad"${ghBad?' checked':''}> 未定・遅れだけ</label>
-      <span class="help" title="見るだけの画面。日程を直すときは、物件名か帯を押すと「工程を組む」へ移る。青い旗＝依頼元の完了希望日、灰色の旗＝起算日（次回入居日）。工程の終わりが起算日を過ぎる案件だけ赤になる。点線の帯＝打診中・仮・業者未定。">？</span></div>
-    <div class="ghv" style="--gn:${GHN};--gbg:${bg.join(',')}">
+      <span class="help" title="左右にスクロールすると月が変わる。行の右矢印を押すと、その開始日へ動く。見るだけの画面。日程を直すときは、物件名か帯を押すと「工程を組む」へ移る。青い旗＝依頼元の完了希望日、灰色の旗＝起算日（次回入居日）。工程の終わりが起算日を過ぎる案件だけ赤になる。点線の帯＝打診中・仮・業者未定。">？</span></div>
+    <div class="ghv" style="--gn:${GHN};--gw:${GHW}px;--gbg:${bg.join(',')}">
       <div class="r hd"><div class="l">${can.length?`<button class="ar" data-gh="all" aria-label="${opened?'全部たたむ':'全部開く'}">${opened?'▼':'▶'}</button><button class="lnk" data-gh="all" style="text-decoration:none;color:var(--sub)">${opened?'全部たたむ':'全部開く'}</button>`:''}<span style="flex:1"></span><span class="s">${list.length}件</span></div>
-        <div class="t">${days.map((d,i)=>`${i===0||d.slice(8)==='01'?(i===0&&days.slice(1,4).some(x=>x.slice(8)==='01')?'':`<span class="m" style="left:${pc(i)}">${+d.slice(0,4)}年${+d.slice(5,7)}月</span>`):''}<span class="d${w(d)===0?' sun':''}${d===today?' today':''}" style="left:${pc(i)}"><b>${+d.slice(8,10)}</b><small>${WD[w(d)]}</small></span>`).join('')}</div></div>
-      ${rows||'<div class="no">この条件に当てはまる案件はない。</div>'}</div>
-    ${rest?`<p style="margin:10px 0 0"><button class="btn small" data-gh="rest">${ghRest?`この期間に予定の無い ${rest}件を隠す`:`この期間に予定の無い ${rest}件も出す`}</button></p>`:''}`;
+        <div class="t">${monthRange(m0,m1).map(m=>`<span class="m" style="left:${pc(ghDiff(from,m+'-01'))};width:${pc(ghDiff(m+'-01',addM(m,1)+'-01'))}"><b>${+m.slice(0,4)}年${+m.slice(5,7)}月</b></span>`).join('')}${days.map((d,i)=>`<span class="d${w(d)===0?' sun':''}${d===today?' today':''}" style="left:${pc(i)}" data-d="${d}"><b>${+d.slice(8,10)}</b><small>${WD[w(d)]}</small></span>`).join('')}</div></div>
+      ${rows||'<div class="no">この条件に当てはまる案件はない。</div>'}</div>`;
 }
 
 /* ================= 手配ボード ================= */
@@ -7827,6 +7844,7 @@ function render(){
   if(inOrder()){ fitLnw(); pinApply(); }
   if(inProc())fitProc();
   const hitBoard=restoreView(mem);
+  if(tab==='gantt')fitGantt();
   if(inProc()){
     /* 工程表は、案件か月が変わったときだけ最初のチップに寄せる（同じ表を触っている間は位置を保つ） */
     const key=pCase+'|'+pShift;
@@ -8506,11 +8524,12 @@ document.addEventListener('click',e=>{
     selProc=selProc===pch.dataset.p?null:pch.dataset.p;render();return;}
   const ghb=e.target.closest('[data-gh]');
   if(ghb){ const k=ghb.dataset.gh;
-    if(k==='prev'||k==='next')ghFrom=addDays(ghFrom||ghStart(),k==='prev'?-14:14);
-    else if(k==='today')ghFrom='';
-    else if(k==='rest')ghRest=!ghRest;
-    else if(k==='all'){ const ids=[...document.querySelectorAll('#main .ghv [data-ghc]')].map(x=>x.dataset.ghc); if(ids.some(x=>!ghOpen.has(x)))ids.forEach(x=>ghOpen.add(x)); else ids.forEach(x=>ghOpen.delete(x)); }
+    if(k==='prev'||k==='next'){ ghMonth(k==='prev'?-1:1); return; }
+    if(k==='today'){ ghGo(addDays(fmtD(new Date()),-6)); return; }
+    if(k==='all'){ const ids=[...document.querySelectorAll('#main .ghv [data-ghc]')].map(x=>x.dataset.ghc); if(ids.some(x=>!ghOpen.has(x)))ids.forEach(x=>ghOpen.add(x)); else ids.forEach(x=>ghOpen.delete(x)); }
     render(); return; }
+  const ghg=e.target.closest('[data-ghgo]');
+  if(ghg){ ghGo(addDays(ghg.dataset.ghgo,-2)); const bar=ghg.closest('.r').querySelector('.b'); if(bar){ bar.classList.add('hit'); setTimeout(()=>bar.classList.remove('hit'),1600); } return; }   /* 開始日の2日前を左端に */
   const ghc=e.target.closest('[data-ghc]'); if(ghc){ const k=ghc.dataset.ghc; if(ghOpen.has(k))ghOpen.delete(k); else ghOpen.add(k); render(); return; }
   const po=e.target.closest('[data-pcopen]');
   if(po){ if(tab==='case'&&po.dataset.pcopen===cpCase){ cpTab='工程'; render(); window.scrollTo(0,0); return; }
