@@ -39,6 +39,19 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await s.screenshot({path:__dirname+'/vteam1.png'});
   await s.click('#main tr.vrow'); await s.waitForTimeout(500);
   ok('B の人：業者のページに「業者ページを見る」「リンクを作り直す」「招待する」は出ない', !(await s.$('[data-vinvite]'))&&!(await s.$('[data-vreset]'))&&!(await T(s,'#main')).includes('業者ページを見る'));
+  // 業者のページは見るだけ
+  const inputs=()=>s.$$eval('#main .cpbody input,#main .cpbody select,#main .cpbody textarea',a=>a.length);
+  await q("update vendors set phone='03-1111-2222',contact='緑川' where id='VB'");
+  await s.reload(); await s.waitForTimeout(1700); await toV(s); await s.click('tr[data-vn="B設備"]'); await s.waitForTimeout(500);
+  let bt=await T(s,'#main');
+  ok('B の人：業者のページは文字だけ（電話・担当者が読めて、入力欄が無い）', (await inputs())===0&&bt.includes('03-1111-2222')&&bt.includes('緑川'), bt.slice(0,300));
+  ok('B の人：名前を変える・使用停止・削除が出ず、「本部に連絡」と出る', !(await s.$('#vRename,[data-vactive],[data-delv],[data-vkmain]'))&&bt.includes('直したいときは本部に連絡'));
+  await s.screenshot({path:__dirname+'/vteam6.png'});
+  for(const x of ['手配中の現場','支払','単価','休み']){ await s.click(`[data-vptab="${x}"]`); await s.waitForTimeout(250); if((await inputs())||(await s.$('.cpbody [data-avoff],.cpbody [data-mtab]')))ok('B の人：'+x+'のタブに直す物が残っている',false); }
+  // 業者の変更が画面の中で起きても、ほかの入力は保存される
+  await s.evaluate(()=>{ vendorOf('B設備').phone='999'; DB.clients.unshift({id:'CLT1',name:'Bの新しい顧客',full:'',method:'弊社仕様',close:31,site:30,mail:'',note:'',src:'手で追加',tpls:[]}); save(); }); await s.waitForTimeout(1500);
+  r=[(await one("select phone from vendors where id='VB'")).phone,(await one("select org from clients where id='CLT1'")||{}).org,await s.evaluate(()=>dbState)];
+  ok('B の人：業者の変更は送らず、顧客などほかの入力は保存される', r[0]==='03-1111-2222'&&r[1]==='fc_b'&&r[2].startsWith('保存した'), r);
   r=await s.evaluate(()=>{ const d=document.createElement('select'); d.innerHTML=vendorSel(''); const o=[...d.options].map(x=>x.value).filter(Boolean).sort().join(); d.innerHTML=vendorSel('前に頼んだ塗装'); return {o,v:d.value,g:d.selectedOptions[0].parentNode.label,sen:SEN.slice().join(),kinds:avKinds().join()}; });
   ok('B の人：発注先の候補は B に付いた業者だけ', r.o===['AB内装','B設備','共通資材'].sort().join(), r);
   ok('前に頼んだ業者が入っている工程は、名前がそのまま残る（（未定）に化けない）', r.v==='前に頼んだ塗装'&&r.g==='このチームに付いていない', r);
@@ -67,6 +80,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.check('.vtbox [data-vteam="fc_c"]'); await p.waitForTimeout(1500);
   ok('業者のページでも変えられる', (await one("select teams from vendors where id='VN'")).teams==='fc_b,fc_c');
   await p.screenshot({path:__dirname+'/vteam4.png'});
+  await p.fill('[data-vf="phone"]','03-9999-0000'); await p.press('[data-vf="phone"]','Tab'); await p.waitForTimeout(1500);
+  ok('本部の管理者：今までどおり業者のページで直せる', (await one("select phone from vendors where id='VN'")).phone==='03-9999-0000'&&!!(await p.$('#vRename'))&&!!(await p.$('[data-vactive]')));
   await p.click('#vpBack'); await p.waitForTimeout(400);
   // B に切り替え
   await p.click('#orgBtn'); await p.waitForTimeout(250); await p.click('[data-orgsw="fc_b"]'); await p.waitForTimeout(1900); await toV(p);

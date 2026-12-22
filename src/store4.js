@@ -240,6 +240,8 @@ async function dbSaveNow(){
       const arr=DB[t]||[], seen=new Set(), ups=[], dels=[], after=[];
       arr.forEach(r=>{ if(!r.id)return; seen.add(r.id); const k=t+':'+r.id, sg=sig(r); if(recLast[k]!==sg){ const row=recToRow(t,r); ups.push(row); after.push([k,sg]); sentRows[k]=row; } });
       Object.keys(recLast).forEach(k=>{ if(k.indexOf(t+':')!==0)return; const id=k.slice(t.length+1); if(!seen.has(id)){ dels.push(id); ownDel[k]=Date.now(); } });
+      /* 業者を書けるのは本部の管理者だけ（DB の決まり）。ほかの人の画面からは送らない（1つ断られると、あとの表の保存まで止まるため） */
+      if(t==='vendors'&&!(ME&&ME.role==='hq')){ dels.forEach(id=>delete ownDel[t+':'+id]); ups.length=dels.length=after.length=0; }
       plan[t]={ups,dels,after};
     }
     for(const t of Object.keys(COLS)){
