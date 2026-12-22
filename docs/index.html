@@ -633,6 +633,19 @@ label.estup{cursor:pointer}
 .cptodo.warn{border-color:var(--warn);background:var(--warn-bg)}.cptodo.todo{border-color:#E0A21B;background:#FBEFD0}.cptodo.wait{font-weight:400;color:var(--sub)}
 .cptodo em{font-style:normal;font-weight:700;color:var(--acc);white-space:nowrap;font-size:12.5px}.cptodo:hover em{text-decoration:underline}
 .cpform{grid-template-columns:repeat(4,1fr)}.cpform .full{grid-column:1/-1}
+/* 案件情報：2枚に分けて、1行に1つ。枠は触っている行だけ */
+.cinbar{margin:0 0 8px}.cinbar .note{margin:0}.cincols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-bottom:12px}.cincols>.card{margin:0;padding:4px 22px 8px;min-width:0}
+.cincols section{padding:12px 0;border-top:1px solid var(--line)}.cincols section:first-child{border-top:0}.cincols h3{font-size:16px;margin:0 0 4px}
+.cinr{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr) auto;gap:0 8px;align-items:center;min-height:40px;border-bottom:1px solid var(--line2)}.cinr:last-child{border-bottom:0}
+.cinr label.fl{margin:0;font-size:14px}.cinr small{font-size:12.5px;color:var(--sub)}.cinng{color:var(--warn);font-size:12.5px;margin-left:6px}
+.cinv{position:relative;display:flex;gap:6px;min-width:0}.cinv input,.cinv select{flex:1;min-width:0;height:34px;font-size:15px;border:1.5px solid transparent;border-radius:8px;background:transparent;padding:0 9px;text-align:left}
+.cinv input[type=date],.cinv input[type=month]{flex:0 1 170px}.cinv input[type=time]{flex:0 0 110px}.cinv input[type=number]{flex:0 1 170px}.cinv select{flex:0 1 auto;max-width:100%;appearance:none;-webkit-appearance:none;padding-right:26px;background:no-repeat right 9px center/10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237C8783' stroke-width='1.5'/%3E%3C/svg%3E")}
+.cinr:hover .cinv input,.cinr:hover .cinv select{border-color:#B9C3C6;background-color:var(--card)}.cinr .cinv input:focus,.cinr .cinv select:focus{border-color:var(--acc);background-color:var(--card);outline:none;box-shadow:0 0 0 3px rgba(15,95,98,.12)}
+.cinv input::-webkit-calendar-picker-indicator{opacity:.35}.cinv input::placeholder{color:#7C8783}.cinv option{color:var(--ink)}
+.cinr.cinem .cinv::before,.ciny{position:absolute;left:10.5px;top:0;line-height:34px;pointer-events:none;font-size:15px}.cinr.cinem .cinv::before{content:'—';color:#7C8783}.ciny{font-weight:400;color:var(--ink);font-variant-numeric:tabular-nums}
+.cinr.cinem:hover .cinv::before,.cinr.cinem:focus-within .cinv::before,.cinv input:focus+.ciny{display:none}.cinr.cinem:not(:hover):not(:focus-within) .cinv input,.cinr.cinem:not(:hover):not(:focus-within) .cinv select,.cinv input[type=number]:not(:focus){color:transparent}
+.cinr.fromdoc .cinv input,.cinr.fromdoc .cinv select{border-left:3px solid #8FB8A4}.cinr.fromdoc .fl::after{content:'書類から';margin-left:6px;font-size:12.5px;color:var(--sub);font-weight:400}
+@media(max-width:1100px){.cincols{grid-template-columns:1fr}}
 @media(max-width:900px){.cpgrid4,.cpform{grid-template-columns:repeat(2,1fr)}}
 .siteinfo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;font-size:12.5px;color:var(--sub)}
 .siteinfo label{display:inline-flex;align-items:center;gap:6px;flex:1 1 300px}.siteinfo input{flex:1;height:30px;min-width:0}
@@ -6645,25 +6658,33 @@ function vCase(){
       <div class="card"><h3 class="cph">日付</h3><div class="cpkvs">${kv('起算日（次回入居）',md(c.kisan))}${kv('完了希望日（依頼元）',md(c.want))}${kv('完了予定日（弊社）',md(c.plan))}${kv('完了日',md(c.done))}${kv('請求月',c.bill?mlabel(c.bill):'')}</div>
         ${c.memo?`<p class="note" style="margin:8px 0 0">${esc(c.memo)}</p>`:''}</div>`;
   } else if(cpTab==='案件情報'){
-    const dk=cpDoc&&cpDoc.case===c.id?cpDoc.f:[], F=(l,h,full)=>{ const m=/data-cf="(\w+)"/.exec(h), fd=m&&dk.indexOf(m[1])>=0; return `<div class="${[full?'full':'',fd?'fromdoc':''].join(' ').trim()}"><label class="fl">${l}</label>${h}</div>`; }, T=(f,ph)=>`<input type="text" data-cf="${f}" value="${esc(c[f]||'')}" placeholder="${ph||''}">`, D=f=>`<input type="date" data-cf="${f}" value="${esc(c[f]||'')}">`;
-    const canEd=!ME||ME.role!=='viewer';
-    body=`<div class="card"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">物件</h3><span class="grow"></span>${canEd?`<span class="note" style="margin:0">${!c.addr||!c.keyInfo?'空いている欄を、依頼書・発注書から埋められる':''}</span><button class="btn small" id="cpRead" title="依頼書・発注書・写真・Excel・メールの文から読む。ブラウザの中だけで読み、どこにも送らない">書類から読み取る</button>`:''}</div><div class="fg cpform">
-        ${F('物件名・号室',T('prop'),1)}${F('住所'+(c.addr?'':' <span style="color:var(--warn)">未入力</span>'),T('addr','業者ページ・発注書に出る'),1)}
-        ${F('鍵情報'+(c.keyInfo?'':' <span style="color:var(--warn)">未入力</span>'),T('keyInfo','キーボックスの場所・番号など。発注書と、作業日が近い業者のページに出る'),1)}
-        ${F('顧客',`<select data-cf="client">${opts(CLIENTS(),c.client,'（未設定）')}${c.client&&!isClient(c.client)?`<option selected>${esc(c.client)}</option>`:''}</select>`)}
-        ${F('案件タイプ',`<select data-cf="kind">${tOpts(c.kind)}</select>`)}
-        ${F('間取り',`<select data-cf="madori"><option value="">${mad.guess?'（推測を使う：'+esc(mad.v)+'）':'（未設定）'}</option>${MADORI.map(x=>`<option${x===c.madori?' selected':''}>${x}</option>`).join('')}</select>`)}
-        ${F('ステータス',`<select data-cf="st">${opts(STATUS,c.st)}</select>`)}
-        ${REPS().length||c.rep||c.mgr?F('営業担当'+(c.rep?'':' <span style="color:var(--warn)">未入力</span>'),repSel(c.rep,'data-cf="rep" title="室内確認・立会を行った人"'))+F('施工管理',repSel(c.mgr,'data-cf="mgr" title="業者手配を行った人"')):''}
-        ${F('鍵交換',`<select data-cf="keyx">${opts(['','有'],c.keyx||'')}</select>`)}${F('設備保証',`<select data-cf="warr">${opts(['','有'],c.warr||'')}</select>`)}
-        ${F('依頼元の物件コード',T('propCode','依頼元の発注書と、このコードでくっつける'))}
-        ${F('メモ（発注内容）',T('memo'),1)}</div></div>
-      <div class="card"><h3 class="cph">日付とお金</h3><div class="fg cpform">
-        ${F('解約日',D('cancelDate'))}${F('退去日',D('outDate'))}${F('立会日',`<span style="display:flex;gap:6px">${D('meetDate')}<input type="time" data-cf="meetTime" value="${esc(c.meetTime||'')}" style="width:104px" title="立会の時刻"></span>`)}${F('立会の種類',`<select data-cf="meetKind"><option value="">（未設定）</option>${MEETK.map(x=>`<option${x===c.meetKind?' selected':''}>${x}</option>`).join('')}${c.meetKind&&MEETK.indexOf(c.meetKind)<0?`<option selected>${esc(c.meetKind)}</option>`:''}</select>`)}
-        ${F('起算日（次回入居日）',D('kisan'))}${F('施工の開始日',D('workStart'))}${F('完了希望日（依頼元）',D('want'))}${F('完了予定日（弊社）'+(c.planManual?' 手入力':' 工程の最終日から自動'),D('plan'))}${F('完了日',D('done'))}
-        ${F('売上（税抜）',`<input type="number" data-cf="sales" value="${c.sales||0}" step="100">`)}${F('追加受注（税抜）',`<input type="number" data-cf="add" value="${c.add||0}" step="100">`)}
-        ${F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`)}${F('報告日',D('report'))}</div>
-        <p class="note" style="margin:10px 0 0">案件の番号 ${esc(c.id)}${c.caseNo||c.recv?'　受注受付 '+esc(c.caseNo||c.recv):''}　変えた瞬間に保存される。</p></div>
+    /* 1行に1つ（左＝名前、右＝値）。まとまりは新しい案件の窓と同じ：必ず見る所・現場・日付・お金・そのほか。ステータスは上の見出しで変える。
+       枠は触っている行だけ。空の欄は「—」（cinem）、金額は ¥ とカンマで重ねて出す（ciny）。触ると元の入力欄になる */
+    const dk=cpDoc&&cpDoc.case===c.id?cpDoc.f:[], canEd=!ME||ME.role!=='viewer', NG=v=>v?'':' <span class="cinng">未入力</span>';
+    const F=(l,h,v,more)=>{ const m=/data-cf="(\w+)"/.exec(h), fd=m&&dk.indexOf(m[1])>=0; return `<div class="cinr${v?'':' cinem'}${fd?' fromdoc':''}"><label class="fl">${l}</label><span class="cinv">${h}</span>${more?`<small>${more}</small>`:''}</div>`; };
+    const T=(f,l,ph,ng)=>F(l+(ng?NG(c[f]):''),`<input type="text" data-cf="${f}" value="${esc(c[f]||'')}" placeholder="${ph||'—'}">`,1), D=(f,l,more)=>F(l,`<input type="date" data-cf="${f}" value="${esc(c[f]||'')}">`,c[f],more);
+    const S=(f,l,o,v)=>F(l,`<select data-cf="${f}">${o}</select>`,v), Y=(f,l)=>F(l,`<input type="number" data-cf="${f}" value="${c[f]||0}" step="100"><b class="ciny">${yen(+c[f]||0)}</b>`,1);
+    const sec=(t,h)=>`<section><h3>${t}</h3>${h}</section>`, hasRep=REPS().length||c.rep||c.mgr;
+    body=`<div class="bar cinbar"><span class="note">案件の番号 ${esc(c.id)}${c.caseNo||c.recv?'　受注受付 '+esc(c.caseNo||c.recv):''}　変えた瞬間に保存される。</span><span class="grow"></span>${canEd?`<span class="note">${!c.addr||!c.keyInfo?'空いている欄を、依頼書・発注書から埋められる':''}</span><button class="btn small" id="cpRead" title="依頼書・発注書・写真・Excel・メールの文から読む。ブラウザの中だけで読み、どこにも送らない">書類から読み取る</button>`:''}</div>
+      <div class="cincols"><div class="card">
+        ${sec('必ず見る所',T('prop','物件名・号室')
+          +S('client','顧客',opts(CLIENTS(),c.client,'（未設定）')+(c.client&&!isClient(c.client)?`<option selected>${esc(c.client)}</option>`:''),c.client)
+          +S('kind','案件タイプ',tOpts(c.kind),1)
+          +(hasRep?F('営業担当'+NG(c.rep),repSel(c.rep,'data-cf="rep" title="室内確認・立会を行った人"'),c.rep):'')
+          +D('workStart','施工の開始日')+D('want','完了希望日（依頼元）'))}
+        ${sec('現場',T('addr','住所','業者ページ・発注書に出る',1)
+          +F('鍵情報'+NG(c.keyInfo),`<input type="text" data-cf="keyInfo" value="${esc(c.keyInfo||'')}" placeholder="キーボックスの場所・番号など" title="発注書と、業者のページに出る">`,1)
+          +S('madori','間取り',`<option value="">${mad.guess?'（推測を使う：'+esc(mad.v)+'）':'（未設定）'}</option>`+MADORI.map(x=>`<option${x===c.madori?' selected':''}>${x}</option>`).join(''),c.madori||mad.guess)
+          +S('keyx','鍵交換',opts(['','有'],c.keyx||''),c.keyx)+S('warr','設備保証',opts(['','有'],c.warr||''),c.warr))}
+      </div><div class="card">
+        ${sec('日付',D('cancelDate','解約日')+D('outDate','退去日')
+          +F('立会日',`<input type="date" data-cf="meetDate" value="${esc(c.meetDate||'')}"><input type="time" data-cf="meetTime" value="${esc(c.meetTime||'')}" title="立会の時刻">`,c.meetDate||c.meetTime)
+          +S('meetKind','立会の種類',`<option value="">（未設定）</option>`+MEETK.map(x=>`<option${x===c.meetKind?' selected':''}>${x}</option>`).join('')+(c.meetKind&&MEETK.indexOf(c.meetKind)<0?`<option selected>${esc(c.meetKind)}</option>`:''),c.meetKind)
+          +D('kisan','起算日（次回入居日）')+D('plan','完了予定日（弊社）',c.planManual?'手入力':'工程の最終日から自動')+D('done','完了日')+D('report','報告日'))}
+        ${sec('お金',Y('sales','売上（税抜）')+Y('add','追加受注（税抜）')+F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`,c.bill))}
+        ${sec('そのほか',(hasRep?F('施工管理',repSel(c.mgr,'data-cf="mgr" title="業者手配を行った人"'),c.mgr):'')
+          +T('propCode','依頼元の物件コード','依頼元の発注書と、このコードでくっつける')+T('memo','メモ（発注内容）'))}
+      </div></div>
       <div class="card" id="afCard"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">アフター対応（手直し・入居中修繕）</h3><span class="note" style="margin:0">${afList().filter(a=>a.case===c.id).length?afList().filter(a=>a.case===c.id).length+'件':'なし'}</span><span class="grow"></span>
           ${ME&&ME.role!=='viewer'?`<button class="btn small" data-afnew="${esc(c.id)}">＋ 手直しを足す</button>`:''}</div>
         ${afList().filter(a=>a.case===c.id).length?`<div class="tw" style="max-height:none"><table class="aft">${afHead(true)}<tbody>${afRows(afList().filter(a=>a.case===c.id),true)}</tbody></table></div>`:'<p class="note" style="margin:0">この案件に、依頼元から手直しの連絡が来たら、ここから足す。左のメニューの「アフター対応」に並ぶ。</p>'}</div>
@@ -8659,9 +8680,10 @@ document.addEventListener('change',e=>{
     pr[f]=(f==='price'||f==='sell')?(+el.value||0):el.value;
     save();renderSoon();return;}
   if(el.dataset&&el.dataset.stc){ if(!stConfirm(el.dataset.stc,el.value,el))return; setField(el.dataset.stc,'st',el.value); renderSoon(); return; }
-  if(el.dataset&&el.dataset.cf==='st'&&tab==='case'&&cpCase&&!stConfirm(cpCase,el.value,el))return;
   if(el.dataset&&el.dataset.cf&&tab==='case'&&cpCase&&cpDoc&&cpDoc.case===cpCase)cpDoc.f=cpDoc.f.filter(x=>x!==el.dataset.cf);   /* 手で直した欄は「書類から」の印を外す */
-  if(el.dataset&&el.dataset.cf&&tab==='case'&&cpCase){ setField(cpCase,el.dataset.cf,el.value); renderSoon(); return; }
+  if(el.dataset&&el.dataset.cf&&tab==='case'&&cpCase){ const r=el.closest('.cinr'), y=r&&r.querySelector('.ciny');   /* 描き直すまでの間も、重ねた「—」と金額を今の値に合わせる */
+    if(r&&el.type!=='text')r.classList.toggle('cinem',![...r.querySelectorAll('[data-cf]')].some(x=>x.value)); if(y)y.textContent=yen(+el.value||0);
+    setField(cpCase,el.dataset.cf,el.value); renderSoon(); return; }
   if(el.dataset&&el.dataset.cinfo){ const c=DB.cases.find(x=>x.id===el.dataset.c); if(c){ snap('cinfo:'+c.id+':'+el.dataset.cinfo); c[el.dataset.cinfo]=el.value.trim(); save(); renderSoon(); } return; }
   if(el.id==='pdfFile'&&!el.closest('#pdfAskW')){ const f=el.files&&el.files[0]; el.value=''; if(f&&oCase)readPdfFile(oCase,f); return; }
   if(el.id==='estFile'){ if(el.files&&el.files[0]&&oCase)estUpload(oCase,el.files[0]); return; }
