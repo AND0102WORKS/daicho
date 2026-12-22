@@ -185,6 +185,7 @@ async function dbLoad(){
   off.forEach(r=>{ if((r.days||[]).length)(DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).slice(); });
   DB.offx={}; off.forEach(offxSet);
   settings.filter(r=>!r.org||r.org==='hq'||r.org===ORG).sort((a,b)=>(a.org==='hq'?0:1)-(b.org==='hq'?0:1)).forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
+    else if(r.key==='watch'){ if(r.org===ORG&&Array.isArray(r.value))DB.watch=r.value; }   /* 予定を見る職人（チームごと。業者の id） */
     else if(r.key==='vendor_from')DB.startFrom=typeof r.value==='string'?r.value:'';   /* 使い始めの日：これより前に作った案件は台帳の画面から隠し、業者ページにも出さない（データは消さない） */
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
     else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;
@@ -222,7 +223,9 @@ function reset(){ toast('v4 では「元データに戻す」は無い（デー�
 function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],afters:[],mats:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
 
 /* ---- 保存：変わった行だけ ---- */
-function senRefresh(){ M.senzoku.length=0; DB.vendors.filter(v=>v.sched===true&&(typeof vUse!=='function'||vUse(v))).forEach(v=>M.senzoku.push(v.name)); }
+/* 手配ボードにいつも出す人。チームを見ているときは、そのチームが選んだ職人（設定 watch）。まだ選んでいなければ「予定を管理する」印の人 */
+function senRefresh(){ M.senzoku.length=0; const w=ORG!=='hq'&&!orgAll()&&Array.isArray(DB.watch)?DB.watch:null;
+  DB.vendors.filter(v=>(w?w.indexOf(v.id)>=0&&v.active!==false:v.sched===true)&&(typeof vUse!=='function'||vUse(v))).forEach(v=>M.senzoku.push(v.name)); }
 function save(){ if(typeof syncOrdersFromProcs==='function'){ try{ syncOrdersFromProcs(); }catch(e){} } dbSaveSoon(); }
 function dbSaveSoon(){ dbDirty=true; clearTimeout(dbSaveTimer); dbSaveTimer=setTimeout(dbSaveNow,400); }
 async function dbSaveNow(){

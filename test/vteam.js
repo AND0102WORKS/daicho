@@ -23,6 +23,16 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   r=await as(BB,"select id from prices where id in ('PRA','PRB','PRN','PRF')"); ok('DB：見えない業者の単価は読めない（業者の無い単価・名簿に無い名前は読める）', ids(r)==='PRB,PRF,PRN', r);
   r=await as(BB,"update vendors set teams='fc_b' where id='VAB' returning id"); ok('DB：チームの人は、使えるチームを変えられない', Array.isArray(r)&&r.length===0, r);
 
+  // 休み：自分のチームで使える業者の分だけ
+  await q("insert into days_off(org,who,month,days) values ('hq','Aだけ内装',to_char(current_date,'YYYY-MM'),'{3}'),('hq','B設備',to_char(current_date,'YYYY-MM'),'{5,6}')");
+  r=await as(BB,'select who as id from days_off'); ok('DB：B の人は、B で使える職人の休みだけ読める', ids(r)==='B設備', r);
+  const up=w=>`insert into days_off(org,who,month,days) values ('hq','${w}',to_char(current_date,'YYYY-MM'),'{9}') on conflict (org,who,month) do update set days=excluded.days returning who`;
+  r=await as(BB,up('B設備')); ok('DB：B の人は、B で使える職人の休みを直せる', r.length===1, r);
+  r=await as(BB,up('AB内装')); ok('DB：B の人は、B で使える職人の休みを新しく入れられる', r.length===1, r);
+  r=await as(BB,up('Aだけ内装')); ok('DB：B の人は、よその職人の休みは直せない', !!r.err, r);
+  r=await as(BB,"insert into settings(org,key,value) values ('fc_b','watch','[]') returning key"); ok('DB：B の人は、自分のチームの「予定を見る職人」を書ける', r.length===1, r);
+  r=await as(BB,"insert into settings(org,key,value) values ('fc_a','watch','[]') returning key"); ok('DB：B の人は、よそのチームの分は書けない', !!r.err, r);
+
   const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
   const b=await chromium.launch({args:['--no-proxy-server']});
   const mk=async(me,org)=>{ const p=await b.newPage({viewport:{width:1440,height:900},deviceScaleFactor:2}); await p.addInitScript(([m,o])=>{ if(m)window.__FAKEME=m; if(o&&!localStorage.getItem('aw-org'))localStorage.setItem('aw-org',o); },[me,org]); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message)); p.on('dialog',x=>x.accept());
@@ -47,7 +57,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('B の人：業者のページは文字だけ（電話・担当者が読めて、入力欄が無い）', (await inputs())===0&&bt.includes('03-1111-2222')&&bt.includes('緑川'), bt.slice(0,300));
   ok('B の人：名前を変える・使用停止・削除が出ず、「本部に連絡」と出る', !(await s.$('#vRename,[data-vactive],[data-delv],[data-vkmain]'))&&bt.includes('直したいときは本部に連絡'));
   await s.screenshot({path:__dirname+'/vteam6.png'});
-  for(const x of ['手配中の現場','支払','単価','休み']){ await s.click(`[data-vptab="${x}"]`); await s.waitForTimeout(250); if((await inputs())||(await s.$('.cpbody [data-avoff],.cpbody [data-mtab]')))ok('B の人：'+x+'のタブに直す物が残っている',false); }
+  for(const x of ['手配中の現場','支払','単価','休み']){ await s.click(`[data-vptab="${x}"]`); await s.waitForTimeout(250); if((await inputs())||(await s.$('.cpbody [data-mtab]')))ok('B の人：'+x+'のタブに直す物が残っている',false); }
   // 業者の変更が画面の中で起きても、ほかの入力は保存される
   await s.evaluate(()=>{ vendorOf('B設備').phone='999'; DB.clients.unshift({id:'CLT1',name:'Bの新しい顧客',full:'',method:'弊社仕様',close:31,site:30,mail:'',note:'',src:'手で追加',tpls:[]}); save(); }); await s.waitForTimeout(1500);
   r=[(await one("select phone from vendors where id='VB'")).phone,(await one("select org from clients where id='CLT1'")||{}).org,await s.evaluate(()=>dbState)];
@@ -57,6 +67,19 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('前に頼んだ業者が入っている工程は、名前がそのまま残る（（未定）に化けない）', r.v==='前に頼んだ塗装'&&r.g==='このチームに付いていない', r);
   ok('手配ボードにいつも出る人も、B に付いた人だけ', r.sen==='B設備', r);
   ok('免税などの条件は、付いていない業者でも正しいまま', await s.evaluate(()=>vendorTaxable('前に頼んだ塗装')===false));
+  // 手配ボード：予定を見る職人をチームが選ぶ
+  await s.click('#tabs [data-t="board"]'); await s.waitForTimeout(500);
+  const rows=pg=>pg.$$eval('table.bd tbody th.nm',a=>a.map(x=>x.firstChild.textContent));
+  ok('手配ボード：選ぶ前は、B で使える「予定を管理する」人と、B の現場がある人だけ', (await rows(s)).join()==='B設備,前に頼んだ塗装', await rows(s));
+  await s.click('#watchBtn'); await s.waitForTimeout(300);
+  ok('選ぶ窓：B で使える業者だけ並ぶ', (await s.$$eval('[data-wt]',a=>a.map(x=>x.dataset.wt).sort().join()))==='VAB,VB,VX');
+  await s.check('[data-wt="VAB"] input'); await s.screenshot({path:__dirname+'/vteam7.png'}); await s.click('#askYes'); await s.waitForTimeout(900);
+  ok('選ぶと、手配ボードにその職人が出る', (await rows(s)).slice().sort().join()===['AB内装','B設備','前に頼んだ塗装'].sort().join(), await rows(s));
+  await s.click('[data-off="AB内装"]'); await s.fill('#offT','7,14'); await s.click('#askYes'); await s.waitForTimeout(1500);
+  ok('選んだ職人の休みを、B の人が入れられる', JSON.stringify((await one("select days from days_off where who='AB内装' and org='hq'")||{}).days)==='[7,14]');
+  await s.screenshot({path:__dirname+'/vteam8.png'});
+  await s.reload(); await s.waitForTimeout(1700); await s.click('#tabs [data-t="board"]'); await s.waitForTimeout(500);
+  ok('開き直しても、選んだ人と休みが残る', (await rows(s)).indexOf('AB内装')>=0&&(await T(s,'table.bd')).includes('休み2日'));
   await s.evaluate(()=>{ tab='case'; cpCase='C9001'; cpTab='見積・発注'; render(); });
 
   // ---- 本部の人
@@ -75,6 +98,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await q("update vendors set phone='03-0000-0000' where id='VB'");
   await p.click('#askYes'); await p.waitForTimeout(1500);
   r=await q("select id,teams from vendors where id in ('VN','VA','VAB','VX') order by id"); ok('窓：保存すると、変えた業者だけ変わる', r.map(x=>x.id+':'+x.teams).join(' ')==='VA:fc_a VAB:fc_a,fc_b VN:fc_b VX:*', r);
+  await p.click('#tabs [data-t="board"]'); await p.waitForTimeout(500);
+  ok('本部の手配ボードは今までどおり（選ぶボタンは出ず、「予定を管理する」人が出る）', !(await p.$('#watchBtn'))&&(await rows(p)).includes('Aだけ内装')&&(await rows(p)).includes('B設備')&&!(await rows(p)).includes('AB内装'), await rows(p));
+  await toV(p);
   // 業者のページ
   await p.click('tr[data-vn="未定クリーン"]'); await p.waitForTimeout(500);
   await p.check('.vtbox [data-vteam="fc_c"]'); await p.waitForTimeout(1500);

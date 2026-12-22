@@ -4251,7 +4251,7 @@ function availRows(c,ps,m,D,y,mo){
     <span class="avhelp${avSel?' pick':''}" title="${AVHELP}">${avSel?`${esc(avSel.who)} さん ${md(avSel.ds)} から。終わりの日を押してください（同じ日をもう一度押すと1日だけ）。やり直しは Esc`:'<span class="avq1">？</span>'}</span></div>`,
     rows:(people.length?'':`<tr class="avrow"><th class="nm"></th><td colspan="${D}" class="note" style="padding:8px 10px;text-align:left">${qk?'その名前の業者・職人はいません':'この区分の業者は発注先マスタにいません'}</td></tr>`)+
     people.map(n=>{ const v=vendorOf(n), off=offDays(n,m), kd=[v.defKind,canInspect(v)&&!isInsp(v.defKind)?'検査も':''].filter(Boolean).join('・');
-      return `<tr class="avrow"><th class="nm" data-tw="${esc(n)}|${m}">${esc(n)}<small>${v.sched?(vOffOk()?`<button class="lnk" data-avoff="${esc(n)}|${m}" title="この月の休みを入れる">休み${off.length}日 ✎</button>`:`休み${off.length}日`):esc(kd||'外注')}</small></th>${days.map(d=>cell(n,d)).join('')}</tr>`; }).join('')};
+      return `<tr class="avrow"><th class="nm" data-tw="${esc(n)}|${m}">${esc(n)}<small>${vSen(v)?(vOffOk(v)?`<button class="lnk" data-avoff="${esc(n)}|${m}" title="この月の休みを入れる">休み${off.length}日 ✎</button>`:`休み${off.length}日`):esc(kd||'外注')}</small></th>${days.map(d=>cell(n,d)).join('')}</tr>`; }).join('')};
 }
 function procPanel(c){
   const ps=procsOf(c.id).slice().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
@@ -4538,9 +4538,10 @@ function planStrip(m){
   const busy=(who,mm,d)=>{ const ds=mm+'-'+String(d).padStart(2,'0'); return DB.procs.some(p=>p.who===who&&spanDays(p).indexOf(ds)>=0); };
   const reqs=Object.keys(DB.offx||{}).map(k=>{ const i=k.lastIndexOf('|'); return {who:k.slice(0,i),mm:k.slice(i+1),x:DB.offx[k]}; }).filter(r=>(r.x.req||[]).length&&SEN.indexOf(r.who)>=0).sort((a,b)=>a.mm.localeCompare(b.mm)||a.who.localeCompare(b.who,'ja'));
   const rq=reqs.map(r=>`<div class="plq" data-plq="${esc(r.who)}|${r.mm}"><b>${esc(r.who)}</b><span>${mlab(r.mm)} ${r.x.req.map(d=>`<span class="${busy(r.who,r.mm,d)?'hit':''}">${d}日${busy(r.who,r.mm,d)?'（現場あり）':''}</span>`).join('・')} を休みたい</span>${r.x.reqNote?`<span class="note" style="margin:0">「${esc(r.x.reqNote)}」</span>`:''}<span class="grow"></span>${can?`<button class="btn small primary" data-offok="${esc(r.who)}|${r.mm}">認める</button><button class="btn small" data-offng="${esc(r.who)}|${r.mm}">認めない</button>`:''}</div>`).join('');
-  const fut=m>THIS_M, sub=SEN.filter(n=>offX(n,m).at), not=SEN.filter(n=>!offX(n,m).at);
+  /* 業者ページから予定を出せるのは「予定を管理する」印の人だけ */
+  const S=SEN.filter(n=>(vendorOf(n)||{}).sched), fut=m>THIS_M&&S.length>0, sub=S.filter(n=>offX(n,m).at), not=S.filter(n=>!offX(n,m).at);
   if(!rq&&!fut)return '';
-  return `<div class="card plan" id="planStrip" style="margin-top:10px">${fut?`<div class="pls"><b>${mlab(m)}の予定の提出</b>　<span class="vst ${not.length?'inv':'use'}"><i></i>提出済み ${sub.length}人／${SEN.length}人</span>${not.length?`　<span class="note" style="margin:0">まだ：${not.map(esc).join('・')}</span>`:''}</div>
+  return `<div class="card plan" id="planStrip" style="margin-top:10px">${fut?`<div class="pls"><b>${mlab(m)}の予定の提出</b>　<span class="vst ${not.length?'inv':'use'}"><i></i>提出済み ${sub.length}人／${S.length}人</span>${not.length?`　<span class="note" style="margin:0">まだ：${not.map(esc).join('・')}</span>`:''}</div>
     ${sub.filter(n=>offX(n,m).note).map(n=>`<div class="note" style="margin:4px 0 0">${esc(n)}：「${esc(offX(n,m).note)}」</div>`).join('')}`:''}
     ${rq?`<div class="pls" style="margin-top:${fut?8:0}px"><b>休みの希望（${reqs.length}件）</b>　<span class="note" style="margin:0">職人が業者ページから出した希望。認めると、その日が休みになる。</span></div>${rq}`:''}</div>`;
 }
@@ -4570,11 +4571,12 @@ function vBoard(){
         +(rest>0?`<span class="more">＋${rest}件</span>`:'');
       return `<td class="${cls}" ${attr}>${inner}</td>`;
     }).join('');
-    return `<tr><th class="nm">${esc(w.name)}<small>${w.sen?`<button class="lnk" data-off="${esc(w.name)}" title="この月の休みを入れる">休み${w.off.length}日${w.off.length?'：'+w.off.join(',') :''} ✎</button>${offX(w.name,m).at?`<span class="plok" title="本人が業者ページから出した">本人提出 ${md(fmtD(new Date(offX(w.name,m).at)))}</span>`:''}${(offX(w.name,m).req||[]).length?'<span class="plrq">希望あり</span>':''}`:'外注'}</small></th>${tds}<td class="sm">${n}</td></tr>`;
+    return `<tr><th class="nm">${esc(w.name)}<small>${w.sen?`${vOffOk(vendorOf(w.name))?`<button class="lnk" data-off="${esc(w.name)}" title="この月の休みを入れる">休み${w.off.length}日${w.off.length?'：'+w.off.join(',') :''} ✎</button>`:`休み${w.off.length}日`}${offX(w.name,m).at?`<span class="plok" title="本人が業者ページから出した">本人提出 ${md(fmtD(new Date(offX(w.name,m).at)))}</span>`:''}${(offX(w.name,m).req||[]).length?'<span class="plrq">希望あり</span>':''}`:'外注'}</small></th>${tds}<td class="sm">${n}</td></tr>`;
   }).join('');
   return `<div class="bar"><h2>手配ボード</h2>
       <select id="bMonth" title="表示する月">${MONTHS.map(m=>`<option value="${m}"${m===bMonth?' selected':''}>${mlab(m)}の予定</option>`).join('')}</select>
       <button class="btn small" id="undoBtn">ひとつ戻す</button>
+      ${watchOn()&&ME&&ME.role!=='viewer'?'<button class="btn small" id="watchBtn">予定を見る職人を選ぶ</button>':''}
       <span class="help" title="ここに出ているのは案件台帳の工程そのもの。動かすと台帳の予定日・担当も変わり、完工予定と支払にも同時に反映される。空いているマスを押すと、その職人・その日に予定を入れられる（台帳に無い話も、管理会社・物件名・メモだけで仮に置ける）。チップをドラッグすると別の職人・別の日に移せる（期間はそのまま平行移動）。「続」は前日からの続き。色は顧客ごと（顧客のメニューに登録した順）。休みは斜線">？</span>
       ${location.hash==='#admin'?'<button class="btn small danger" id="resetBtn">元データに戻す（共有保存も10/20時点に戻る）</button>':'<span class="note" style="margin:0">「元データに戻す」は封印（共有保存ごと10/20時点に戻ってしまうため）</span>'}</div>
     ${location.hash==='#admin'?`<div class="card" style="margin-top:10px"><h3 style="margin:0 0 6px">新しい台帳（v4）への移行</h3>
@@ -4585,7 +4587,7 @@ function vBoard(){
     ${planStrip(m)}
     ${(()=>{ const cs=[...new Set(DB.procs.filter(p=>ym(p.date)===m||ym(p.end||'')===m).map(p=>(B[p.case]||{}).client).filter(Boolean))];
         return cs.length?`<div class="legend">${cs.map(k=>`<span><i style="background:${col(k)}"></i>${esc(k)}</span>`).join('')}</div>`:''; })()}
-    <div class="boardwrap"><table class="bd" style="--slots:${slots};width:${112+86*D+54}px"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+    <div class="boardwrap"><table class="bd" style="--slots:${slots};width:${112+86*D+54}px"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${D+2}" class="note" style="padding:14px">${watchOn()?'まだ、予定を見る職人がいない。上の「予定を見る職人を選ぶ」で選ぶ。':'まだ、予定を出す人がいない。'}</td></tr>`}</tbody></table></div>
 `;
 }
 
@@ -5830,7 +5832,7 @@ function vVendorPage(v){
         <button class="btn small" data-vreset="${esc(nm)}" title="リンクが他の人に渡ってしまったとき。今のリンクは使えなくなる">リンクを作り直す</button>
         <button class="btn small ${vState(v)==='non'?'primary':''}" data-vinvite="${esc(nm)}">${vState(v)==='non'?'招待する':'案内をもう一度送る'}</button>`:'<span class="note" style="margin:0">保存中…（少し待つとリンクができる）</span>'}</span>
       <div class="cpsub">${[v.full&&v.full!==nm?esc(v.full):'',v.addr?esc(v.addr):'',v.phone?esc(v.phone):'',vStateNote(v)].filter(Boolean).join('　／　')||'&nbsp;'}</div>
-      <div class="cptabs">${VPTABS.filter(t=>t!=='休み'||v.sched).map(t=>`<button class="${t===vpTab?'on':''}" data-vptab="${t}">${t}${t==='手配中の現場'&&open.length?`<i>${open.length}</i>`:''}</button>`).join('')}</div></div>`;
+      <div class="cptabs">${VPTABS.filter(t=>t!=='休み'||vSen(v)).map(t=>`<button class="${t===vpTab?'on':''}" data-vptab="${t}">${t}${t==='手配中の現場'&&open.length?`<i>${open.length}</i>`:''}</button>`).join('')}</div></div>`;
   let body='';
   /* 管理者でない人：業者を直せるのは本部の管理者だけ（DB の決まり）なので、入力欄を出さず文字だけで見せる */
   const ro=!vIsHq(), V=(l,x,full)=>F(l,`<div class="vro">${x===''||x==null?'—':x}</div>`,full);
@@ -5905,7 +5907,7 @@ function vVendorPage(v){
     const mons=[THIS_M,addM(THIS_M,1),addM(THIS_M,2)];
     body=`<div class="card"><h3 class="cph">休み</h3>${mons.map(m=>{ const d=((DB.off||{})[nm]||{})[m]||[];
       return `<div class="bar" style="margin:0 0 6px"><b style="min-width:90px">${m.slice(0,4)}年${+m.slice(5,7)}月</b><span>${d.length?d.slice().sort((a,b)=>a-b).map(x=>x+'日').join('・'):'<span class="note" style="margin:0">休みの登録なし</span>'}</span>
-        <span class="grow"></span>${ro?'':`<button class="btn small" data-avoff="${esc(nm)}|${m}">休みを入れる</button>`}</div>`; }).join('')}
+        <span class="grow"></span>${vOffOk(v)?`<button class="btn small" data-avoff="${esc(nm)}|${m}">休みを入れる</button>`:''}</div>`; }).join('')}
       <p class="note" style="margin:6px 0 0">休みの日は、工程を組むときの予定表に「休」と出る。</p></div>`;
   }
   return head+`<div class="cpbody">${body}</div>`;
@@ -5962,7 +5964,25 @@ function vInvite(nm){
 }
 /* ---- 業者の追加の申請：協力業者の登録は管理者が持つ。ほかの人は申請を出し、管理者が確かめて承認すると名簿に入る ---- */
 const vIsHq=()=>!!(ME&&ME.role==='hq');
-const vOffOk=()=>!!(ME&&(ME.role==='hq'||(ME.role==='staff'&&(ME.org||'hq')==='hq')));   /* 業者の休みは会社で1つ（本部の行）。チームの人は書けない */
+const vOffOk=v=>!!(ME&&(ME.role==='hq'||(ME.role==='staff'&&((ME.org||'hq')==='hq'||vUse(v)))));   /* 業者の休みは会社で1つ（本部の行）。チームの人は、自分のチームで使える業者の分だけ書ける（DB の決まり） */
+const vSen=v=>v.sched||SEN.indexOf(v.name)>=0;   /* 休みを扱う人：「予定を管理する」印の人と、このチームが予定を見る職人に選んだ人 */
+/* 予定を見る職人を選ぶ：チームごとに、使える業者の中から選ぶ。本部を見ているときは「予定を管理する」の印のまま（ここでは選ばない） */
+const watchOn=()=>orgMulti()&&ORG!=='hq'&&!orgAll();
+function watchDialog(){
+  if(!watchOn()||!ME||ME.role==='viewer')return; const vs=useVendors().filter(v=>v.id&&v.active!==false), el=document.createElement('div'); el.className='ask';
+  el.innerHTML=`<div class="dlg" style="max-width:560px;width:94vw"><h4>予定を見る職人を選ぶ（${esc(orgName(ORG))}）</h4>
+    <p class="note" style="margin:0 0 10px">チェックした人だけ、手配ボードにいつも出て、休みを入れられる。選んでいない人は、このチームの現場がある月だけ出る。</p>
+    ${vs.length?`<input type="search" id="wtQ" placeholder="名前で探す" style="min-width:170px;margin:0 0 8px"><div class="tw" style="max-height:50vh"><table><tbody>
+      ${vs.map(v=>`<tr data-wt="${esc(v.id)}"><td><label class="chk" style="min-height:32px"><input type="checkbox"${SEN.indexOf(v.name)>=0?' checked':''}> <b>${esc(v.name)}</b></label></td><td>${vKindsHtml(v)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">このチームで使える協力業者が、まだいない。協力業者の「業者の追加を申請」から、本部に頼む。</p>'}
+    <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button>${vs.length?'<button class="btn small primary" id="askYes">保存する</button>':''}</div></div>`;
+  el.addEventListener('input',e=>{ if(e.target.id!=='wtQ')return; const q=nkey(e.target.value); el.querySelectorAll('[data-wt]').forEach(tr=>{ const v=DB.vendors.find(x=>x.id===tr.dataset.wt); tr.style.display=v&&(!q||nkey(v.name+' '+(v.full||'')).indexOf(q)>=0)?'':'none'; }); });
+  el.addEventListener('change',e=>e.stopPropagation());
+  el.addEventListener('click',async e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
+    const ids=[...el.querySelectorAll('[data-wt]')].filter(tr=>tr.querySelector('input').checked).map(tr=>tr.dataset.wt); e.target.disabled=true;
+    const {error}=await sb.from('settings').upsert({org:ORG,key:'watch',value:ids}); if(error){ toast('保存できなかった：'+error.message); e.target.disabled=false; return; }
+    DB.watch=ids; senRefresh(); el.remove(); render(); toast(`予定を見る職人を ${ids.length}人にした`); });
+  document.body.appendChild(el);
+}
 const vreqOpen=()=>(typeof VREQ!=='undefined'?VREQ:[]).filter(r=>r.st!=='承認');
 function vreqBand(){
   const rs=vreqOpen(); if(!rs.length)return '';
@@ -8162,6 +8182,7 @@ document.addEventListener('click',e=>{
     if((x=c('tr[data-bopen]'))){ bOpen=x.dataset.bopen; render(); window.scrollTo(0,0); return; }
     if((x=c('tr[data-bcl]'))){ bCl=x.dataset.bcl; bView='case'; render(); return; } }
   if(e.target.id==='vAdd'){ vAddDialog(); return; }
+  if(e.target.id==='watchBtn'){ watchDialog(); return; }
   if(e.target.id==='vTeamSet'){ vTeamDialog(); return; }
   if(e.target.id==='vReq'){ vReqDialog(); return; }
   { const b=e.target.closest&&e.target.closest('[data-vreqsee],[data-vreqdel],[data-vreqagain]'); if(b){ if(b.dataset.vreqsee)vReqSee(b.dataset.vreqsee); else if(b.dataset.vreqdel)vReqDel(b.dataset.vreqdel); else vReqDialog(VREQ.find(x=>x.id===b.dataset.vreqagain)); return; } }
