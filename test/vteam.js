@@ -1,0 +1,98 @@
+// 協力業者の「使えるチーム」：本部が付けたチームの人にだけ、その業者が見えて発注先に選べる。
+// DB の行ごとの決まり・一覧・まとめて決める窓・業者のページ・登録と申請の窓・発注先の候補・予定表（./reset.sh のあとに node vteam.js）
+const {chromium}=require('playwright');const {spawn}=require('child_process');const {Client}=require('pg');
+(async()=>{
+  const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect(); const q=(s,p)=>c.query(s,p).then(r=>r.rows);
+  const one=async(s,p)=>(await q(s,p))[0];
+  const res=[]; const ok=(n,cnd,x)=>{ res.push(!!cnd); console.log((cnd?'OK  ':'NG  ')+n+(x!==undefined&&!cnd?'  '+JSON.stringify(x):'')); };
+  const BB='00000000-0000-0000-0000-0000000000bb', HV='00000000-0000-0000-0000-0000000000ee';
+  await q("insert into auth.users(id,email) values ($1,'b@example.com'),($2,'v@example.com') on conflict do nothing",[BB,HV]);
+  await q("insert into profiles(id,email,name,org,role) values ($1,'b@example.com','B太郎','fc_b','staff') on conflict (id) do update set org='fc_b',role='staff'",[BB]);
+  await q("insert into profiles(id,email,name,org,role) values ($1,'v@example.com','本部見る人','hq','viewer') on conflict (id) do update set org='hq',role='viewer'",[HV]);
+  await q("delete from vendors where id not in ('V1','V2')");
+  await q("insert into vendors(id,name,type,def_kind,active,sched,taxable,teams) values ('VA','Aだけ内装','外注','内装',true,true,true,'fc_a'),('VB','B設備','外注','設備',true,true,true,'fc_b'),('VAB','AB内装','外注','内装',true,false,true,'fc_a,fc_b'),('VX','共通資材','経費','',true,false,true,'*'),('VN','未定クリーン','外注','清掃',true,false,false,''),('VO','前に頼んだ塗装','外注','内装',true,false,false,'fc_a')");
+  await q("insert into prices(id,org,name,kind,unit,price,who) values ('PRA','hq','Aの単価','内装','㎡',900,'Aだけ内装'),('PRB','hq','Bの単価','設備','式',5000,'B設備'),('PRN','hq','共通の単価','内装','㎡',800,''),('PRF','hq','名簿に無い人の単価','内装','㎡',700,'だれか')");
+  await q("insert into cases(id,org,client,prop,kind,st,live,ord,sales) values ('C9001','fc_b','','Bハイツ 101','清掃・修繕','受注',true,'未',50000)");
+  await q("insert into procs(id,org,case_id,kind,who,start_date,amt) values ('P9001','fc_b','C9001','内装','前に頼んだ塗装',current_date,10000)");
+  const as=async(uid,sql)=>{ await q('begin'); try{ await q("grant select,insert,update,delete on all tables in schema public to authenticated"); await q("select set_config('request.jwt.claim.sub',$1,true)",[uid]); await q('set local role authenticated'); const r=await q(sql); await q('rollback'); return r; }catch(e){ await q('rollback'); return {err:e.message}; } };
+  const ids=r=>Array.isArray(r)?r.map(x=>x.id).sort().join():JSON.stringify(r);
+
+  // ---- DB
+  let r=await as(BB,'select id from vendors'); ok('DB：B の人は、B に付いた業者・全チームの業者・もう頼んだことのある業者だけ読める', ids(r)==='VAB,VB,VO,VX', r);
+  r=await as(HV,'select id from vendors'); ok('DB：本部の人（閲覧だけ）は全部読める', r.length===8, r);
+  r=await as(BB,"select id from prices where id in ('PRA','PRB','PRN','PRF')"); ok('DB：見えない業者の単価は読めない（業者の無い単価・名簿に無い名前は読める）', ids(r)==='PRB,PRF,PRN', r);
+  r=await as(BB,"update vendors set teams='fc_b' where id='VAB' returning id"); ok('DB：チームの人は、使えるチームを変えられない', Array.isArray(r)&&r.length===0, r);
+
+  const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
+  const b=await chromium.launch({args:['--no-proxy-server']});
+  const mk=async(me,org)=>{ const p=await b.newPage({viewport:{width:1440,height:900},deviceScaleFactor:2}); await p.addInitScript(([m,o])=>{ if(m)window.__FAKEME=m; if(o&&!localStorage.getItem('aw-org'))localStorage.setItem('aw-org',o); },[me,org]); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message)); p.on('dialog',x=>x.accept());
+    await p.goto('http://localhost:8787/'); await p.waitForTimeout(1700); return p; };
+  const toV=async p=>{ await p.click('#tabs [data-t="vendor"]'); await p.waitForTimeout(500); if(await p.$('#vpBack')){ await p.click('#vpBack'); await p.waitForTimeout(400); } };
+  const names=p=>p.$$eval('#main tr.vrow',a=>a.map(x=>x.dataset.vn).sort().join());
+  const T=(p,s)=>p.textContent(s).then(t=>t.replace(/\s+/g,' '));
+
+  // ---- チームの人
+  const s=await mk({id:BB,role:'staff',org:'fc_b',name:'B太郎',fin:false}); await toV(s);
+  ok('B の人の一覧：B に付いた業者だけ', (await names(s))===['AB内装','B設備','共通資材'].sort().join(), await names(s));
+  ok('B の人：上の件数も自分の分だけ', (await T(s,'#main .kpi .k b'))==='3');
+  ok('B の人：使えるチームの列・決める窓・招待するは出ない', !(await T(s,'#main')).includes('使えるチーム')&&!(await s.$('#vTeamSet'))&&!(await s.$('[data-vinvite]')));
+  await s.screenshot({path:__dirname+'/vteam1.png'});
+  await s.click('#main tr.vrow'); await s.waitForTimeout(500);
+  ok('B の人：業者のページに「業者ページを見る」「リンクを作り直す」「招待する」は出ない', !(await s.$('[data-vinvite]'))&&!(await s.$('[data-vreset]'))&&!(await T(s,'#main')).includes('業者ページを見る'));
+  r=await s.evaluate(()=>{ const d=document.createElement('select'); d.innerHTML=vendorSel(''); const o=[...d.options].map(x=>x.value).filter(Boolean).sort().join(); d.innerHTML=vendorSel('前に頼んだ塗装'); return {o,v:d.value,g:d.selectedOptions[0].parentNode.label,sen:SEN.slice().join(),kinds:avKinds().join()}; });
+  ok('B の人：発注先の候補は B に付いた業者だけ', r.o===['AB内装','B設備','共通資材'].sort().join(), r);
+  ok('前に頼んだ業者が入っている工程は、名前がそのまま残る（（未定）に化けない）', r.v==='前に頼んだ塗装'&&r.g==='このチームに付いていない', r);
+  ok('手配ボードにいつも出る人も、B に付いた人だけ', r.sen==='B設備', r);
+  ok('免税などの条件は、付いていない業者でも正しいまま', await s.evaluate(()=>vendorTaxable('前に頼んだ塗装')===false));
+  await s.evaluate(()=>{ tab='case'; cpCase='C9001'; cpTab='見積・発注'; render(); });
+
+  // ---- 本部の人
+  const p=await mk(null,'hq'); await toV(p);
+  ok('本部：全部見える・使えるチームの列', (await names(p)).split(',').length===8&&(await T(p,'#main thead')).includes('使えるチーム'));
+  ok('本部：印（全チーム／A・B／本部だけ）', (await T(p,'tr[data-vn="共通資材"]')).includes('全チーム')&&(await T(p,'tr[data-vn="AB内装"]')).includes('Aチーム Bチーム')&&(await T(p,'tr[data-vn="未定クリーン"]')).includes('本部だけ'));
+  await p.screenshot({path:__dirname+'/vteam2.png'});
+  await p.click('#vTeamSet'); await p.waitForTimeout(300);
+  await p.check('[data-vtid="VN"] [data-vteam="fc_b"]'); await p.check('[data-vtid="VA"] [data-vteam="*"]');
+  ok('窓：「全チーム」を入れると、ほかのチェックも入って固まる', await p.$eval('[data-vtid="VA"] [data-vteam="fc_c"]',e=>e.checked&&e.disabled));
+  await p.uncheck('[data-vtid="VA"] [data-vteam="*"]');
+  ok('窓：外すと、前のチェックに戻る', await p.$eval('[data-vtid="VA"]',e=>[...e.querySelectorAll('[data-vteam]')].filter(x=>x.checked).map(x=>x.dataset.vteam).join())==='fc_a');
+  await p.fill('#vtQ','未定'); await p.waitForTimeout(100);
+  ok('窓：名前で絞れる', (await p.$$eval('[data-vtid]',a=>a.filter(x=>x.style.display!=='none').length))===1);
+  await p.fill('#vtQ',''); await p.screenshot({path:__dirname+'/vteam3.png'});
+  await q("update vendors set phone='03-0000-0000' where id='VB'");
+  await p.click('#askYes'); await p.waitForTimeout(1500);
+  r=await q("select id,teams from vendors where id in ('VN','VA','VAB','VX') order by id"); ok('窓：保存すると、変えた業者だけ変わる', r.map(x=>x.id+':'+x.teams).join(' ')==='VA:fc_a VAB:fc_a,fc_b VN:fc_b VX:*', r);
+  // 業者のページ
+  await p.click('tr[data-vn="未定クリーン"]'); await p.waitForTimeout(500);
+  await p.check('.vtbox [data-vteam="fc_c"]'); await p.waitForTimeout(1500);
+  ok('業者のページでも変えられる', (await one("select teams from vendors where id='VN'")).teams==='fc_b,fc_c');
+  await p.screenshot({path:__dirname+'/vteam4.png'});
+  await p.click('#vpBack'); await p.waitForTimeout(400);
+  // B に切り替え
+  await p.click('#orgBtn'); await p.waitForTimeout(250); await p.click('[data-orgsw="fc_b"]'); await p.waitForTimeout(1900); await toV(p);
+  ok('本部の人も、左上を B にすると B の業者だけ', (await names(p))===['AB内装','B設備','共通資材','未定クリーン'].sort().join(), await names(p));
+  await p.click('#vAdd'); await p.waitForTimeout(300);
+  ok('登録の窓：見ているチームにチェックが入っている', await p.$eval('.ask .vtbox',e=>[...e.querySelectorAll('[data-vteam]')].filter(x=>x.checked).map(x=>x.dataset.vteam).join())==='fc_b');
+  await p.fill('#vaName','B新人'); await p.click('#askYes'); await p.waitForTimeout(1500);
+  ok('登録：付けたチームで入る', (await one("select teams from vendors where name='B新人'")||{}).teams==='fc_b');
+  ok('B を見て保存しても、ほかの業者は消えない', (await one("select count(*)::int n from vendors")).n===9);
+  // 登録済みの業者を、チームが申請した（チームの人には見えないので申請できる）→ 本部が足すだけ
+  await q("insert into vendor_requests(id,org,name,kind,by_name) values ('VR1','fc_b','Aだけ内装','内装','B太郎')");
+  await p.reload(); await p.waitForTimeout(1700); await toV(p); await p.click('[data-vreqsee="VR1"]'); await p.waitForTimeout(300);
+  await p.screenshot({path:__dirname+'/vteam5.png'});
+  await p.click('#vsDup'); await p.waitForTimeout(1800);
+  r=await one("select v.teams,r.st,r.vendor_id from vendors v, vendor_requests r where v.id='VA' and r.id='VR1'"); ok('登録済みの業者の申請：「Bチームで使えるようにする」で、チームが足されて承認になる', r.teams==='fc_a,fc_b'&&r.st==='承認'&&r.vendor_id==='VA', r);
+  // 新しい業者の申請
+  await q("insert into vendor_requests(id,org,name,kind,by_name) values ('VR2','fc_c','C塗装','内装','C花子')");
+  await p.reload(); await p.waitForTimeout(1700); await toV(p); await p.click('[data-vreqsee="VR2"]'); await p.waitForTimeout(300); await p.click('#askYes'); await p.waitForTimeout(2000);
+  ok('新しい業者の申請を承認すると、申請したチームに付く', (await one("select teams from vendors where name='C塗装'")||{}).teams==='fc_c');
+  // 全チーム：見るだけ
+  await p.click('#orgBtn'); await p.waitForTimeout(250); await p.click('[data-orgsw="*"]'); await p.waitForTimeout(1900); await toV(p);
+  ok('全チーム：全部見えて、決める窓は押せない', (await names(p)).split(',').length===10&&await p.$eval('#vTeamSet',e=>e.disabled));
+  // チームが1つだけの会社
+  await q("update orgs set active=false where id<>'hq'"); await p.evaluate(()=>localStorage.setItem('aw-org','hq')); await p.reload(); await p.waitForTimeout(1700); await toV(p);
+  ok('チームが1つだけの会社：列も窓も出ず、業者は全部見える', !(await p.$('#vTeamSet'))&&!(await T(p,'#main')).includes('使えるチーム')&&(await names(p)).split(',').length===10);
+  ok('画面のエラーなし', s.errs.length===0&&p.errs.length===0, s.errs.concat(p.errs));
+  console.log(`\n${res.filter(x=>x).length}/${res.length} OK`);
+  await b.close(); srv.kill(); await c.end(); process.exit(res.every(x=>x)?0:1);
+})().catch(e=>{ console.error('NG  途中で止まった',e.message); process.exit(1); });

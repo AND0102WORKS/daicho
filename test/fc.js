@@ -1,5 +1,5 @@
 // フランチャイズの仕切り：本部＋チーム（A〜D）。本部の人は左上で見るチームを切り替える（全チーム＝見るだけ）。
-// チームの人は自分のチームだけ。業者・単価表は全チーム共通。設定のチーム・利用者のチーム。DB の行ごとの決まり（RLS）も確かめる
+// チームの人は自分のチームだけ。業者は「使えるチーム」に付いた分だけ、単価表は全チーム共通。設定のチーム・利用者のチーム。DB の行ごとの決まり（RLS）も確かめる
 // （./reset.sh のあとに node fc.js）
 const {chromium}=require('playwright');const {spawn}=require('child_process');const {Client}=require('pg');
 (async()=>{
@@ -17,7 +17,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await q("insert into profiles(id,email,name,org,role) values ('00000000-0000-0000-0000-0000000000bb','b@example.com','B太郎','fc_b','staff') on conflict (id) do update set org='fc_b',role='staff'");
   const asB=async(sql)=>{ await q('begin'); try{ await q("grant select,insert,update,delete on all tables in schema public to authenticated"); await q("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000bb',true)"); await q('set local role authenticated'); const r=await q(sql); await q('rollback'); return r; }catch(e){ await q('rollback'); return {err:e.message}; } };
   let r=await asB("select id from cases order by id"); ok('チームの人：自分のチームの案件だけ読める', Array.isArray(r)&&r.map(x=>x.id).join()==='C9001', r);
-  r=await asB("select count(*)::int n from vendors"); ok('チームの人：業者は全部読める（全チーム共通）', r[0]&&r[0].n>=2, r);
+  await q("update vendors set teams='fc_b' where id='V1'"); await q("update vendors set teams='fc_a' where id='V2'");   // V1 は B、V2 は A だけ
+  r=await asB("select id from vendors order by id"); ok('チームの人：業者は、本部が自分のチームに付けた分だけ読める', Array.isArray(r)&&r.map(x=>x.id).join()==='V1', r);
   r=await asB("select count(*)::int n from prices"); ok('チームの人：単価表も読める', r[0]&&r[0].n>=1, r);
   r=await asB("select key from settings where org='hq' and key='statuses'"); ok('チームの人：本部の設定を読める', r.length===1, r);
   r=await asB("select id from clients"); ok('チームの人：顧客は自分のチームだけ', Array.isArray(r)&&r.map(x=>x.id).join()==='CLB', r);

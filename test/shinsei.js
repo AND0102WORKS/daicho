@@ -12,6 +12,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await q("insert into profiles(id,email,name,org,role) values ($1,'c@example.com','C花子','fc_c','staff') on conflict (id) do update set org='fc_c',role='staff'",[CC]);
   const as=async(uid,sql)=>{ await q('begin'); try{ await q("grant select,insert,update,delete on all tables in schema public to authenticated"); await q("select set_config('request.jwt.claim.sub',$1,true)",[uid]); await q('set local role authenticated'); const r=await q(sql); await q('rollback'); return r; }catch(e){ await q('rollback'); return {err:e.message}; } };
 
+  await q("update vendors set teams='fc_b' where name='長沼俊介'");   // B で使える業者
   // ---- DB の行ごとの決まり
   await q("insert into vendor_requests(id,org,name,kind,by_name) values ('VRB','fc_b','B設備','設備','B太郎'),('VRC','fc_c','C塗装','塗装','C花子')");
   let r=await as(BB,"select id from vendor_requests order by id"); ok('チームの人は、自分のチームの申請だけ読める', r.length===1&&r[0].id==='VRB', r);

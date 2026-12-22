@@ -13,7 +13,7 @@ const SB_URL='__SB_URL__', SB_KEY='__SB_KEY__';
 let sb=null, SESSION=null, ME=null, ORG='hq';
 /* ---- 所属（チーム）。本部の人は左上で見るチームを切り替える（'*'＝全チームを見るだけ）。チームの人は自分のチームだけ ----
    案件・工程・明細・発注・顧客・入金・支払・完了報告・請求書・アフター対応・材料は、見ているチームの分だけ読む。
-   業者・単価表は全チーム共通。設定はチームに無ければ本部のものを使う。番号（発注番号・請求書の番号）は会社で1本 */
+   業者は、本部が「使えるチーム」に付けたチームだけ（vendors.teams）。単価表は全チーム共通（見えない業者の単価は出ない）。設定はチームに無ければ本部のものを使う。番号（発注番号・請求書の番号）は会社で1本 */
 let ORGS=[];
 const ORG_ALL='*', ORG_TBL={cases:1,procs:1,lines:1,orders:1,clients:1,receipts:1,reports:1,bills:1,afters:1,mats:1};   /* 業者への支払・業者の休み・振込先は会社で1つ（本部） */
 const orgAll=()=>ORG===ORG_ALL;
@@ -47,7 +47,7 @@ const TABLES={
   orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token','to_org'],
           map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id',toOrg:'to_org'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
-  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by'],
+  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by','teams'],
           map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole',payBy:'pay_by'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
   clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls','own','read_rule'],
           map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d',readRule:'read_rule'}, dates:[], bools:['own']},
@@ -222,7 +222,7 @@ function reset(){ toast('v4 では「元データに戻す」は無い（デー�
 function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],afters:[],mats:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
 
 /* ---- 保存：変わった行だけ ---- */
-function senRefresh(){ M.senzoku.length=0; DB.vendors.filter(v=>v.sched===true).forEach(v=>M.senzoku.push(v.name)); }
+function senRefresh(){ M.senzoku.length=0; DB.vendors.filter(v=>v.sched===true&&(typeof vUse!=='function'||vUse(v))).forEach(v=>M.senzoku.push(v.name)); }
 function save(){ if(typeof syncOrdersFromProcs==='function'){ try{ syncOrdersFromProcs(); }catch(e){} } dbSaveSoon(); }
 function dbSaveSoon(){ dbDirty=true; clearTimeout(dbSaveTimer); dbSaveTimer=setTimeout(dbSaveNow,400); }
 async function dbSaveNow(){
