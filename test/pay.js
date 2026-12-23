@@ -40,7 +40,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('[data-mkstmt="長沼俊介"]'); await saved();
   const iv=await one("select id,kind,month,total,st from invoices where who='長沼俊介'");
   ok('支払明細書を作れる（承認済みの完了報告から）', !!iv&&iv.kind==='支払明細書'&&iv.month==='2026-11'&&iv.total===24200&&(await T('tr[data-pwho="長沼俊介"]')).includes('支払予定'), iv);
-  await p.click('tr[data-pwho="長沼俊介"] [data-invpaid]'); await saved();
+  await p.click('tr[data-pwho="長沼俊介"] [data-invpaid]'); await w(); await p.click('#ipYes'); await saved();
   ok('支払済みにできる', (await one("select st from invoices where who='長沼俊介'")).st==='支払済'&&(await T('tr[data-pwho="長沼俊介"]')).includes('支払済'));
   // 振込の一覧（経理の印のある人だけ）
   await p.click('#pBank'); await w(); t=await T('.ask');

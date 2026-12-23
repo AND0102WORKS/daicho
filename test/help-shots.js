@@ -56,7 +56,7 @@ const OUT=path.join(__dirname,'..','docs','help'), VT='tokhelp0000000000000001';
   await p.click('#addCase'); await w(600);
   await p.fill('#ncProp','みほんメゾン 103'); await p.selectOption('#ncClient','みほん管理'); await p.selectOption('#ncKind',{index:1});
   await p.click('[data-nctab="site"]'); await p.fill('#ncAddr','東京都見本区5-6-7'); await p.fill('#ncKey','キーボックス 玄関横 番号0000'); await p.selectOption('#ncRep','山田').catch(()=>{}); await w(300);
-  await shot('1-2-mado','.ncdlg',[['[data-ncf="prop"]','1'],['[data-ncf="client"]','2'],['#ncKind','3'],['[data-ncf="addr"]','4'],['[data-ncf="key"]','5']],{pad:0,to:'#ncKind',noScroll:true});
+  await shot('1-2-mado','.ncdlg',[['[data-ncf="prop"]','1'],['[data-ncf="client"]','2'],['#ncKind','3'],['[data-ncf="addr"]','4'],['[data-ncf="key"]','5']],{pad:0,noScroll:true});
   await shot('1-4-tsukuru','.ncdlg .askbtn',[['#askYes','']],{pad:40});
   await p.click('#askYes'); await w(1500);
   const nid=await p.evaluate(()=>DB.cases.find(x=>x.prop==='みほんメゾン 103').id);
@@ -95,6 +95,8 @@ const OUT=path.join(__dirname,'..','docs','help'), VT='tokhelp0000000000000001';
   await p.click(`.kk[data-addkind="${cid}|清掃"]`); await w(800);
   const day=await p.evaluate(()=>{ const d=new Date(); d.setDate(d.getDate()+2); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; });
   const cell=`td.av[data-ask="見本クリーン|${day}"]`;
+  if(!(await p.$(cell))){ await p.click('#pPrev'); await w(700); }   /* 予定表は完了予定の月で開く。月末に撮ると2日後が前の月になる */
+  await p.$eval(cell,e=>e.scrollIntoView({block:'nearest',inline:'center'})); await w(300);
   await shot('4-2-yoteihyou',MAIN(270,260),[[cell,'']]);
   await p.click(cell); await w(300); await p.click(cell); await w(700);
   await shot('4-3-dashin','.ask > div',[['[data-askgo="ask"]','']],{pad:0});
@@ -115,8 +117,8 @@ const OUT=path.join(__dirname,'..','docs','help'), VT='tokhelp0000000000000001';
   await shot('5-4-ichiran',MAIN(490,140),[['TEXT:送付済','']]);
 
   // 業者：承諾 → 完了報告（台帳の図のために進める）
-  await me('sched'); await v.click('a.olink.wait'); await v.waitForTimeout(1300); await v.fill('#by','見本').catch(()=>{}); await v.click('#accept'); await v.waitForTimeout(1200);
-  await me('sched'); await v.click('.job [data-rep]'); await v.waitForTimeout(400); await v.fill('#rNote','完了しました'); await v.click('#rSend'); await v.waitForTimeout(1800);
+  await v.goto('http://localhost:8787/order.html?t='+(await q("select token from orders where case_id=$1",[cid]))[0].token+'&v='+VT); await v.waitForTimeout(1300); await v.fill('#by','見本').catch(()=>{}); await v.click('#accept'); await v.waitForTimeout(1200);
+  await me('cases'); await v.click('[data-rep]'); await v.waitForTimeout(400); await v.fill('#rNote','完了しました'); await v.click('#rSend'); await v.waitForTimeout(1800);
 
   // ---- 6 完了報告
   await reload(); await open(cid,'概要');
@@ -129,8 +131,8 @@ const OUT=path.join(__dirname,'..','docs','help'), VT='tokhelp0000000000000001';
   await open(cid,'概要');
   await shot('7-1-kanryoubi',MAIN(0,420),[['.cptodo','']]);
   await p.click('.cptodo'); await w(700);
-  await shot('7-2-kanryoubi-ran','.card:has([data-cf="done"])',[['[data-cf="done"]','1'],['[data-cf="bill"]','2']]);
-  await p.fill('[data-cf="done"]',await p.evaluate(()=>fmtD(new Date()))); await p.keyboard.press('Tab'); await w(1500);
+  await p.fill('#dkDone',await p.evaluate(()=>fmtD(new Date()))); await shot('7-2-kanryoubi-ran','#doneDlg .askbox',[['#dkDone','1'],['#dkBill','2'],['#dkGo','3']],{pad:0,noScroll:true});
+  await p.click('#dkGo'); await w(1500);
   await p.evaluate(()=>{ const c=DB.cases.find(x=>x.id==='C2001'); iMonth=c.bill||THIS_M; tab='bill'; render(); window.scrollTo(0,0); }); await w(900);
   await shot('7-3-seikyu',MAIN(0,330),[['#iMonth','1'],['TEXT:請求書を作る','2']]);
 
