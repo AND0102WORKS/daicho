@@ -66,6 +66,23 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await q("update cases set sales=1 where id='S1'");
   await p.reload(); await w(2000); await p.click('#tabs [data-t="seisan"]'); await w(1200); await p.click('tr[data-seiorg="fc_c"] button'); await w(1200);
   ok('締めたあとは、案件を直しても数字が変わらない', (await T('#seiSheet')).includes('386,000円'));
+  // ---- 振込済みの印（締めた月にだけ）
+  t=await T('#seiPaidRow'); ok('締めると「振込済みにする」が出る（日付は今日が入っている）', t.includes('まだ振込の印がありません')&&!!(await p.$('#seiPaid'))&&(await p.inputValue('#seiPaidDate')).length===10, t);
+  await p.fill('#seiPaidDate',D(28)); await p.click('#seiPaid'); await w(1500);
+  let pd=await one("select to_char(paid_date,'YYYY-MM-DD') d, paid_by from team_settles where org='fc_c' and month=$1",[M]);
+  ok('「振込済みにする」で日付が残る', pd.d===D(28), pd);
+  t=await T('#seiPaidRow'); ok('精算書に「振込済み」と日付。締めの取り消しは出ない', t.includes('振込済み')&&!!(await p.$('#seiUnpaid'))&&!(await p.$('#seiOpen')), t);
+  await p.screenshot({path:__dirname+'/seisan-paid1.png'});
+  let e2=await q("select team_settle_close('fc_c',$1,true)",[M]).catch(e=>({err:e.message})); ok('印がある間は、締めを取り消せない', !!e2.err&&e2.err.includes('振込済み'), e2);
+  e2=await q("select team_settle_paid('fc_b',$1,current_date)",[M]).catch(e=>({err:e.message})); ok('締めていない月には、印を付けられない', !!e2.err&&e2.err.includes('締めて'), e2);
+  r=await as(CC,"select team_settle_paid('fc_c',$1,current_date)",[M]); ok('チームの人は、印を付けられない', !!r.err, r);
+  await p.click('.bseg [data-seiorg=""]'); await w(1500);
+  t=await T('tr[data-seiorg="fc_c"] [data-seipaid]'); ok('全チームの一覧に「振込済み」と日付', t.includes('振込済み'), t);
+  ok('締めていないチームは「締めてから」', (await T('tr[data-seiorg="fc_d"] [data-seipaid]')).includes('締めてから'));
+  await p.screenshot({path:__dirname+'/seisan-paid2.png'});
+  await p.click('tr[data-seiorg="fc_c"] button'); await w(1200);
+  await p.click('#seiUnpaid'); await w(1500);
+  ok('印を取り消すと、元に戻る（締めの取り消しがまた出る）', (await one("select paid_date from team_settles where org='fc_c' and month=$1",[M])).paid_date===null&&!!(await p.$('#seiOpen'))&&!!(await p.$('#seiPaid')));
   await p.click('#seiOpen'); await w(1500);
   t=await T('#seiSheet'); ok('締めを取り消すと、今の数字で計算し直す', !t.includes('386,000円')&&t.includes('まだ締めていません')&&(await one("select count(*)::int n from team_settles")).n===0, t.slice(0,200));
   await q("update cases set sales=290000 where id='S1'");

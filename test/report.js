@@ -100,7 +100,7 @@ const ok=(name,cond,extra)=>{ console.log((cond?'OK  ':'NG  ')+name+(extra!==und
   await L.goto('http://localhost:8787/'); await L.waitForTimeout(1500);
   await L.evaluate(()=>{tab='pay';payMon=THIS_M;render();}); await L.waitForTimeout(400);
   ok('台帳に請求書が出る',(await L.$$('[data-invpaid]')).length===1);
-  await L.click('[data-invpaid]'); await L.waitForTimeout(1200);
+  await L.click('[data-invpaid]'); await L.waitForTimeout(300); await L.click('#ipYes'); await L.waitForTimeout(1200);
   ok('支払済になった',(await q("select st from invoices where who='長沼俊介'"))[0].st==='支払済');
   await L.click('[data-mkstmt="FORCE-ONE"]'); await L.waitForTimeout(1500);
   const st=(await q("select * from invoices where who='FORCE-ONE'"))[0];

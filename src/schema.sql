@@ -3106,3 +3106,67 @@ begin
   return new;
 end $$;
 revoke execute on function link_vendor_id(), link_client_id() from public, anon, authenticated;
+
+-- ===== 2026-12-19 精算書に振込済みの印（migration 20261219a_settle_paid） =====
+-- 2026-12-19 精算書に「振込済み」の印（足すだけ）
+--  ・締めた月にだけ付けられる（金額が動かないように）。印がある間は、締めを取り消せない
+--  ・本部の管理者だけが付ける・外す。チームの人は見るだけ
+alter table team_settles add column if not exists paid_date date;
+alter table team_settles add column if not exists paid_by text default '';
+
+create or replace function team_settle_paid(p_org text, p_month text, p_date date) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if my_role()<>'hq' then raise exception '本部の管理者だけが付けられる'; end if;
+  update team_settles set paid_date=p_date, paid_by=case when p_date is null then '' else coalesce((select name from profiles where id=auth.uid()),'') end
+    where org=p_org and month=p_month;
+  if not found then raise exception '先にこの月を締めてください'; end if;
+  return true;
+end $$;
+revoke execute on function team_settle_paid(text,text,date) from public, anon;
+grant execute on function team_settle_paid(text,text,date) to authenticated;
+
+create or replace function team_settle_close(p_org text, p_month text, p_open boolean default false) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare j jsonb;
+begin
+  if my_role()<>'hq' then raise exception '本部の管理者だけが締められる'; end if;
+  if p_open then
+    if exists(select 1 from team_settles where org=p_org and month=p_month and paid_date is not null) then raise exception '振込済みの印を先に取り消してください'; end if;
+    delete from team_settles where org=p_org and month=p_month; return null; end if;
+  select data into j from team_settles where org=p_org and month=p_month; if found then return j; end if;
+  j := team_settle(p_org,p_month);
+  insert into team_settles(org,month,data,closed_by) values (p_org,p_month,j,coalesce((select name from profiles where id=auth.uid()),''));
+  return j;
+end $$;
+
+create or replace function team_settle_view(p_org text, p_month text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare t team_settles%rowtype;
+begin
+  if not (my_role()='hq' or (my_role() in ('staff','viewer') and my_org()=p_org)) then raise exception '自分のチームの精算書だけ見られる'; end if;
+  select * into t from team_settles where org=p_org and month=p_month;
+  if found then return jsonb_build_object('closed',true,'closed_by',t.closed_by,'closed_at',t.closed_at,'paid_date',t.paid_date,'paid_by',coalesce(t.paid_by,''),'data',t.data); end if;
+  return jsonb_build_object('closed',false,'data',team_settle(p_org,p_month));
+end $$;
+
+-- ====================================================================
+-- 2026-12-23 業者の請求書・支払明細書を、会社の側で取り消す（支払済みになる前だけ）。関数と、変更の記録（audit）を付ける仕組みを足すだけ（表は変えない）
+-- 載っていた完了報告を「まだ請求していない」に戻してから、請求書の行を消す。消した中身は変更の記録（audit）に残る
+create or replace function cancel_invoice(p_id text) returns int
+language plpgsql security definer set search_path = public as $$
+declare i invoices%rowtype; k int;
+begin
+  if not coalesce(my_role()='hq' or (my_role()='staff' and my_org()='hq'),false) then raise exception '本部の人だけが取り消せる'; end if;
+  select * into i from invoices where id=p_id for update;
+  if not found then raise exception 'この請求書は、もう無い'; end if;
+  if i.st='支払済' then raise exception '支払済みのものは取り消せない'; end if;
+  update reports set invoice_id='' where invoice_id=p_id; get diagnostics k = row_count;
+  delete from invoices where id=p_id;
+  return k;
+end $$;
+revoke execute on function cancel_invoice(text) from public, anon;
+grant execute on function cancel_invoice(text) to authenticated;
+-- 請求書・支払明細書の変更（支払済み・取り消し・削除）を、だれが・いつ、と一緒に記録に残す
+drop trigger if exists audit_invoices on invoices;
+create trigger audit_invoices after insert or update or delete on invoices for each row execute function audit_row();
