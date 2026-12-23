@@ -35,12 +35,12 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.evaluate(()=>openCasePage('C1302','案件情報')); await w();
   ok('案件情報に「営業担当」「施工管理」の欄。空のときは「未入力」と出る', !!(await p.$('[data-cf="rep"]'))&&!!(await p.$('[data-cf="mgr"]'))&&(await T('.cpbody')).includes('未入力'));
   const st0=(await one("select st from cases where id='C1302'")).st;
-  const other=await p.$eval('[data-cf="st"]',s=>[...s.options].map(o=>o.value).find(v=>v!==s.value));
-  await p.selectOption('[data-cf="st"]',other); await saved();
+  const other=await p.$eval('.cphead .stsel',s=>[...s.options].map(o=>o.value).find(v=>v!==s.value));
+  await p.selectOption('.cphead .stsel',other); await saved();
   ok('営業担当が空のままステータスを変えようとすると、止まって「営業担当が入っていません」の窓が出る', (await one("select st from cases where id='C1302'")).st===st0&&(await T('#repAsk')).includes('営業担当が入っていません'));
   await p.selectOption('#repPick','見本太郎'); await p.click('#repOk'); await saved();
   ok('窓で営業担当を選ぶと、案件に入る', (await one("select sales_rep from cases where id='C1302'")).sales_rep==='見本太郎');
-  await p.selectOption('[data-cf="st"]',other); await saved();
+  await p.selectOption('.cphead .stsel',other); await saved();
   ok('営業担当を入れたあとは、ステータスを変えられる', (await one("select st from cases where id='C1302'")).st===other);
   // 発注：営業担当が空だと作れない／作ると、施工管理に発注した人が入る
   await q("insert into cases(id,client,prop,kind,st,live,sales) values ('CT9','日本財託','担当見本 109','工事一式','受注',true,30000)");

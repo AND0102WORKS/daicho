@@ -14,7 +14,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
     const ck=r.querySelector('input[type=radio]:checked'); return {cls:r.className,pick:ck?ck.value:'',txt:r.textContent.replace(/\s+/g,' ')}; },lab);
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(2200);
   await p.click('[data-cpage="C1302"]'); await w(); await p.click('.cptabs [data-cptab="案件情報"]'); await w();
-  ok('案件情報の「物件」の見出しに「書類から読み取る」', !!(await p.$('#cpRead')));
+  ok('案件情報の上に「書類から読み取る」', !!(await p.$('#cpRead')));
   await shot(0);
   await p.click('#cpRead'); await w();
   ok('窓が開く（どこにも送らない）', (await T('#crDrop')).includes('どこにも送らない'));
@@ -28,7 +28,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('#crYes'); await saved();
   const r1=await one("select addr,key_info,cancel_date::text cd,meet_date::text md,meet_time,kisan::text ks,madori,prop,prop_code from cases where id='C1302'");
   ok('選んだ値だけ入る（解約日は今のまま）', /見本町/.test(r1.addr)&&/メールボックス/.test(r1.key_info)&&r1.cd==='2026-12-19'&&r1.md==='2026-12-21'&&r1.meet_time==='10:00'&&r1.ks==='2027-01-10'&&r1.madori==='1LDK'&&r1.prop==='見本パークワンズ 1201', r1);
-  ok('書類から入れた欄に印', (await p.$$('.cpform .fromdoc')).length>=5, (await p.$$('.cpform .fromdoc')).length);
+  ok('書類から入れた欄に印', (await p.$$('.cincols .fromdoc')).length>=5, (await p.$$('.cincols .fromdoc')).length);
   ok('住所・鍵情報の「未入力」が消える', !(await T('.cpsub')).includes('未入力'), await T('.cpsub'));
   await shot(2);
   // 違う値を選んで書き換える
