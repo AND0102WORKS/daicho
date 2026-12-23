@@ -31,6 +31,19 @@ const VT='aa11bb22cc33dd44ee55ff66';
   ok('今日からの打診は出る', (await q("select * from my_asks($1)",[VT])).length===1);
   await q("delete from settings where key='vendor_from'");
   x=await cnt(); ok('設定を消すと元どおり', x.sch.includes('PA')&&x.sch.includes('PB')&&x.ord===1&&x.inv===1, x);
+  // ---- 精算書：使い始めの日より前に作った案件は数えない。チームに設定が無ければ本部の設定を使う ----
+  { await q("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000aa',false)");
+    const M=(await one("select to_char(current_date,'YYYY-MM') m")).m;
+    await q("insert into cases(id,org,client,prop,kind,st,live,sales,done,created_at) values ('SOLD','fc_a','日本財託','まえの案件 1','清掃','完工',true,62300,current_date,now()-interval '30 days'),('SNEW','fc_a','日本財託','あとの案件 2','清掃','完工',true,50000,current_date,now())");
+    await q("insert into procs(id,org,case_id,kind,who,start_date,amt) values ('SPO','fc_a','SOLD','清掃',$1,current_date,11000),('SPN','fc_a','SNEW','清掃',$1,current_date,7000)",[vn]);
+    const st=async()=>{ const r=(await one("select team_settle('fc_a',$1) j",[M])).j; return {s1:+r.s1,s5:+r.s5,own:r.own.map(z=>z.case).sort().join(',')}; };
+    let z=await st(); ok('精算書：設定が無いときは全部数える', z.s1===112300&&z.s5===18000&&z.own==='SNEW,SOLD', z);
+    await q(`insert into settings(org,key,value) values ('hq','vendor_from',to_jsonb(to_char(current_date,'YYYY-MM-DD')))`);
+    z=await st(); ok('精算書：本部に使い始めの日があると、チームの前の案件は売上にも業者代にも数えない', z.s1===50000&&z.s5===7000&&z.own==='SNEW', z);
+    ok('チームに設定が無ければ本部の使い始めの日を使う', (await one("select vendor_from('fc_a')=current_date ok"))&&(await one("select vendor_from('fc_a')=current_date ok")).ok===true);
+    await q(`insert into settings(org,key,value) values ('fc_a','vendor_from',to_jsonb(to_char(current_date-60,'YYYY-MM-DD')))`);
+    z=await st(); ok('精算書：チームに自分の使い始めの日があれば、そちらを使う', z.s1===112300&&z.own==='SNEW,SOLD', z);
+    await q("delete from settings where key='vendor_from'"); await q("delete from procs where id in ('SPO','SPN')"); await q("delete from cases where id in ('SOLD','SNEW')"); }
   // ---- 台帳：使い始めの日より前に作った案件を、全員の画面から隠す ----
   {
     const {chromium}=require('playwright');const {spawn}=require('child_process');
@@ -45,6 +58,25 @@ const VT='aa11bb22cc33dd44ee55ff66';
     const ids=await p.$$eval('[data-cpage]',a=>[...new Set(a.map(x=>x.dataset.cpage))]);
     ok('台帳：使い始めの日より前に作った案件は出ない。後に作った案件は出る', ids.length===1&&ids[0]==='CNEW', ids);
     ok('台帳：「隠しています（全員共通）」の帯が出る', (await p.textContent('.hidebar.on')||'').includes('全員共通'));
+    /* 支払：隠した案件の分だけの請求書は「0件・¥0」の行で残らない。出している案件の分が混ざる請求書・中身の分からない請求書は残す */
+    await q("insert into procs(id,org,case_id,kind,who,start_date,amt) values ('PN','hq','CNEW','清掃',$1,current_date,5000)",[vn]);
+    await q("insert into reports(id,org,proc_id,case_id,who,done_date,base,extra,st) values ('RN','hq','PN','CNEW',$1,current_date,5000,0,'承認')",[vn]);
+    const mon=(await one("select to_char(current_date,'YYYY-MM') m")).m, it=a=>JSON.stringify(a.map(x=>({report_id:x,base:5000,extra:0})));
+    await q("update invoices set month=$1,items=$2,total=22000 where id='IA'",[mon,it(['RA'])]);
+    await q("insert into invoices(id,org,who,kind,month,items,total) values ('IMIX','hq',$1,'請求書',$2,$3,27500),('INONE','hq',$1,'請求書',$2,'[]',3300)",[vn,mon,it(['RA','RN'])]);
+    await p.reload(); await p.waitForTimeout(1800);
+    const pay=()=>p.evaluate(m=>{ ME.fin=true; tab='pay'; payMon=m; pMode='month'; pView='vendor'; pWho=''; pSt=''; render();
+      const a=[...document.querySelectorAll('[data-invdoc]')].map(x=>x.dataset.invdoc).sort().join(','); payBankList(); const t=[...document.querySelectorAll('.ask')].pop(), b=t.innerText; t.remove(); return {a,b,n:DB.invoices.length}; },mon);
+    let y=await pay();
+    ok('支払：隠した案件だけの請求書は出ない。混ざった請求書・中身の分からない請求書は出る', y.a==='IMIX,INONE', y.a);
+    ok('振込の一覧も同じ', !y.b.includes('22,000')&&y.b.includes('27,500')&&y.b.includes('3,300'));
+    ok('請求書のデータは3枚とも残っている', y.n===3&&(await one("select count(*)::int n from invoices")).n===3);
+    await q("delete from invoices where id in ('IMIX','INONE')"); await p.reload(); await p.waitForTimeout(1800);
+    y=await pay(); ok('隠した案件の請求書だけなら、業者の行ごと消える', y.a===''&&!(await p.$(`[data-pwho="${vn}"] [data-invdoc]`)), y.a);
+    await q("delete from settings where key='vendor_from'"); await p.reload(); await p.waitForTimeout(1800);
+    y=await pay(); ok('使い始めの日を外すと、請求書は元どおり出る', y.a==='IA'&&y.b.includes('22,000'), y.a);
+    await p.evaluate(()=>setHideOld(true)); y=await pay();
+    ok('このブラウザだけ隠したとき：支払の表からは消え、振込の一覧には残る（払い漏れを防ぐ）', y.a===''&&y.b.includes('22,000'), y.a);
     ok('台帳：データは消えていない', (await one("select count(*)::int n from cases")).n>1);
     await p.screenshot({path:'/tmp/w/hajime-daicho.png',clip:{x:0,y:0,width:1300,height:420}});
     ok('ページのエラーなし', errs.length===0, errs);

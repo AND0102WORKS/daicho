@@ -19,11 +19,11 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('選ぶと保存される。行を開いたことにはならない', (await one("select st from cases where id='CS1'")).st==='現調済'&&await p.evaluate(()=>selCase!=='CS1'));
   // 案件ページ・右の入力欄でも確かめる
   await p.evaluate(()=>{ tab='case'; cpCase='CS2'; cpTab='案件情報'; render(); }); await w();
-  dlgOk=false; dlgMsg=''; await p.selectOption('[data-cf="st"]','施工中'); await saved();
-  ok('案件ページでも確かめる：やめると変わらない', dlgMsg.includes('状態見本 102')&&(await one("select st from cases where id='CS2'")).st==='現調済'&&(await p.$eval('[data-cf="st"]',x=>x.value))==='現調済');
-  dlgOk=true; await p.selectOption('[data-cf="st"]','施工中'); await saved();
+  dlgOk=false; dlgMsg=''; await p.selectOption('.cphead .stsel','施工中'); await saved();
+  ok('案件ページでも確かめる：やめると変わらない', dlgMsg.includes('状態見本 102')&&(await one("select st from cases where id='CS2'")).st==='現調済'&&(await p.$eval('.cphead .stsel',x=>x.value))==='現調済');
+  dlgOk=true; await p.selectOption('.cphead .stsel','施工中'); await saved();
   ok('「OK」を押すと変わる', (await one("select st from cases where id='CS2'")).st==='施工中');
-  await p.selectOption('[data-cf="st"]','現調済'); await saved();
+  await p.selectOption('.cphead .stsel','現調済'); await saved();
   await p.evaluate(()=>{ tab='ledger'; selCase='CS2'; render(); }); await w();
   dlgOk=false; dlgMsg=''; await p.selectOption('select[data-f="st"]','施工中'); await saved();
   ok('右の入力欄でも確かめる：やめると変わらない', dlgMsg.includes('状態見本 102')&&(await one("select st from cases where id='CS2'")).st==='現調済');

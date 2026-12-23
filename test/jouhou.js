@@ -1,0 +1,33 @@
+// 案件ページの案件情報：2枚に分けて1行に1つ。枠は触っている行だけ・空の欄は「—」・金額は ¥ とカンマ（./reset.sh のあとに node jouhou.js）
+const {chromium}=require('playwright');const {spawn}=require('child_process');const {Client}=require('pg');
+let ng=0;const ok=(n,c,x)=>{ console.log((c?'OK  ':'NG  ')+n+(c||x===undefined?'':'  '+JSON.stringify(x))); if(!c)ng++; };
+(async()=>{
+  const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect(); const one=(s,p)=>c.query(s,p).then(r=>r.rows[0]);
+  const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore'}); await new Promise(r=>setTimeout(r,800));
+  const b=await chromium.launch({args:['--no-proxy-server']}); const p=await b.newPage({viewport:{width:1500,height:950},locale:'ja-JP'}); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
+  const saved=()=>p.waitForTimeout(1800);
+  const css=(f,k)=>p.$eval(`[data-cf="${f}"]`,(x,k)=>getComputedStyle(x)[k],k), emp=f=>p.$eval(`[data-cf="${f}"]`,x=>x.closest('.cinr').classList.contains('cinem')), CLR='rgba(0, 0, 0, 0)';
+  const away=async()=>{ await p.evaluate(()=>document.activeElement&&document.activeElement.blur()); await p.mouse.move(5,5); };
+  await p.goto('http://localhost:8787/'); await p.waitForTimeout(2000);
+  await p.evaluate(()=>openCasePage('C1302','案件情報')); await saved();
+  const secs=await p.$$eval('.cincols>.card',a=>a.map(x=>[...x.querySelectorAll('h3')].map(h=>h.textContent).join('・')));
+  ok('2枚：左＝必ず見る所・現場、右＝日付・お金・そのほか', secs.length===2&&secs[0]==='必ず見る所・現場'&&secs[1]==='日付・お金・そのほか', secs);
+  const fs=await p.$$eval('.cincols [data-cf]',a=>a.map(x=>x.dataset.cf)), all='prop client kind workStart want addr keyInfo madori keyx warr cancelDate outDate meetDate meetTime meetKind kisan plan done report sales add bill propCode memo'.split(' ');
+  ok('今までの欄が全部ある（1つずつ）。ステータスは上の見出しだけ', all.every(f=>fs.filter(x=>x===f).length===1)&&!fs.includes('st')&&!!(await p.$('.cphead .stsel')), fs);
+  ok('日付の並び：完了予定日 → 完了日 → 起算日 → 報告日', fs.join(' ').includes('plan done kisan report'), fs);
+  await away(); ok('触っていない行は枠を出さない', (await css('prop','borderTopColor'))===CLR);
+  await p.focus('[data-cf="prop"]'); ok('触っている行だけ枠が出る', (await css('prop','borderTopColor'))!==CLR);
+  await away(); ok('空の日付は「—」', (await emp('report'))&&(await css('report','color'))===CLR);
+  await p.fill('[data-cf="report"]','2027-01-15'); await away();
+  ok('入れた日付は、描き直す前からすぐ見える', !(await emp('report'))&&(await css('report','color'))!==CLR);
+  await saved(); ok('日付が保存される', JSON.stringify(await one("select report::text r from cases where id='C1302'")).includes('2027-01-15'));
+  await p.fill('[data-cf="report"]',''); await away(); await saved(); ok('消すと「—」に戻る', await emp('report'));
+  await p.fill('[data-cf="meetTime"]','10:30'); await away(); await saved(); ok('立会の時刻だけ入れても見える', !(await emp('meetDate'))&&(await css('meetTime','color'))!==CLR);
+  await p.fill('[data-cf="sales"]','123456'); await away();
+  ok('金額は ¥ とカンマで出る（描き直す前から）', (await p.$eval('[data-cf="sales"] + .ciny',x=>x.textContent)).replace('￥','¥')==='¥123,456'); await saved();
+  ok('金額が保存され、描き直しても同じ', +(await one("select sales from cases where id='C1302'")).sales===123456&&(await p.$eval('[data-cf="sales"] + .ciny',x=>x.textContent)).replace('￥','¥')==='¥123,456');
+  await p.setViewportSize({width:1000,height:900}); await p.waitForTimeout(300);
+  ok('狭い画面では縦1列になり、横にはみ出さない', await p.evaluate(()=>{ const a=[...document.querySelectorAll('.cincols>.card')].map(x=>x.getBoundingClientRect()), w=document.querySelector('.cincols'); return a[1].top>=a[0].bottom&&w.scrollWidth<=w.clientWidth; }));
+  ok('画面エラーなし', !errs.length, errs);
+  await b.close(); srv.kill(); await c.end(); console.log(ng?'SOME NG':'ALL OK'); process.exit(ng?1:0);
+})();

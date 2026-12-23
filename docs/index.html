@@ -478,15 +478,17 @@ table.bd th .ftag{display:block;margin:3px auto 0;width:max-content}
 table.bd th.fd-r,table.bd td.fd-r{box-shadow:inset 3px 0 0 #C8372D;background:#FBECEA}
 table.bd th.fd-b,table.bd td.fd-b{box-shadow:inset 3px 0 0 #2F6DB5;background:#E8F0FA}
 table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#FBF3D6}
-/* 案件をまたぐ工程表（見るだけ）。--gl＝左の列の幅、--gn＝日の数。日の線と土日・今日の色は、行ごとに塗らず --gbg を敷くだけにする（行が多くても重くしない） */
-.ghv{--gl:372px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:calc(100vh - 118px);font-size:14px}
-.ghv .r{display:flex;border-top:1px solid var(--line2);min-width:calc(var(--gl) + var(--gn)*25px)}
-.ghv .l{width:var(--gl);flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 6px;border-right:1px solid var(--line);position:sticky;left:0;z-index:3;background:var(--card)}
+/* 案件をまたぐ工程表（見るだけ）。--gl＝左の列の幅、--gw＝1日の幅、--gn＝日の数。左右にスクロールして月を移る。日の線と土日・今日の色は、行ごとに塗らず --gbg を敷くだけにする（行も日も多くても重くしない） */
+.ghv{--gl:384px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:calc(100vh - 118px);font-size:14px}
+.ghv .r{display:flex;border-top:1px solid var(--line2);width:calc(var(--gl) + var(--gn)*var(--gw))}
+.ghv .l{width:var(--gl);flex:none;display:flex;align-items:center;gap:8px;padding:0 6px;border-right:1px solid var(--line);position:sticky;left:0;z-index:3;background:var(--card)}
 .ghv .t{position:relative;flex:1;overflow:hidden;background:var(--gbg)}
-.ghv .r.hd{position:sticky;top:0;z-index:5;height:62px;border-top:0;box-shadow:0 1px 0 var(--line)}.ghv .hd .l,.ghv .hd .t{background-color:var(--card2)}.ghv .hd .t{background-image:none}
-.ghv .hd .d{position:absolute;bottom:4px;width:calc(100%/var(--gn));text-align:center;font-size:12.5px;line-height:1.25}.ghv .hd .d small{display:block;font-size:12.5px;color:var(--sub)}.ghv .hd .d.sun small{color:var(--warn)}
+.ghv .go{all:unset;box-sizing:border-box;flex:none;width:28px;height:32px;display:grid;place-items:center;color:var(--sub);cursor:pointer;border-radius:6px}.ghv .go svg{width:18px;height:18px}.ghv .go:hover{background:var(--line2);color:var(--acc)}.ghv .go:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.ghv .b.hit{outline:2px solid var(--acc);outline-offset:2px}
+.ghv .r.hd{position:sticky;top:0;z-index:5;height:62px;border-top:0;box-shadow:0 1px 0 var(--line)}.ghv .hd .l,.ghv .hd .t{background-color:var(--card2)}.ghv .hd .t{background-image:none;overflow:visible}
+.ghv .hd .d{position:absolute;bottom:4px;width:var(--gw);text-align:center;font-size:12.5px;line-height:1.25}.ghv .hd .d small{display:block;font-size:12.5px;color:var(--sub)}.ghv .hd .d.sun small{color:var(--warn)}
 .ghv .hd .d.today b{display:inline-block;min-width:21px;background:var(--acc);color:var(--acc-ink);border-radius:9px}
-.ghv .hd .m{position:absolute;top:4px;padding-left:6px;font-weight:900;font-size:13px;white-space:nowrap}
+.ghv .hd .m{position:absolute;top:0;height:22px;border-left:1px solid var(--line)}.ghv .hd .m b{position:sticky;left:var(--gl);display:inline-block;padding:4px 6px 0;font-weight:900;font-size:13px;white-space:nowrap}
 .ghv .r.c{height:52px}.ghv .r.c.op{border-top-color:var(--line)}.ghv .r.p{height:36px}.ghv .r.p .l{background:var(--card2);padding-left:40px}
 .ghv .ar{all:unset;box-sizing:border-box;flex:none;width:28px;height:40px;text-align:center;font-size:16px;color:var(--acc);cursor:pointer;border-radius:6px}.ghv .ar:hover{background:var(--line2)}.ghv .ar:focus-visible,.ghv .nm:focus-visible,.ghv .b:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .ghv .nm{all:unset;flex:1;min-width:0;cursor:pointer}.ghv .nm b,.ghv .nm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghv .nm b{font-size:14.5px}.ghv .nm small{font-size:12.5px;color:var(--sub)}.ghv .nm:hover b{text-decoration:underline;text-underline-offset:3px}
@@ -497,10 +499,10 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 .ghv .b{all:unset;box-sizing:border-box;position:absolute;height:20px;border-radius:5px;cursor:pointer}
 .ghv .c .b{top:25px;background:#DDE3E2;font-size:12.5px;font-weight:700;line-height:20px;padding:0 8px;white-space:nowrap;overflow:hidden}.ghv .c .b.late{box-shadow:inset 0 0 0 1.5px var(--warn)}
 .ghv .p .b{top:8px;background:var(--k);border:1px solid rgba(30,42,50,.18)}.ghv .p .b.yet{background:var(--card);border:1.5px dashed #8A9792}.ghv .p .b.dn{opacity:.55}
-.ghv .bl{position:absolute;font-size:12.5px;line-height:20px;white-space:nowrap;padding-left:6px;pointer-events:none}.ghv .bl.e{transform:translateX(-100%);padding:0 6px 0 0}.ghv .c .bl{top:25px}.ghv .p .bl{top:8px}.ghv .bl .late{color:var(--warn);font-weight:700}
+.ghv .bl{position:absolute;font-size:12.5px;line-height:20px;white-space:nowrap;padding-left:6px;pointer-events:none}.ghv .c .bl{top:25px}.ghv .p .bl{top:8px}.ghv .bl .late{color:var(--warn);font-weight:700}
 .ghv .fl{position:absolute;top:0;bottom:0;width:2px;background:var(--f)}.ghv .ff{position:absolute;top:3px;margin:0;background:var(--f)}.ghv .ff.e{transform:translateX(-100%);margin-left:2px;padding:3px 6px 3px 9px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,14% 50%)}
 .ghv .no{padding:18px;color:var(--sub)}
-@media (max-width:980px){ .ghv{--gl:210px;max-height:none} .ghv .nm small,.ghv .r.c .un{display:none} .ghv .r.p .l{padding-left:12px} .ghv .r.p .s{display:none} .ghv .gkk{width:74px} }
+@media (max-width:980px){ .ghv{--gl:236px;max-height:calc(100vh - 90px)} .ghv .nm small,.ghv .r.c .un{display:none} .ghv .r.p .l{padding-left:12px} .ghv .r.p .s{display:none} .ghv .gkk{width:74px} }
 .flagline{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;font-size:12.5px}
 .pbar{margin:4px 0 4px;min-height:22px}.pbar .flagline{margin:0}
 .avblock{margin:-2px 0 8px}.avwrap{max-height:206px;overflow:auto;margin:0;border-top:0}
@@ -656,6 +658,19 @@ label.estup{cursor:pointer}
 .cptodo.warn{border-color:var(--warn);background:var(--warn-bg)}.cptodo.todo{border-color:#E0A21B;background:#FBEFD0}.cptodo.wait{font-weight:400;color:var(--sub)}
 .cptodo em{font-style:normal;font-weight:700;color:var(--acc);white-space:nowrap;font-size:12.5px}.cptodo:hover em{text-decoration:underline}
 .cpform{grid-template-columns:repeat(4,1fr)}.cpform .full{grid-column:1/-1}
+/* 案件情報：2枚に分けて、1行に1つ。枠は触っている行だけ */
+.cinbar{margin:0 0 8px}.cinbar .note{margin:0}.cincols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-bottom:12px}.cincols>.card{margin:0;padding:4px 22px 8px;min-width:0}
+.cincols section{padding:12px 0;border-top:1px solid var(--line)}.cincols section:first-child{border-top:0}.cincols h3{font-size:16px;margin:0 0 4px}
+.cinr{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr) auto;gap:0 8px;align-items:center;min-height:40px;border-bottom:1px solid var(--line2)}.cinr:last-child{border-bottom:0}
+.cinr label.fl{margin:0;font-size:14px}.cinr small{font-size:12.5px;color:var(--sub)}.cinng{color:var(--warn);font-size:12.5px;margin-left:6px}
+.cinv{position:relative;display:flex;gap:6px;min-width:0}.cinv input,.cinv select{flex:1;min-width:0;height:34px;font-size:15px;border:1.5px solid transparent;border-radius:8px;background:transparent;padding:0 9px;text-align:left}
+.cinv input[type=date],.cinv input[type=month]{flex:0 1 170px}.cinv input[type=time]{flex:0 0 110px}.cinv input[type=number]{flex:0 1 170px}.cinv select{flex:0 1 auto;max-width:100%;appearance:none;-webkit-appearance:none;padding-right:26px;background:no-repeat right 9px center/10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237C8783' stroke-width='1.5'/%3E%3C/svg%3E")}
+.cinr:hover .cinv input,.cinr:hover .cinv select{border-color:#B9C3C6;background-color:var(--card)}.cinr .cinv input:focus,.cinr .cinv select:focus{border-color:var(--acc);background-color:var(--card);outline:none;box-shadow:0 0 0 3px rgba(15,95,98,.12)}
+.cinv input::-webkit-calendar-picker-indicator{opacity:.35}.cinv input::placeholder{color:#7C8783}.cinv option{color:var(--ink)}
+.cinr.cinem .cinv::before,.ciny{position:absolute;left:10.5px;top:0;line-height:34px;pointer-events:none;font-size:15px}.cinr.cinem .cinv::before{content:'—';color:#7C8783}.ciny{font-weight:400;color:var(--ink);font-variant-numeric:tabular-nums}
+.cinr.cinem:hover .cinv::before,.cinr.cinem:focus-within .cinv::before,.cinv input:focus+.ciny{display:none}.cinr.cinem:not(:hover):not(:focus-within) .cinv input,.cinr.cinem:not(:hover):not(:focus-within) .cinv select,.cinv input[type=number]:not(:focus){color:transparent}
+.cinr.fromdoc .cinv input,.cinr.fromdoc .cinv select{border-left:3px solid #8FB8A4}.cinr.fromdoc .fl::after{content:'書類から';margin-left:6px;font-size:12.5px;color:var(--sub);font-weight:400}
+@media(max-width:1100px){.cincols{grid-template-columns:1fr}}
 @media(max-width:900px){.cpgrid4,.cpform{grid-template-columns:repeat(2,1fr)}}
 .siteinfo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;font-size:12.5px;color:var(--sub)}
 .siteinfo label{display:inline-flex;align-items:center;gap:6px;flex:1 1 300px}.siteinfo input{flex:1;height:30px;min-width:0}
@@ -4651,10 +4666,19 @@ function procPanel(c){
 /* ================= 工程表（案件をまたぐ） =================
    見るだけの画面：ここからは何も書き換えない。直すときは案件か帯を押して「工程を組む」へ移る。
    赤を使うのは、工程の終わりが起算日（次回入居日）を過ぎる案件だけ（完了希望日は青い旗を立てるだけ） */
-let ghFrom='', ghQ='', ghRep='すべて', ghKind='すべて', ghView='完工前の案件', ghBad=false, ghRest=false;
-const ghOpen=new Set(), GHN=31;
-const ghStart=()=>addDays(fmtD(new Date()),-6);
+let ghFrom='', ghAt=null, ghGoal=null, ghQ='', ghRep='すべて', ghKind='すべて', ghView='完工前の案件', ghBad=false;
+const ghOpen=new Set(), GHW=27;   /* GHW＝1日の幅（px） */
 const ghDiff=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
+/* 左右のスクロール：ghFrom＝表の左端の日、ghAt＝いま見えている左端の日（通し番号。描き直しても、ほかの画面から戻っても、同じ所を開く） */
+const ghNum=d=>ghDiff('2020-01-01',d), ghBox=()=>document.querySelector('#main .ghv');
+const ghRead=()=>{ const g=ghBox(); if(g&&ghFrom)ghAt=ghNum(ghFrom)+g.scrollLeft/GHW; };
+function fitGantt(){ const g=ghBox(); if(!g)return; g.scrollLeft=((ghAt==null?ghNum(fmtD(new Date()))-6:ghAt)-ghNum(ghFrom))*GHW; }
+/* その日が左端に来るように動かす */
+function ghGo(d){ const g=ghBox(); if(!g)return; ghGoal={d,t:Date.now()}; g.scrollTo({left:Math.max(0,ghDiff(ghFrom,d)*GHW),behavior:'smooth'}); }
+/* 前の月・次の月の1日へ。続けて押したときは、動いている途中の所ではなく、向かっている先から数える */
+function ghMonth(n){ ghRead(); const d=ghGoal&&Date.now()-ghGoal.t<700?ghGoal.d:addDays(ghFrom,Math.round(ghAt-ghNum(ghFrom))), m=ym(d);
+  ghGo((n<0&&d.slice(8)!=='01'?m:addM(m,n))+'-01'); }
+document.addEventListener('scroll',e=>{ if(tab==='gantt'&&e.target&&e.target.classList&&e.target.classList.contains('ghv'))ghRead(); },true);
 /* 工程の今の状態（言葉, 決まっているか）。上から順に当てはまるもの */
 function ghState(p,who,o,r){
   if(p.prog==='完了'||(o&&OFIN.indexOf(o.st)>=0))return ['完了','dn'];
@@ -4668,11 +4692,18 @@ function ghState(p,who,o,r){
   return [isStaffJob(p.kind)?'社内の予定':'未発注','in'];
 }
 function vGantt(){
-  const from=ghFrom||ghStart(), to=addDays(from,GHN-1), today=fmtD(new Date());
-  const days=Array.from({length:GHN},(_,i)=>addDays(from,i)), pc=n=>(n*100/GHN).toFixed(3)+'%';
+  ghRead();   /* 描き直す前に、いま見ている所を覚える */
+  const today=fmtD(new Date());
   const P={}, O={}, R={};
   DB.procs.forEach(p=>{ (P[p.case]=P[p.case]||[]).push(p); }); (DB.orders||[]).forEach(o=>{ O[o.id]=o; });
   (DB.reports||[]).forEach(r=>{ if(!R[r.proc]||String(r.done||'')>=String(R[r.proc].done||''))R[r.proc]=r; });
+  /* 表の端：今の月の2か月前〜6か月先。それより外に案件の日付があれば広げる（日付の打ち間違いで際限なく伸びないように、前後とも限りを置く） */
+  const live=new Set(DB.cases.filter(c=>c.live).map(c=>c.id)), ds=[];
+  DB.cases.forEach(c=>{ if(c.live)ds.push(c.want,c.kisan); }); DB.procs.forEach(p=>{ if(live.has(p.case)&&p.date)ds.push(p.date,endOf(p)); });
+  const ms=ds.filter(Boolean).map(ym), lim=(m,a,b)=>m<a?a:m>b?b:m, tm=ym(today);
+  const m0=lim(ms.reduce((a,m)=>m<a?m:a,addM(tm,-2)),addM(tm,-12),tm), m1=lim(ms.reduce((a,m)=>m>a?m:a,addM(tm,6)),tm,addM(tm,18));
+  const from=m0+'-01', to=addDays(addM(m1,1)+'-01',-1), GHN=ghDiff(from,to)+1, days=Array.from({length:GHN},(_,i)=>addDays(from,i)), pc=n=>(n*GHW)+'px';
+  ghFrom=from;
   const nq=ghQ.trim().toLowerCase();
   const all=DB.cases.filter(c=>c.live&&(ghView==='完工も含む'||(!isDone(c)&&!c.done))).map(c=>{
     const ps=(P[c.id]||[]).map(p=>{ const o=O[p.order], who=p.who||(o&&o.toOrg?orgName(o.toOrg):''), [st,cls]=ghState(p,who,o,R[p.id]); return {p,who,st,cls}; })
@@ -4681,52 +4712,51 @@ function vGantt(){
     return {c,ps,dt,s,e,un:ps.filter(x=>x.cls==='un').length,late:e&&c.kisan&&!c.done&&e>c.kisan?ghDiff(c.kisan,e):0}; });
   const reps=[...new Set(all.flatMap(x=>[x.c.rep,x.c.mgr]).filter(Boolean))].sort(), kinds=[...new Set(all.flatMap(x=>x.ps.map(y=>y.p.kind)).filter(Boolean))].sort((a,b)=>(PKINDS.indexOf(a)+1||99)-(PKINDS.indexOf(b)+1||99));
   if(ghRep!=='すべて'&&reps.indexOf(ghRep)<0)reps.push(ghRep); if(ghKind!=='すべて'&&kinds.indexOf(ghKind)<0)kinds.push(ghKind);
-  const hit=all.filter(x=>(ghRep==='すべて'||x.c.rep===ghRep||x.c.mgr===ghRep)&&(ghKind==='すべて'||x.ps.some(y=>y.p.kind===ghKind))
+  const list=all.filter(x=>(ghRep==='すべて'||x.c.rep===ghRep||x.c.mgr===ghRep)&&(ghKind==='すべて'||x.ps.some(y=>y.p.kind===ghKind))
     &&(!ghBad||x.un||!x.ps.length||x.late)
     &&(!nq||[x.c.prop,x.c.client,...x.ps.map(y=>y.who)].join(' ').toLowerCase().includes(nq)));
   /* 並び：工程の早い順。日付の入った工程が無い案件は後ろ */
-  hit.sort((a,b)=>(a.s||'9')<(b.s||'9')?-1:(a.s||'9')>(b.s||'9')?1:String(a.c.want||a.c.kisan||'9').localeCompare(String(b.c.want||b.c.kisan||'9'))||(a.c.prop||'').localeCompare(b.c.prop||''));
-  /* この期間に工程も旗も無い案件は、下の行を押すまで出さない（空の行が並んで見づらいので）。日付がまだ無い案件は、忘れないようにいつも出す */
-  const inR=d=>!!d&&d>=from&&d<=to, seen=x=>!x.s||(x.s<=to&&x.e>=from)||inR(x.c.want)||inR(x.c.kisan);
-  const rest=hit.filter(x=>!seen(x)).length, list=ghRest?hit:hit.filter(seen);
+  list.sort((a,b)=>(a.s||'9')<(b.s||'9')?-1:(a.s||'9')>(b.s||'9')?1:String(a.c.want||a.c.kisan||'9').localeCompare(String(b.c.want||b.c.kisan||'9'))||(a.c.prop||'').localeCompare(b.c.prop||''));
+  const inR=d=>!!d&&d>=from&&d<=to;
   const span=(s,e)=>{ if(e<from||s>to)return null; const a=Math.max(0,ghDiff(from,s)), z=Math.min(GHN-1,ghDiff(from,e)); return {a,z,css:`left:calc(${pc(a)} + 2px);width:calc(${pc(z-a+1)} - 4px)`}; };
-  /* 帯の横の文字：右の端に近いときは帯の左に出す */
-  const side=(sp,html,n)=>!html?'':sp.z+1+n>GHN&&sp.a>=n?`<span class="bl e" style="left:${pc(sp.a)}">${html}</span>`:`<span class="bl" style="left:${pc(sp.z+1)}">${html}</span>`;
-  const need=t=>Math.ceil(([...t].reduce((a,ch)=>a+(ch.charCodeAt(0)<256?7:12.5),0)+18)/25);   /* 文字がおよそ何日ぶんの幅か */
+  const side=(sp,html)=>html?`<span class="bl" style="left:${pc(sp.z+1)}">${html}</span>`:'';
+  /* 右矢印：その行の開始日へ動かす */
+  const go=(d,n)=>d?`<button class="go" data-ghgo="${d}" title="開始日（${md(d)}）へ動かす" aria-label="${esc(n)} の開始日（${md(d)}）へ動かす"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h12M11.5 7.5L16 12l-4.5 4.5M20 6v12"/></svg></button>`:'<span class="go" style="cursor:default;visibility:hidden"></span>';
+  const need=t=>Math.ceil(([...t].reduce((a,ch)=>a+(ch.charCodeAt(0)<256?7:12.5),0)+18)/GHW);   /* 文字がおよそ何日ぶんの幅か */
   const flags=x=>{ const c=x.c, f=[]; if(inR(c.want))f.push({d:c.want,t:'希望',n:'完了希望日',f:'#2F6DB5'});
     if(inR(c.kisan)){ const col=x.late?'#C8372D':'#6E7A80'; if(f[0]&&f[0].d===c.kisan)Object.assign(f[0],{t:'希望・起算',n:'完了希望日・起算日',f:x.late?col:f[0].f}); else f.push({d:c.kisan,t:'起算',n:'起算日',f:col}); }
     f.sort((a,b)=>a.d<b.d?-1:1);
     const near=f.length===2&&ghDiff(f[0].d,f[1].d)<4;
-    return f.map((y,i)=>{ const k=ghDiff(from,y.d), L=(near&&i===0&&k>=3)||(k>GHN-4&&!(near&&i===1&&k<GHN-2)),
-        at=near&&i===0&&ghDiff(from,f[1].d)>=GHN-2?`calc(${pc(ghDiff(from,f[1].d))} - 76px)`:pc(k);   /* 右の端で2本が並ぶときは、先の札をもう1つぶん左へ */
-      return `<span class="fl" style="left:${pc(k)};--f:${y.f}"></span><span class="ftag ff${L?' e':''}" style="left:${at};--f:${y.f}" title="${y.n} ${md(y.d)}">${y.t} ${md(y.d)}</span>`; }).join(''); };
+    return f.map((y,i)=>{ const k=ghDiff(from,y.d), L=near&&i===0;
+      return `<span class="fl" style="left:${pc(k)};--f:${y.f}"></span><span class="ftag ff${L?' e':''}" style="left:${pc(k)};--f:${y.f}" title="${y.n} ${md(y.d)}">${y.t} ${md(y.d)}</span>`; }).join(''); };
   const rows=list.map(x=>{ const c=x.c, op=ghOpen.has(c.id)&&x.ps.length>0, sp=x.s?span(x.s,x.e):null;
     const names=[...new Set(x.dt.map(y=>y.p.kind))].join(' → '), fits=sp&&(sp.z-sp.a+1)>=need(names);
     const late=x.late?`起算日より ${x.late}日 遅い`:'', lab=[fits?'':esc(names),late?`<span class="late">${late}</span>`:''].filter(Boolean).join('　');
     const tip=`${c.prop||''}　${x.s?spanLabel({date:x.s,end:x.e}):''}${c.want?'　完了希望 '+md(c.want):''}${c.kisan?'　起算 '+md(c.kisan):''}`;
     const sub=[orgAll()?orgName(c.org):'',c.client,c.rep||c.mgr].filter(Boolean).join('・')+'　'+(c.st||'');
     return `<div class="r c${op?' op':''}"><div class="l">${x.ps.length?`<button class="ar" data-ghc="${esc(c.id)}" aria-expanded="${op}" aria-label="${esc(c.prop||'')} の工程を${op?'たたむ':'開く'}">${op?'▼':'▶'}</button>`:'<span class="ar" style="cursor:default"></span>'}
-        <button class="nm" data-pcopen="${esc(c.id)}" title="${esc(tip)}（押すと「工程を組む」へ）"><b>${esc(c.prop||'（物件未入力）')}</b><small>${esc(sub)}</small></button>${!x.ps.length?'<span class="un">工程なし</span>':x.un?`<span class="un">未定 ${x.un}</span>`:''}</div>
-      <div class="t">${flags(x)}${sp?`<button class="b${x.late?' late':''}" data-pcopen="${esc(c.id)}" style="${sp.css}" title="${esc(tip)}">${fits?esc(names):''}</button>${side(sp,lab,need((fits?'':names)+late))}`:''}</div></div>`+
+        <button class="nm" data-pcopen="${esc(c.id)}" title="${esc(tip)}（押すと「工程を組む」へ）"><b>${esc(c.prop||'（物件未入力）')}</b><small>${esc(sub)}</small></button>${!x.ps.length?'<span class="un">工程なし</span>':x.un?`<span class="un">未定 ${x.un}</span>`:''}${go(x.s,c.prop||'')}</div>
+      <div class="t">${flags(x)}${sp?`<button class="b${x.late?' late':''}" data-pcopen="${esc(c.id)}" style="${sp.css}" title="${esc(tip)}">${fits?esc(names):''}</button>${side(sp,lab)}`:''}</div></div>`+
       (op?x.ps.map(({p,who,st,cls})=>{ const q=p.date?span(p.date,endOf(p)):null;
-        return `<div class="r p"><div class="l"><span class="gkk" title="${esc(p.kind)}"><i style="background:${kcol(p.kind)}"></i>${esc(p.kind||'区分なし')}</span><span class="vn" title="${esc(who)}">${esc(who||'—')}</span><span class="${cls==='un'?'un':'s'+(cls==='ok'||cls==='dn'?' g':'')}">${esc(st)}</span></div>
-        <div class="t">${q?`<button class="b ${cls==='yet'||cls==='un'?'yet':cls}" data-pcopen="${esc(c.id)}" style="${q.css};--k:${kcol(p.kind)}" title="${esc(`${p.kind}　${who||'業者未定'}　${spanLabel(p)}　${st}`)}"></button>${side(q,(cls==='dn'?'✓ ':'')+esc(who||'業者未定'),need(who||'業者未定')+1)}`:''}</div></div>`; }).join(''):''); }).join('');
-  const w=d=>new Date(d+'T00:00:00').getDay(), bg=days.map((d,i)=>{ const col=d===today?'#FBEFD9':w(d)===0||w(d)===6?'#F6F5F1':''; return col?`linear-gradient(${col},${col}) ${(i*100/(GHN-1)).toFixed(3)}% 0/${pc(1)} 100% no-repeat`:''; }).filter(Boolean);
-  bg.unshift(`linear-gradient(90deg,transparent calc(100% - 1px),var(--line2) 0) 0 0/${pc(1)} 100%`);
+        return `<div class="r p"><div class="l"><span class="gkk" title="${esc(p.kind)}"><i style="background:${kcol(p.kind)}"></i>${esc(p.kind||'区分なし')}</span><span class="vn" title="${esc(who)}">${esc(who||'—')}</span><span class="${cls==='un'?'un':'s'+(cls==='ok'||cls==='dn'?' g':'')}">${esc(st)}</span>${go(p.date,`${p.kind}　${who}`)}</div>
+        <div class="t">${q?`<button class="b ${cls==='yet'||cls==='un'?'yet':cls}" data-pcopen="${esc(c.id)}" style="${q.css};--k:${kcol(p.kind)}" title="${esc(`${p.kind}　${who||'業者未定'}　${spanLabel(p)}　${st}`)}"></button>${side(q,(cls==='dn'?'✓ ':'')+esc(who||'業者未定'))}`:''}</div></div>`; }).join(''):''); }).join('');
+  /* 背景：日の線・今日・土日（7日ごとに同じ模様を繰り返す） */
+  const w=d=>new Date(d+'T00:00:00').getDay(), sat=(6-w(from)+7)%7, W7=GHW*7;
+  const bg=[`repeating-linear-gradient(90deg,transparent 0 ${GHW-1}px,var(--line2) ${GHW-1}px ${GHW}px)`,`linear-gradient(#FBEFD9,#FBEFD9) ${pc(ghDiff(from,today))} 0/${GHW}px 100% no-repeat`,
+    `linear-gradient(90deg,#F6F5F1 ${GHW*2}px,transparent 0) ${sat*GHW}px 0/${W7}px 100%`];
   const can=list.filter(x=>x.ps.length), opened=can.length>0&&can.every(x=>ghOpen.has(x.c.id));
   return `<div class="bar"><h2>工程表</h2>
-      <button class="btn small" data-gh="prev" title="2週間前へ" aria-label="2週間前へ">◀</button><button class="btn small" data-gh="today">今日</button><button class="btn small" data-gh="next" title="2週間先へ" aria-label="2週間先へ">▶</button>
+      <button class="btn small" data-gh="prev" title="前の月へ" aria-label="前の月へ">◀</button><button class="btn small" data-gh="today">今日</button><button class="btn small" data-gh="next" title="次の月へ" aria-label="次の月へ">▶</button>
       <input type="search" id="ghQ" placeholder="物件・業者で探す" value="${esc(ghQ)}" style="width:170px">
       <select id="ghRep" title="営業担当・施工管理で絞る">${optsL(['すべて',...reps],ghRep,{'すべて':'担当：すべて'})}</select>
       <select id="ghKind" title="この職種の工程がある案件に絞る">${optsL(['すべて',...kinds],ghKind,{'すべて':'職種：すべて'})}</select>
       <select id="ghView" title="案件の絞り込み">${optsL(['完工前の案件','完工も含む'],ghView,{})}</select>
       <label class="chk" style="font-size:14px"><input type="checkbox" id="ghBad"${ghBad?' checked':''}> 未定・遅れだけ</label>
-      <span class="help" title="見るだけの画面。日程を直すときは、物件名か帯を押すと「工程を組む」へ移る。青い旗＝依頼元の完了希望日、灰色の旗＝起算日（次回入居日）。工程の終わりが起算日を過ぎる案件だけ赤になる。点線の帯＝打診中・仮・業者未定。">？</span></div>
-    <div class="ghv" style="--gn:${GHN};--gbg:${bg.join(',')}">
+      <span class="help" title="左右にスクロールすると月が変わる。行の右矢印を押すと、その開始日へ動く。見るだけの画面。日程を直すときは、物件名か帯を押すと「工程を組む」へ移る。青い旗＝依頼元の完了希望日、灰色の旗＝起算日（次回入居日）。工程の終わりが起算日を過ぎる案件だけ赤になる。点線の帯＝打診中・仮・業者未定。">？</span></div>
+    <div class="ghv" style="--gn:${GHN};--gw:${GHW}px;--gbg:${bg.join(',')}">
       <div class="r hd"><div class="l">${can.length?`<button class="ar" data-gh="all" aria-label="${opened?'全部たたむ':'全部開く'}">${opened?'▼':'▶'}</button><button class="lnk" data-gh="all" style="text-decoration:none;color:var(--sub)">${opened?'全部たたむ':'全部開く'}</button>`:''}<span style="flex:1"></span><span class="s">${list.length}件</span></div>
-        <div class="t">${days.map((d,i)=>`${i===0||d.slice(8)==='01'?(i===0&&days.slice(1,4).some(x=>x.slice(8)==='01')?'':`<span class="m" style="left:${pc(i)}">${+d.slice(0,4)}年${+d.slice(5,7)}月</span>`):''}<span class="d${w(d)===0?' sun':''}${d===today?' today':''}" style="left:${pc(i)}"><b>${+d.slice(8,10)}</b><small>${WD[w(d)]}</small></span>`).join('')}</div></div>
-      ${rows||'<div class="no">この条件に当てはまる案件はない。</div>'}</div>
-    ${rest?`<p style="margin:10px 0 0"><button class="btn small" data-gh="rest">${ghRest?`この期間に予定の無い ${rest}件を隠す`:`この期間に予定の無い ${rest}件も出す`}</button></p>`:''}`;
+        <div class="t">${monthRange(m0,m1).map(m=>`<span class="m" style="left:${pc(ghDiff(from,m+'-01'))};width:${pc(ghDiff(m+'-01',addM(m,1)+'-01'))}"><b>${+m.slice(0,4)}年${+m.slice(5,7)}月</b></span>`).join('')}${days.map((d,i)=>`<span class="d${w(d)===0?' sun':''}${d===today?' today':''}" style="left:${pc(i)}" data-d="${d}"><b>${+d.slice(8,10)}</b><small>${WD[w(d)]}</small></span>`).join('')}</div></div>
+      ${rows||'<div class="no">この条件に当てはまる案件はない。</div>'}</div>`;
 }
 
 /* ================= 手配ボード ================= */
@@ -6880,25 +6910,33 @@ function vCase(){
       <div class="card"><h3 class="cph">日付</h3><div class="cpkvs">${kv('起算日（次回入居）',md(c.kisan))}${kv('完了希望日（依頼元）',md(c.want))}${kv('完了予定日（弊社）',md(c.plan))}${kv('完了日',md(c.done))}${kv('請求月',c.bill?mlabel(c.bill):'')}</div>
         ${c.memo?`<p class="note" style="margin:8px 0 0">${esc(c.memo)}</p>`:''}</div>`;
   } else if(cpTab==='案件情報'){
-    const dk=cpDoc&&cpDoc.case===c.id?cpDoc.f:[], F=(l,h,full)=>{ const m=/data-cf="(\w+)"/.exec(h), fd=m&&dk.indexOf(m[1])>=0; return `<div class="${[full?'full':'',fd?'fromdoc':''].join(' ').trim()}"><label class="fl">${l}</label>${h}</div>`; }, T=(f,ph)=>`<input type="text" data-cf="${f}" value="${esc(c[f]||'')}" placeholder="${ph||''}">`, D=f=>`<input type="date" data-cf="${f}" value="${esc(c[f]||'')}">`;
-    const canEd=!ME||ME.role!=='viewer';
-    body=`<div class="card"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">物件</h3><span class="grow"></span>${canEd?`<span class="note" style="margin:0">${!c.addr||!c.keyInfo?'空いている欄を、依頼書・発注書から埋められる':''}</span><button class="btn small" id="cpRead" title="依頼書・発注書・写真・Excel・メールの文から読む。ブラウザの中だけで読み、どこにも送らない">書類から読み取る</button>`:''}</div><div class="fg cpform">
-        ${F('物件名・号室',T('prop'),1)}${F('住所'+(c.addr?'':' <span style="color:var(--warn)">未入力</span>'),T('addr','業者ページ・発注書に出る'),1)}
-        ${F('鍵情報'+(c.keyInfo?'':' <span style="color:var(--warn)">未入力</span>'),T('keyInfo','キーボックスの場所・番号など。発注書と、作業日が近い業者のページに出る'),1)}
-        ${F('顧客',`<select data-cf="client">${opts(CLIENTS(),c.client,'（未設定）')}${c.client&&!isClient(c.client)?`<option selected>${esc(c.client)}</option>`:''}</select>`)}
-        ${F('案件タイプ',`<select data-cf="kind">${tOpts(c.kind)}</select>`)}
-        ${F('間取り',`<select data-cf="madori"><option value="">${mad.guess?'（推測を使う：'+esc(mad.v)+'）':'（未設定）'}</option>${MADORI.map(x=>`<option${x===c.madori?' selected':''}>${x}</option>`).join('')}</select>`)}
-        ${F('ステータス',`<select data-cf="st">${opts(STATUS,c.st)}</select>`)}
-        ${REPS().length||c.rep||c.mgr?F('営業担当'+(c.rep?'':' <span style="color:var(--warn)">未入力</span>'),repSel(c.rep,'data-cf="rep" title="室内確認・立会を行った人"'))+F('施工管理',repSel(c.mgr,'data-cf="mgr" title="業者手配を行った人"')):''}
-        ${F('鍵交換',`<select data-cf="keyx">${opts(['','有'],c.keyx||'')}</select>`)}${F('設備保証',`<select data-cf="warr">${opts(['','有'],c.warr||'')}</select>`)}
-        ${F('依頼元の物件コード',T('propCode','依頼元の発注書と、このコードでくっつける'))}
-        ${F('メモ（発注内容）',T('memo'),1)}</div></div>
-      <div class="card"><h3 class="cph">日付とお金</h3><div class="fg cpform">
-        ${F('解約日',D('cancelDate'))}${F('退去日',D('outDate'))}${F('立会日',`<span style="display:flex;gap:6px">${D('meetDate')}<input type="time" data-cf="meetTime" value="${esc(c.meetTime||'')}" style="width:104px" title="立会の時刻"></span>`)}${F('立会の種類',`<select data-cf="meetKind"><option value="">（未設定）</option>${MEETK.map(x=>`<option${x===c.meetKind?' selected':''}>${x}</option>`).join('')}${c.meetKind&&MEETK.indexOf(c.meetKind)<0?`<option selected>${esc(c.meetKind)}</option>`:''}</select>`)}
-        ${F('起算日（次回入居日）',D('kisan'))}${F('施工の開始日',D('workStart'))}${F('完了希望日（依頼元）',D('want'))}${F('完了予定日（弊社）'+(c.planManual?' 手入力':' 工程の最終日から自動'),D('plan'))}${F('完了日',D('done'))}
-        ${F('売上（税抜）',`<input type="number" data-cf="sales" value="${c.sales||0}" step="100">`)}${F('追加受注（税抜）',`<input type="number" data-cf="add" value="${c.add||0}" step="100">`)}
-        ${F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`)}${F('報告日',D('report'))}</div>
-        <p class="note" style="margin:10px 0 0">案件の番号 ${esc(c.id)}${c.caseNo||c.recv?'　受注受付 '+esc(c.caseNo||c.recv):''}　変えた瞬間に保存される。</p></div>
+    /* 1行に1つ（左＝名前、右＝値）。まとまりは新しい案件の窓と同じ：必ず見る所・現場・日付・お金・そのほか。ステータスは上の見出しで変える。
+       枠は触っている行だけ。空の欄は「—」（cinem）、金額は ¥ とカンマで重ねて出す（ciny）。触ると元の入力欄になる */
+    const dk=cpDoc&&cpDoc.case===c.id?cpDoc.f:[], canEd=!ME||ME.role!=='viewer', NG=v=>v?'':' <span class="cinng">未入力</span>';
+    const F=(l,h,v,more)=>{ const m=/data-cf="(\w+)"/.exec(h), fd=m&&dk.indexOf(m[1])>=0; return `<div class="cinr${v?'':' cinem'}${fd?' fromdoc':''}"><label class="fl">${l}</label><span class="cinv">${h}</span>${more?`<small>${more}</small>`:''}</div>`; };
+    const T=(f,l,ph,ng)=>F(l+(ng?NG(c[f]):''),`<input type="text" data-cf="${f}" value="${esc(c[f]||'')}" placeholder="${ph||'—'}">`,1), D=(f,l,more)=>F(l,`<input type="date" data-cf="${f}" value="${esc(c[f]||'')}">`,c[f],more);
+    const S=(f,l,o,v)=>F(l,`<select data-cf="${f}">${o}</select>`,v), Y=(f,l)=>F(l,`<input type="number" data-cf="${f}" value="${c[f]||0}" step="100"><b class="ciny">${yen(+c[f]||0)}</b>`,1);
+    const sec=(t,h)=>`<section><h3>${t}</h3>${h}</section>`, hasRep=REPS().length||c.rep||c.mgr;
+    body=`<div class="bar cinbar"><span class="note">案件の番号 ${esc(c.id)}${c.caseNo||c.recv?'　受注受付 '+esc(c.caseNo||c.recv):''}　変えた瞬間に保存される。</span><span class="grow"></span>${canEd?`<span class="note">${!c.addr||!c.keyInfo?'空いている欄を、依頼書・発注書から埋められる':''}</span><button class="btn small" id="cpRead" title="依頼書・発注書・写真・Excel・メールの文から読む。ブラウザの中だけで読み、どこにも送らない">書類から読み取る</button>`:''}</div>
+      <div class="cincols"><div class="card">
+        ${sec('必ず見る所',T('prop','物件名・号室')
+          +S('client','顧客',opts(CLIENTS(),c.client,'（未設定）')+(c.client&&!isClient(c.client)?`<option selected>${esc(c.client)}</option>`:''),c.client)
+          +S('kind','案件タイプ',tOpts(c.kind),1)
+          +(hasRep?F('営業担当'+NG(c.rep),repSel(c.rep,'data-cf="rep" title="室内確認・立会を行った人"'),c.rep):'')
+          +D('workStart','施工の開始日')+D('want','完了希望日（依頼元）'))}
+        ${sec('現場',T('addr','住所','業者ページ・発注書に出る',1)
+          +F('鍵情報'+NG(c.keyInfo),`<input type="text" data-cf="keyInfo" value="${esc(c.keyInfo||'')}" placeholder="キーボックスの場所・番号など" title="発注書と、業者のページに出る">`,1)
+          +S('madori','間取り',`<option value="">${mad.guess?'（推測を使う：'+esc(mad.v)+'）':'（未設定）'}</option>`+MADORI.map(x=>`<option${x===c.madori?' selected':''}>${x}</option>`).join(''),c.madori||mad.guess)
+          +S('keyx','鍵交換',opts(['','有'],c.keyx||''),c.keyx)+S('warr','設備保証',opts(['','有'],c.warr||''),c.warr))}
+      </div><div class="card">
+        ${sec('日付',D('cancelDate','解約日')+D('outDate','退去日')
+          +F('立会日',`<input type="date" data-cf="meetDate" value="${esc(c.meetDate||'')}"><input type="time" data-cf="meetTime" value="${esc(c.meetTime||'')}" title="立会の時刻">`,c.meetDate||c.meetTime)
+          +S('meetKind','立会の種類',`<option value="">（未設定）</option>`+MEETK.map(x=>`<option${x===c.meetKind?' selected':''}>${x}</option>`).join('')+(c.meetKind&&MEETK.indexOf(c.meetKind)<0?`<option selected>${esc(c.meetKind)}</option>`:''),c.meetKind)
+          +D('plan','完了予定日（弊社）',c.planManual?'手入力':'工程の最終日から自動')+D('done','完了日')+D('kisan','起算日（次回入居日）')+D('report','報告日'))}
+        ${sec('お金',Y('sales','売上（税抜）')+Y('add','追加受注（税抜）')+F('請求月',`<input type="month" data-cf="bill" value="${esc(ym(c.bill))}">`,c.bill))}
+        ${sec('そのほか',(hasRep?F('施工管理',repSel(c.mgr,'data-cf="mgr" title="業者手配を行った人"'),c.mgr):'')
+          +T('propCode','依頼元の物件コード','依頼元の発注書と、このコードでくっつける')+T('memo','メモ（発注内容）'))}
+      </div></div>
       <div class="card" id="afCard"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">アフター対応（手直し・入居中修繕）</h3><span class="note" style="margin:0">${afList().filter(a=>a.case===c.id).length?afList().filter(a=>a.case===c.id).length+'件':'なし'}</span><span class="grow"></span>
           ${ME&&ME.role!=='viewer'?`<button class="btn small" data-afnew="${esc(c.id)}">＋ 手直しを足す</button>`:''}</div>
         ${afList().filter(a=>a.case===c.id).length?`<div class="tw" style="max-height:none"><table class="aft">${afHead(true)}<tbody>${afRows(afList().filter(a=>a.case===c.id),true)}</tbody></table></div>`:'<p class="note" style="margin:0">この案件に、依頼元から手直しの連絡が来たら、ここから足す。左のメニューの「アフター対応」に並ぶ。</p>'}</div>
@@ -7564,7 +7602,9 @@ function vPay(){
 /* 振込の一覧（経理の担当だけ）：まだ払っていない請求書・支払明細書 */
 function payBankList(){
   if(!(ME&&ME.fin))return;
-  const on=acctOn(), l=(DB.invoices||[]).filter(v=>v.st!=='支払済').map(v=>({v,V:vendorOf(v.who)||{},due:vPayDue(v.who,v.month),a:on?(v.acct||''):''}))
+  /* 使い始めの日より前の案件の分（全員共通で隠している）は出さない。「このブラウザだけ隠す」の分は、振込の漏れにならないよう、ここには出す */
+  const H=new Set(startHidden()||[]);
+  const on=acctOn(), l=(DB.invoices||[]).filter(v=>v.st!=='支払済'&&!invHidden(v,H,DB.reports||[])).map(v=>({v,V:vendorOf(v.who)||{},due:vPayDue(v.who,v.month),a:on?(v.acct||''):''}))
     .sort((a,b)=>(a.a===b.a?0:!a.a?1:!b.a?-1:a.a.localeCompare(b.a,'ja'))||String(a.due).localeCompare(String(b.due))||a.v.who.localeCompare(b.v.who,'ja'));
   const td='border-top:1px solid #ccc;padding:4px', gs=[...new Set(l.map(x=>x.a))];
   const row=x=>`<tr><td style="${td}">${esc(x.due)}</td><td style="${td}">${esc(x.V.full||x.v.who)}</td><td style="${td}">${esc(x.v.month)}</td><td style="${td}">${esc((DB.bank||{})[x.V.id]||'（未登録）')}</td><td style="${td};text-align:right">${yen(x.v.total)}</td></tr>`;
@@ -7991,6 +8031,7 @@ function render(){
   if(inOrder()){ fitLnw(); pinApply(); }
   if(inProc())fitProc();
   const hitBoard=restoreView(mem);
+  if(tab==='gantt')fitGantt();
   if(inProc()){
     /* 工程表は、案件か月が変わったときだけ最初のチップに寄せる（同じ表を触っている間は位置を保つ） */
     const key=pCase+'|'+(procSeen?procSeen.m:pShift);
@@ -8023,12 +8064,15 @@ function hideBar(){
   return `<div class="hidebar on"><b>今までの案件 ${HIDE.ids.size.toLocaleString()} 件を隠しています</b>（${md(HIDE.at.slice(0,10))} に隠した。データは消えていません。このブラウザだけ）
     <button class="btn small" id="hideOff">全部表示に戻す</button></div>`;
 }
+/* 隠した案件の分だけでできている請求書・支払明細書か。出している案件の分が1件でも入っていれば（または、どの案件の分か分からなければ）隠さない */
+function invHidden(v,H,reps){ const its=v.items||[]; return its.length>0&&its.every(x=>{ const r=reps.find(y=>y.id===x.report_id); return !!r&&H.has(r.case); }); }
 function withHidden(fn){
   const H=hideIds(); if(!H)return fn();
-  const keep={cases:DB.cases,procs:DB.procs,orders:DB.orders,lines:DB.lines,reports:DB.reports};
+  const keep={cases:DB.cases,procs:DB.procs,orders:DB.orders,lines:DB.lines,reports:DB.reports,invoices:DB.invoices};
   DB.cases=keep.cases.filter(c=>!H.has(c.id)); DB.procs=keep.procs.filter(p=>!H.has(p.case));
   DB.orders=keep.orders.filter(o=>!H.has(o.case)); DB.lines=keep.lines.filter(l=>!H.has(l.case));
   if(keep.reports)DB.reports=keep.reports.filter(r=>!H.has(r.case));
+  if(keep.invoices)DB.invoices=keep.invoices.filter(v=>!invHidden(v,H,keep.reports||[]));   /* 工程だけ隠れて、請求書が「0件・¥0」の行で残らないように */
   DB._all=keep.cases;
   try{ return fn(); } finally { Object.assign(DB,keep); DB._all=null; }
 }
@@ -8686,11 +8730,12 @@ document.addEventListener('click',e=>{
     selProc=selProc===pch.dataset.p?null:pch.dataset.p;render();return;}
   const ghb=e.target.closest('[data-gh]');
   if(ghb){ const k=ghb.dataset.gh;
-    if(k==='prev'||k==='next')ghFrom=addDays(ghFrom||ghStart(),k==='prev'?-14:14);
-    else if(k==='today')ghFrom='';
-    else if(k==='rest')ghRest=!ghRest;
-    else if(k==='all'){ const ids=[...document.querySelectorAll('#main .ghv [data-ghc]')].map(x=>x.dataset.ghc); if(ids.some(x=>!ghOpen.has(x)))ids.forEach(x=>ghOpen.add(x)); else ids.forEach(x=>ghOpen.delete(x)); }
+    if(k==='prev'||k==='next'){ ghMonth(k==='prev'?-1:1); return; }
+    if(k==='today'){ ghGo(addDays(fmtD(new Date()),-6)); return; }
+    if(k==='all'){ const ids=[...document.querySelectorAll('#main .ghv [data-ghc]')].map(x=>x.dataset.ghc); if(ids.some(x=>!ghOpen.has(x)))ids.forEach(x=>ghOpen.add(x)); else ids.forEach(x=>ghOpen.delete(x)); }
     render(); return; }
+  const ghg=e.target.closest('[data-ghgo]');
+  if(ghg){ ghGo(addDays(ghg.dataset.ghgo,-2)); const bar=ghg.closest('.r').querySelector('.b'); if(bar){ bar.classList.add('hit'); setTimeout(()=>bar.classList.remove('hit'),1600); } return; }   /* 開始日の2日前を左端に */
   const ghc=e.target.closest('[data-ghc]'); if(ghc){ const k=ghc.dataset.ghc; if(ghOpen.has(k))ghOpen.delete(k); else ghOpen.add(k); render(); return; }
   const po=e.target.closest('[data-pcopen]');
   if(po){ if(tab==='case'&&po.dataset.pcopen===cpCase){ cpTab='工程'; render(); window.scrollTo(0,0); return; }
@@ -8962,9 +9007,10 @@ document.addEventListener('change',e=>{
   { const sid=el.dataset&&(el.dataset.stc||(el.dataset.cf==='st'&&tab==='case'&&cpCase)), sc=sid&&el.value===SK.done&&DB.cases.find(x=>x.id===sid);
     if(sc&&!sc.done&&sc.st!==SK.done){ el.value=sc.st; if(repGuard(sid,'ステータスを変えてください'))openDoneDlg(sid); return; } }
   if(el.dataset&&el.dataset.stc){ if(!stConfirm(el.dataset.stc,el.value,el))return; setField(el.dataset.stc,'st',el.value); renderSoon(); return; }
-  if(el.dataset&&el.dataset.cf==='st'&&tab==='case'&&cpCase&&!stConfirm(cpCase,el.value,el))return;
   if(el.dataset&&el.dataset.cf&&tab==='case'&&cpCase&&cpDoc&&cpDoc.case===cpCase)cpDoc.f=cpDoc.f.filter(x=>x!==el.dataset.cf);   /* 手で直した欄は「書類から」の印を外す */
-  if(el.dataset&&el.dataset.cf&&tab==='case'&&cpCase){ setField(cpCase,el.dataset.cf,el.value); renderSoon(); return; }
+  if(el.dataset&&el.dataset.cf&&tab==='case'&&cpCase){ const r=el.closest('.cinr'), y=r&&r.querySelector('.ciny');   /* 描き直すまでの間も、重ねた「—」と金額を今の値に合わせる */
+    if(r&&el.type!=='text')r.classList.toggle('cinem',![...r.querySelectorAll('[data-cf]')].some(x=>x.value)); if(y)y.textContent=yen(+el.value||0);
+    setField(cpCase,el.dataset.cf,el.value); renderSoon(); return; }
   if(el.dataset&&el.dataset.cinfo){ const c=DB.cases.find(x=>x.id===el.dataset.c); if(c){ snap('cinfo:'+c.id+':'+el.dataset.cinfo); c[el.dataset.cinfo]=el.value.trim(); save(); renderSoon(); } return; }
   if(el.id==='pdfFile'&&!el.closest('#pdfAskW')){ const f=el.files&&el.files[0]; el.value=''; if(f&&oCase)readPdfFile(oCase,f); return; }
   if(el.id==='estFile'){ if(el.files&&el.files[0]&&oCase)estUpload(oCase,el.files[0]); return; }
