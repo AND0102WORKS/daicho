@@ -31,6 +31,19 @@ const VT='aa11bb22cc33dd44ee55ff66';
   ok('今日からの打診は出る', (await q("select * from my_asks($1)",[VT])).length===1);
   await q("delete from settings where key='vendor_from'");
   x=await cnt(); ok('設定を消すと元どおり', x.sch.includes('PA')&&x.sch.includes('PB')&&x.ord===1&&x.inv===1, x);
+  // ---- 精算書：使い始めの日より前に作った案件は数えない。チームに設定が無ければ本部の設定を使う ----
+  { await q("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000aa',false)");
+    const M=(await one("select to_char(current_date,'YYYY-MM') m")).m;
+    await q("insert into cases(id,org,client,prop,kind,st,live,sales,done,created_at) values ('SOLD','fc_a','日本財託','まえの案件 1','清掃','完工',true,62300,current_date,now()-interval '30 days'),('SNEW','fc_a','日本財託','あとの案件 2','清掃','完工',true,50000,current_date,now())");
+    await q("insert into procs(id,org,case_id,kind,who,start_date,amt) values ('SPO','fc_a','SOLD','清掃',$1,current_date,11000),('SPN','fc_a','SNEW','清掃',$1,current_date,7000)",[vn]);
+    const st=async()=>{ const r=(await one("select team_settle('fc_a',$1) j",[M])).j; return {s1:+r.s1,s5:+r.s5,own:r.own.map(z=>z.case).sort().join(',')}; };
+    let z=await st(); ok('精算書：設定が無いときは全部数える', z.s1===112300&&z.s5===18000&&z.own==='SNEW,SOLD', z);
+    await q(`insert into settings(org,key,value) values ('hq','vendor_from',to_jsonb(to_char(current_date,'YYYY-MM-DD')))`);
+    z=await st(); ok('精算書：本部に使い始めの日があると、チームの前の案件は売上にも業者代にも数えない', z.s1===50000&&z.s5===7000&&z.own==='SNEW', z);
+    ok('チームに設定が無ければ本部の使い始めの日を使う', (await one("select vendor_from('fc_a')=current_date ok"))&&(await one("select vendor_from('fc_a')=current_date ok")).ok===true);
+    await q(`insert into settings(org,key,value) values ('fc_a','vendor_from',to_jsonb(to_char(current_date-60,'YYYY-MM-DD')))`);
+    z=await st(); ok('精算書：チームに自分の使い始めの日があれば、そちらを使う', z.s1===112300&&z.own==='SNEW,SOLD', z);
+    await q("delete from settings where key='vendor_from'"); await q("delete from procs where id in ('SPO','SPN')"); await q("delete from cases where id in ('SOLD','SNEW')"); }
   // ---- 台帳：使い始めの日より前に作った案件を、全員の画面から隠す ----
   {
     const {chromium}=require('playwright');const {spawn}=require('child_process');
