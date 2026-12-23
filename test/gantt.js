@@ -38,8 +38,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('メニューは「工程を組む」のすぐ下', (await p.$$eval('#tabs button',a=>a.map(x=>x.textContent.trim()))).join('|').includes('工程を組む|工程表|手配ボード'));
   await p.click('#tabs [data-t="gantt"]'); await w();
   let r=await names();
-  ok('工程の早い順に並び、日付の無い案件は後ろ', r.slice(0,4).join()==='見本ハイツ 101,見本ハイツ 102,見本ハイツ 103,見本ハイツ 104'&&r.length===6, r);
-  ok('完工・過去データ・この期間に予定の無い案件は出ない', !(await has('107'))&&!(await has('108'))&&!(await has('106')));
+  ok('工程の早い順に並び、日付の無い案件は後ろ', r.slice(0,4).join()==='見本ハイツ 101,見本ハイツ 102,見本ハイツ 103,見本ハイツ 104'&&r.length===7, r);
+  ok('完工・過去データは出ない・先の案件は出る', !(await has('107'))&&!(await has('108'))&&await has('106'));
   ok('物件名の記号はそのまま文字で出る', r.includes('<b>見本</b> 109'));
   let g1=await row('101'),g2=await row('102'),g3=await row('103'),g4=await row('104'),g5=await row('105');
   const RED='rgb(200, 55, 45)', BLUE='rgb(47, 109, 181)';
@@ -50,23 +50,40 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('工程なし・未定の数が出る', g5.t.includes('工程なし')&&!g5.bar&&g1.t.includes('未定 1')&&(await row('109')).t.includes('未定 1'));
   ok('最初は閉じている', (await p.$$('.ghv .r.p')).length===0);
   await p.click('.ghv [data-ghc="G1"]'); await w();
-  const pr=()=>p.$$eval('.ghv .r.p',a=>a.map(x=>[x.querySelector('.gkk').textContent,x.querySelector('.vn').textContent,x.querySelector('.l').lastElementChild.textContent]));
+  const pr=()=>p.$$eval('.ghv .r.p',a=>a.map(x=>[x.querySelector('.gkk').textContent,x.querySelector('.vn').textContent,x.querySelector('.vn').nextElementSibling.textContent]));
   r=await pr(); ok('矢印で開くと、工程ごとに業者と状態が出る', JSON.stringify(r)===JSON.stringify([['内装','見本内装','完了'],['清掃','見本クリーン','打診中'],['電気設備','—','業者未定']]), r);
   await p.click('.ghv [data-ghc="G1"]'); await w(); ok('もう一度押すと閉じる', (await pr()).length===0);
   await p.click('.ghv .hd [data-gh="all"]'); await w(); r=await pr();
-  ok('全部開く', r.length===8&&r.some(x=>x[2]==='発注書 下書き')&&r.some(x=>x[2]==='発注済み')&&r.some(x=>x[2]==='承諾済み')&&r.some(x=>x[2]==='業者・日付未定'), r);
+  ok('全部開く', r.length===9&&r.some(x=>x[2]==='発注書 下書き')&&r.some(x=>x[2]==='発注済み')&&r.some(x=>x[2]==='承諾済み')&&r.some(x=>x[2]==='業者・日付未定'), r);
   // 帯が日付の見出しと同じ位置か
   const al=await p.evaluate(()=>{ const D=n=>{ const d=new Date(); d.setDate(d.getDate()+n); return d.getDate(); }; const ds=[...document.querySelectorAll('.ghv .hd .d')]; const t=ds.findIndex(x=>x.classList.contains('today'));
     const bar=[...document.querySelectorAll('.ghv .r.p')].find(x=>x.querySelector('.gkk').textContent==='内装'&&x.textContent.includes('承諾済み')).querySelector('.b').getBoundingClientRect(); const a=ds[t+2].getBoundingClientRect(), z=ds[t+8].getBoundingClientRect(); return [Math.abs(bar.left-a.left-2),Math.abs(bar.right-z.right+2),+ds[t+2].querySelector('b').textContent===D(2)]; });
   ok('帯の左右が、見出しの日付とそろう', al[0]<1.5&&al[1]<1.5&&al[2], al);
   await p.click('.ghv .hd [data-gh="all"]'); await w(); ok('全部たたむ', (await pr()).length===0);
-  await p.click('[data-gh="rest"]'); await w(); ok('この期間に予定の無い案件も出せる', await has('106')); await p.click('[data-gh="rest"]'); await w(); ok('また隠せる', !(await has('106')));
-  for(let i=0;i<4;i++){ await p.click('[data-gh="next"]'); await w(100); } ok('先へ動かすと、先の案件が帯つきで出る', (await row('106')).bar&&!(await has('101')));
-  await p.click('[data-gh="today"]'); await w(); ok('今日へ戻る', (await has('101'))&&!!(await p.$('.ghv .hd .d.today')));
+  // 左右のスクロール：左端の日・開始日へ飛ぶ右矢印・月の移動
+  const left=()=>p.evaluate(()=>{ const g=document.querySelector('.ghv'), x=g.getBoundingClientRect().left+g.querySelector('.hd .l').offsetWidth; const d=[...g.querySelectorAll('.hd .d')].find(e=>e.getBoundingClientRect().left>=x-1); return d.dataset.d; });
+  const day=n=>p.evaluate(n=>addDays(fmtD(new Date()),n),n), mon=n=>p.evaluate(n=>addM(THIS_M,n)+'-01',n), mv=()=>w(1100);
+  ok('最初は今日の6日前が左端', await left()===await day(-6), await left());
+  ok('左右にスクロールできる（2か月前〜6か月先まで）', await p.evaluate(()=>{ const g=document.querySelector('.ghv'), d=[...g.querySelectorAll('.hd .d')]; return g.scrollWidth>g.clientWidth*3&&d[0].dataset.d===addM(THIS_M,-2)+'-01'&&d[d.length-1].dataset.d>=addM(THIS_M,6)+'-28'; }));
+  await p.click('.ghv .r.c:has([data-ghc="G6"]) .go'); await mv();
+  ok('右矢印を押すと、その案件の開始日へ動く', await left()===await day(58)&&await p.evaluate(()=>{ const g=document.querySelector('.ghv'), b=document.querySelector('.ghv .b[data-pcopen="G6"]').getBoundingClientRect(), x=g.getBoundingClientRect(); return b.left>x.left+g.querySelector('.hd .l').offsetWidth&&b.right<x.right; }), await left());
+  ok('工程の無い・日付の無い案件には矢印を出さない', await p.evaluate(()=>['105','109'].every(k=>{ const e=[...document.querySelectorAll('.ghv .r.c')].find(x=>x.textContent.includes(k)); return !e.querySelector('[data-ghgo]'); })));
+  await p.click('.ghv [data-ghc="G1"]'); await w(); ok('開いても、見ている所は動かない', await left()===await day(58), await left());
+  await p.click('.ghv .r.p:has-text("電気設備") .go'); await mv(); ok('工程の行の右矢印は、その工程の開始日へ', await left()===await day(1), await left());
+  await p.click('.ghv [data-ghc="G1"]'); await w();
+  await p.click('#tabs [data-t="ledger"]'); await w(); await p.click('#tabs [data-t="gantt"]'); await w(); ok('ほかの画面から戻っても、同じ所が開く', await left()===await day(1), await left());
+  await p.click('[data-gh="today"]'); await mv(); ok('今日へ戻る', await left()===await day(-6)&&!!(await p.$('.ghv .hd .d.today')));
+  const a0=await p.evaluate(()=>ym(addDays(fmtD(new Date()),-6))); await p.click('[data-gh="next"]'); await mv(); const n1=await p.evaluate(m=>addM(m,1)+'-01',a0); ok('▶で次の月の1日へ', await left()===n1, await left());
+  await p.click('[data-gh="next"]'); await w(80); await p.click('[data-gh="next"]'); await mv(); ok('続けて押しても1か月ずつ進む', await left()===await p.evaluate(m=>addM(m,3)+'-01',a0), await left());
+  await p.click('[data-gh="prev"]'); await mv(); ok('◀で前の月へ', await left()===await p.evaluate(m=>addM(m,2)+'-01',a0), await left());
+  ok('月の名前は、送っても左に残る', await p.evaluate(()=>{ const g=document.querySelector('.ghv'), x=g.getBoundingClientRect().left+g.querySelector('.hd .l').offsetWidth; g.scrollLeft+=27*10; return [...g.querySelectorAll('.hd .m b')].some(b=>Math.abs(b.getBoundingClientRect().left-x)<3); }));
+  // 今日・土日の色が、見出しの日付とそろうか（背景の位置を計算し直して確かめる）
+  ok('今日と土日の色が日付とそろう', await p.evaluate(()=>{ const g=document.querySelector('.ghv'), v=g.style.getPropertyValue('--gbg'), d=[...g.querySelectorAll('.hd .d')], t=d.findIndex(x=>x.classList.contains('today')), sat=d.findIndex(x=>x.textContent.endsWith('土')); return v.includes(`#FBEFD9) ${t*27}px`)&&v.includes(`transparent 0) ${(sat)*27}px`); }));
+  await p.click('[data-gh="today"]'); await mv();
   await p.selectOption('#ghRep','鈴木'); await w(); ok('担当（施工管理も）で絞れる', (await names()).join()==='見本ハイツ 102', await names()); await p.selectOption('#ghRep','すべて'); await w();
   await p.selectOption('#ghKind','電気設備'); await w(); ok('職種で絞れる', (await names()).join()==='見本ハイツ 101'); await p.selectOption('#ghKind','すべて'); await w();
   await p.check('#ghBad'); await w(); r=await names(); ok('未定・遅れだけ', r.length===4&&['101','103','105','109'].every(k=>r.some(x=>x.includes(k))), r); await p.uncheck('#ghBad'); await w();
-  await p.fill('#ghQ','クリーン'); await w(500); r=await names(); ok('業者の名前で探せる・入力の位置が残る', r.join()==='見本ハイツ 101,見本ハイツ 102'&&await p.evaluate(()=>document.activeElement.id)==='ghQ', r);
+  await p.fill('#ghQ','クリーン'); await w(500); r=await names(); ok('業者の名前で探せる・入力の位置が残る', r.join()==='見本ハイツ 101,見本ハイツ 102,見本ハイツ 106'&&await p.evaluate(()=>document.activeElement.id)==='ghQ', r);
   await p.fill('#ghQ','どこにも無い'); await w(500); ok('当てはまらないときの案内', (await p.textContent('.ghv .no')).includes('当てはまる案件はない')); await p.fill('#ghQ',''); await w(500);
   await p.selectOption('#ghView','完工も含む'); await w(); const g7=await row('107'); ok('完工も含む・完工済みは起算日を過ぎていても赤くしない', g7&&!g7.late&&!(await has('108')), g7); await p.selectOption('#ghView','完工前の案件'); await w();
   await p.waitForTimeout(1800);
