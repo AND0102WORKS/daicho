@@ -47,12 +47,12 @@ const VT='aa11bb22cc33dd44ee55ff66';
   ok('発注金額は新しい単価になる', (await one("select amt from procs where id='P1'")).amt===25000);
   // ---- 発注の取り消し ----
   dlg=[]; await p.evaluate(id=>delOrder(id),o.id); await saved();
-  ok('送ったあとの発注の取り消しは、確かめてから（業者に伝えるよう案内）', dlg.length===1&&dlg[0].includes('業者に伝えて')&&(await q("select 1 from orders where id=$1",[o.id])).length===0, dlg);
+  ok('送ったあとの発注の取り消しは、確かめてから（業者に伝えるよう案内）', dlg.length===1&&dlg[0].includes('電話や LINE でも伝えて')&&(await one("select st from orders where id=$1",[o.id])).st==='取り消し', dlg);
   const pa=await one("select order_id, amt from procs where id='P1'");
   ok('残した工程は発注が外れ、発注金額は0に戻る（明細と二重に数えない）', (pa.order_id||'')===''&&pa.amt===0, pa);
   // 完了報告がある発注は取り消せない
   await p.evaluate(async()=>{ await createOrder('C1302',['LX'],{who:'長沼俊介',kind:'清掃',start:fmtD(new Date()),end:'',due:'',naiyo:'',memo:'',proc:'P1'},true); save(); }); await saved();
-  const o2=await one("select id from orders where case_id='C1302'");
+  const o2=await one("select id from orders where case_id='C1302' and st<>'取り消し'");
   await q("insert into reports(id,org,proc_id,case_id,who,done_date,base,extra,st) values ('RP','hq','P1','C1302','長沼俊介',current_date,25000,0,'報告済')");
   await p.evaluate(()=>dbResync('test')); await p.waitForTimeout(800);
   dlg=[]; await p.evaluate(id=>delOrder(id),o2.id); await saved();

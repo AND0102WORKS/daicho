@@ -55,6 +55,14 @@ table.tot tr.sum th,table.tot tr.sum td{font-size:16px;font-weight:700;color:var
 .act{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);margin:24px -28px -24px;padding:14px 28px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .act input{flex:1;min-width:160px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px}
 .btn{padding:10px 18px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;font-size:15px;font-weight:700}
+.btn.talk{color:var(--warn);border-color:var(--line);background:var(--card)}
+.talked{background:#FBF3D6;border-radius:8px;padding:10px 14px;font-size:13.5px;margin-top:14px;white-space:pre-wrap}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:flex;align-items:flex-end;justify-content:center}.modal[hidden]{display:none}
+.ms{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.ms h3{margin:0 0 4px;font-size:18px}.ms label{display:block;font-size:13px;color:var(--sub);margin-top:14px}.ms textarea,.ms input{width:100%;margin-top:4px;font-size:16px;padding:9px 8px;border:1px solid var(--line);border-radius:8px;font-family:inherit;color:var(--ink);background:#fff}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}.ms .b2{display:flex;gap:10px;margin-top:16px}.ms .b2 .btn{flex:1}
+.xx{text-align:center;padding:26px 10px}.xx b{display:block;font-size:20px;color:var(--warn);margin-bottom:8px}
+@media print{.modal,.talked{display:none!important}}
 .btn.sec{background:var(--card);color:var(--acc)}
 .ok{background:var(--ok-bg);color:var(--ok);padding:10px 14px;border-radius:8px;font-weight:700}
 .err{background:var(--warn-bg);color:var(--warn);padding:12px;border-radius:8px}
@@ -215,6 +223,10 @@ async function load(){
   const {data,error}=await sb.rpc('order_view',{p_token:token});
   if(error||!data||!data.length){ el.innerHTML='<div class="err">発注書が見つかりません。リンクを確認してください。</div>'; return; }
   O=data[0];
+  let ST={}; try{ const r=await sb.rpc('order_state',{p_token:token}); ST=(r&&r.data)||{}; }catch(e){}
+  if(O.st==='取り消し'){   /* 会社が取り消した発注：承諾できない */
+    const t=ST.cancelled_at?new Date(ST.cancelled_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    el.innerHTML=`<div class="xx"><b>この発注は取り消されました</b>${esc(O.prop||'')}　${esc(O.kind||'')}<br>発注No. ${esc(O.order_no||'')}${t?`<br>取り消し ${esc(t)}`:''}<p style="font-weight:700;color:var(--warn)">この現場には行かないでください。</p><p style="font-size:13px;color:var(--sub)">分からないことは、会社に確かめてください。</p></div>`; return; }
   /* 発注元：設定の事業者情報（会社の名前・住所・電話）と、チームがある会社ではどのチームからの発注か。読めなければ今までの書き方 */
   O.co={name:'アンドワークス株式会社',addr:'東京都江戸川区'}; try{ const r=await sb.rpc('order_issuer',{p_token:token}); if(r&&r.data&&r.data.name)O.co=r.data; }catch(e){}
   try{ const r=await sb.rpc('order_staff',{p_token:token}); const s=(r&&r.data)||{}; O.rep=s.rep||''; O.mgr=s.mgr||''; O.after=!!s.after; if(O.after)document.title='アフター対応依頼'; }catch(e){}   /* この現場の担当（営業担当・施工管理） */
@@ -263,12 +275,27 @@ async function load(){
     </div>
     ${!NP&&others.length?'<div style="margin-top:18px;font-size:12px;color:#555">この現場の全体の工事（ご参考。金額は載せていません）</div>'+worksTable():''}
     ${schedule(O)}
-    <div class="guide">この発注書の内容で承諾いただける場合は、下のお名前を入れて「承諾する」を押してください。承諾の日時が発注元に記録されます。</div>
+    <div class="guide">この発注書の内容で承諾いただける場合は、下のお名前を入れて「承諾する」を押してください。承諾の日時が発注元に記録されます。</div>${!acc&&ST.talk?`<div class="talked" id="talked"><b>相談を送りました</b>（${esc(new Date(ST.talk.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))}）　会社からの連絡をお待ちください。${ST.talk.note?'\n「'+esc(ST.talk.note)+'」':''}${(ST.talk.days||[]).length?'\n行ける日 '+ST.talk.days.map(md).join('・'):''}</div>`:''}
     <div class="act">${acc?`<span class="ok">承諾済み　${esc(accAt)}</span>`
-      :`<input id="by" placeholder="お名前" value="${esc(O.who)}"><button class="btn" id="accept">承諾する</button>`}
+      :`<input id="by" placeholder="お名前" value="${esc(O.who)}"><button class="btn" id="accept">承諾する</button>${O.st==='送付済'?'<button class="btn talk" id="talk">日程・内容を相談する</button>':''}`}
       <button class="btn sec" onclick="window.print()">印刷・PDF</button></div>`;
   const b=document.getElementById('accept');
   if(b)b.onclick=async()=>{ b.disabled=true; const {error}=await sb.rpc('order_accept',{p_token:token,p_by:document.getElementById('by').value}); if(error){alert('承諾を記録できませんでした：'+error.message); b.disabled=false; return;} load(); };
+  const tb=document.getElementById('talk'); if(tb)tb.onclick=()=>openTalk();
+}
+/* 承諾する前の相談：行ける日（3つまで）とひとこと。どちらも空のまま送れる。発注書は返事待ちのまま残る */
+function openTalk(){
+  const m=document.createElement('div'); m.className='modal'; m.id='talkm'; const t0=new Date(), min=`${t0.getFullYear()}-${String(t0.getMonth()+1).padStart(2,'0')}-${String(t0.getDate()).padStart(2,'0')}`;
+  m.innerHTML=`<div class="ms"><h3>日程・内容を相談する</h3><div style="font-size:13.5px;color:var(--sub)">${esc(O.prop||'')}　${esc(O.kind||'')}<br>送っても、承諾したことにはなりません。</div>
+    <label>行ける日（あれば3つまで）</label><div class="dgrid">${[1,2,3].map(i=>`<input type="date" class="tkd" min="${min}" aria-label="行ける日 ${i}つ目">`).join('')}</div>
+    <label>ひとこと（なくても送れます）<textarea id="tkNote" rows="3" maxlength="500" placeholder="例：28日はほかの現場が入っています。年明けなら行けます。"></textarea></label>
+    <div class="b2"><button class="btn sec" id="tkNo">やめる</button><button class="btn" id="tkGo">送る</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#tkNo').onclick=()=>m.remove();
+  m.querySelector('#tkGo').onclick=async e=>{ const b=e.target; b.disabled=true;
+    const {data,error}=await sb.rpc('order_talk',{p_token:token,p_note:m.querySelector('#tkNote').value,p_days:[...m.querySelectorAll('.tkd')].map(x=>x.value).filter(Boolean)});
+    if(error){ b.disabled=false; alert('送れませんでした。電波の良いところで、もう一度押してください。'); return; }
+    m.remove(); if(data!==true)alert('送れませんでした。この発注書の状態が変わっています。'); await load(); const t=document.getElementById('talked'); if(t)t.scrollIntoView({block:'center'}); };
 }
 load();
 /* ---- 新しい版のお知らせ：このページのファイルが置き換わったら（＝新しい版が出たら）、上に「新しい版があります［更新する］」と出す。

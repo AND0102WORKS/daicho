@@ -688,6 +688,12 @@ tr.badln td{background:#fff1ef}td .dng{display:block;color:#b3261e;font-size:12.
 .prow.pflash{outline:3px solid #E0A21B;outline-offset:2px;border-radius:8px;transition:outline-color .3s}
 button.kk.has small{margin-left:6px;font-weight:400;font-size:12.5px;background:rgba(255,255,255,.75);border-radius:8px;padding:0 6px}
 .askline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 8px;padding:6px 10px;border-radius:8px;font-size:12.5px;line-height:1.5}
+.askline .days{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-top:1px solid rgba(0,0,0,.08);padding-top:6px}.askline .days q{quotes:none;white-space:pre-wrap}
+.rnote td{border-top:0!important;padding-top:0!important}.rnote div{background:#FBF1D3;border-radius:8px;padding:6px 10px;font-size:13px;display:flex;gap:12px}.rnote b{white-space:nowrap}.rnote span{white-space:pre-wrap}
+.oxrow td{color:var(--sub)}.oxrow s{color:var(--sub)}.oxrow .oxst{background:var(--line2);color:var(--sub)}
+.talkrow td{border-top:0!important;padding-top:0!important}.talkrow .askline{margin:0}
+#tellBox{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;flex-direction:column;gap:10px;max-width:min(460px,calc(100vw - 36px))}
+.tellc{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:16px}.tellc h4{margin:0 0 6px;font-size:16px}.tellc p{margin:0 0 12px;font-size:13.5px;line-height:1.7}
 .askline.wait{background:#FBEFD0}.askline.ok{background:var(--ok-bg)}.askline.ng{background:var(--warn-bg)}.askline b{font-weight:900}.askline .btn{height:26px}
 .obdraft{background:#FBEFD0;border:1px solid #E0A21B;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:13px;font-weight:700;line-height:1.6}
 .askst{display:inline-block;font-size:12.5px;font-weight:700;padding:0 6px;border-radius:8px;margin-left:4px;vertical-align:1px;border:0;cursor:pointer;font-family:inherit}.askst:hover{filter:brightness(.93)}
@@ -1125,7 +1131,7 @@ let lastSnapKey=null;
 function snap(key){
   if(key&&key===lastSnapKey)return;
   lastSnapKey=key||null;
-  undoStack.push(JSON.stringify({c:DB.cases,p:DB.procs,l:DB.lines||[],o:DB.orders||[],
+  undoStack.push(JSON.stringify({c:DB.cases,p:DB.procs,l:DB.lines||[],o:DB.orders||[],ox:DB.ordX||[],ix:DB.invX||[],
     pr:DB.prices||[],v:DB.vendors||[],cl:DB.clients||[],rv:DB.recv||{},pd:DB.paid||{},of:DB.off||{},sk:DB.skip||{},
     r:DB.reports||[],iv:DB.invoices||[],m:DB.mats||[],   /* 完了報告・請求書も控える（承認・支払明細・支払済を元に戻せるように） */
     rs:typeof remoteSeq==='number'?remoteSeq:0}));   /* rs＝この控えを取った時点までに受け取った「他の人の変更」の番号 */
@@ -1133,12 +1139,13 @@ function snap(key){
 function undo(){if(!undoStack.length)return; const o=JSON.parse(undoStack[undoStack.length-1]); lastSnapKey=null;
   const rt=typeof remoteReplay==='function';
   if(rt&&!remoteCanReplay(o.rs)){ undoStack.length=0; toast('他の人の変更がたくさん入ったので、この操作は元に戻せない'); return; }
-  undoStack.pop();
+  undoStack.pop(); const seenX=(DB.ordX||[]).filter(x=>x.cancel_ack_at&&!x.toOrg);
   DB.cases=o.c; DB.procs=o.p; if(o.l)DB.lines=o.l; if(o.o)DB.orders=o.o;
   if(o.pr)DB.prices=o.pr; if(o.v)DB.vendors=o.v; if(o.cl)DB.clients=o.cl; if(o.rv)DB.recv=o.rv; if(o.pd)DB.paid=o.pd;
-  if(o.of)DB.off=o.of; if(o.sk)DB.skip=o.sk; if(o.r)DB.reports=o.r; if(o.iv)DB.invoices=o.iv; if(o.m)DB.mats=o.m;
+  if(o.of)DB.off=o.of; if(o.sk)DB.skip=o.sk; if(o.r)DB.reports=o.r; if(o.iv)DB.invoices=o.iv; if(o.m)DB.mats=o.m; if(o.ox)DB.ordX=o.ox; if(o.ix)DB.invX=o.ix;
   if(rt)remoteReplay(o.rs);   /* 控えを取った後に入った他の人・職人・業者の変更は残す（巻き戻さない） */
-  save(); render(); toast('元に戻した');}
+  const back=seenX.filter(x=>DB.orders.some(y=>y.id===x.id));
+  save(); render(); toast(back.length?`元に戻した。${back.map(x=>x.who+' さん（'+x.no+'）').join('・')}は、もう取り消しを確認している。発注が生きていることを伝えてください`:'元に戻した');}
 load();
 window.addEventListener('beforeunload',()=>{ if(dbDirty&&LDB){ clearTimeout(dbSaveTimer); dbSaveNow(); } });
 
@@ -1265,10 +1272,10 @@ function renameVendor(old,nw){
   if(!old||!nw||old===nw)return;
   DB.procs.forEach(p=>{if(p.who===old)p.who=nw;});
   (DB.lines||[]).forEach(l=>{if(l.who===old)l.who=nw;});
-  (DB.orders||[]).forEach(o=>{if(o.who===old)o.who=nw;});
+  (DB.orders||[]).concat(DB.ordX||[]).forEach(o=>{if(o.who===old)o.who=nw;});
   (DB.prices||[]).forEach(x=>{if(x.who===old)x.who=nw;});
   (DB.reports||[]).forEach(x=>{if(x.who===old)x.who=nw;});
-  (DB.invoices||[]).forEach(x=>{if(x.who===old)x.who=nw;});
+  (DB.invoices||[]).concat(DB.invX||[]).forEach(x=>{if(x.who===old)x.who=nw;});
   { const o=DB.paid||{}; Object.keys(o).forEach(key=>{ if(key.indexOf(old+'|')===0){ o[nw+key.slice(old.length)]=o[key]; delete o[key]; } }); }   /* 支払済みの記録 */
   if(DB.off&&DB.off[old]){DB.off[nw]=DB.off[old]; delete DB.off[old];}
   if(typeof kvRenamed==='function')kvRenamed(['paid','off'],old,nw);   /* 支払済み・休みの行の名前は、データベースが業者の番号をたどって直す */
@@ -1284,7 +1291,7 @@ function renameClient(old,nw){
 }
 /* 参照されている発注先・顧客は消せない */
 const vendorRefs=nm=>DB.procs.filter(p=>p.who===nm).length+(DB.lines||[]).filter(l=>l.who===nm).length+(DB.orders||[]).filter(o=>o.who===nm).length+(DB.prices||[]).filter(x=>x.who===nm).length
-  +(DB.reports||[]).filter(r=>r.who===nm).length+(DB.invoices||[]).filter(i=>i.who===nm).length+Object.keys(DB.paid||{}).filter(k=>k.indexOf(nm+'|')===0).length;
+  +(DB.reports||[]).filter(r=>r.who===nm).length+(DB.invoices||[]).concat(DB.invX||[],DB.ordX||[]).filter(i=>i.who===nm).length+Object.keys(DB.paid||{}).filter(k=>k.indexOf(nm+'|')===0).length;
 const clientRefs=nm=>DB.cases.filter(c=>c.client===nm).length+(DB.prices||[]).filter(x=>x.client===nm).length;
 const isClient=nm=>!!clientOf(nm);
 const isVendor=nm=>!!vendorOf(nm);
@@ -1711,8 +1718,8 @@ function issues(){
 
     ps.forEach(p=>{
       if(p.who&&!isVendor(p.who)) out.push({k:'発注先マスタ外',c:c.id,t:`${c.prop}`,d:`「${p.who}」は発注先マスタに無い。支払一覧・支払通知書に出ない`});
-      if(c.live&&p.ask==='受諾'&&p.askAt&&p.who&&!p.order&&p.prog!=='完了'&&!isStaffJob(p.kind)) out.push({k:'承諾された・発注書まだ',c:c.id,t:`${c.prop}`,d:`${p.who} さんが ${p.date?md(p.date)+' の':''}${p.kind}を受けてくれた。発注書を作って送る`});
-      if(c.live&&String(p.ask||'').startsWith('辞退')&&!p.who) out.push({k:'打診を断られた',c:c.id,t:`${c.prop}`,d:`${p.ask.slice(3)} さんは ${p.date?md(p.date)+' の':''}${p.kind}の都合が悪い。別の人に打診する`});
+      if(c.live&&p.ask==='受諾'&&p.askAt&&p.who&&!p.order&&p.prog!=='完了'&&!isStaffJob(p.kind)) out.push({k:'承諾された・発注書まだ',c:c.id,t:`${c.prop}`,d:`${p.who} さんが ${p.date?md(p.date)+' の':''}${p.kind}を受けてくれた（${spanDay(p,1)}）。発注書を作って送る`});
+      if(c.live&&String(p.ask||'').startsWith('辞退')&&!p.who) out.push({k:'打診を断られた',c:c.id,t:`${c.prop}`,d:`${p.ask.slice(3)} さんは ${p.date?md(p.date)+' の':''}${p.kind}の都合が悪い${declText(p)}。${declDays(p).length?'行ける日で打診し直すか、':''}別の人に打診する`});
       if(p.who&&!p.date) out.push({k:'予定日なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}に予定日が入っていない`});
       if(p.who&&!p.amt&&!isStaffJob(p.kind)) out.push({k:'金額なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}に発注金額が入っていない`});
       if(c.live&&p.who&&+p.amt>0&&!p.order&&!isStaffJob(p.kind)) out.push({k:'発注書なし',c:c.id,t:`${c.prop}`,d:`${p.who} の${p.kind}（${yen(p.amt)}）に発注書が無い。依頼するときは発注書を作る`});
@@ -1750,6 +1757,7 @@ function issues(){
     if(new Set(ps.map(p=>p.case)).size<2)return;
     out.push({k:'1日2現場',c:ps[0].case,t:`${who} ${md(d)}`,d:ps.map(p=>(B[p.case]||{}).prop).join(' ／ ')});
   });
+  DB.orders.forEach(o=>{ const t=talkOf(o); if(t)out.push({k:'発注の相談が届いた',c:o.case,t:`${(B[o.case]||{}).prop||''}`,d:`発注書 ${o.no}：${o.who} さんから ${talkText(t)}`}); });
   (DB.reports||[]).filter(r=>r.st==='報告済').forEach(r=>{ const p=DB.procs.find(x=>x.id===r.proc)||{};
     out.push({k:'完了報告の確認待ち',c:r.case,t:`${(B[r.case]||{}).prop||''}`,d:`${r.who} の${p.kind||'工程'}（完了 ${md(r.done)}）。支払タブで承認か差し戻し`}); });
   return out;
@@ -2074,6 +2082,19 @@ const lnum=id=>{const m=/^L(\d+)/.exec(String(id||'')); return m?+m[1]:0;};
 const lineKey=l=>(l.no!=null&&l.no!==''?+l.no:1e9+lnum(l.id));
 const linesOf=cid=>DB.lines.filter(l=>l.case===cid).sort((a,b)=>lineKey(a)-lineKey(b)||String(a.id).localeCompare(String(b.id)));
 const ordersOf=cid=>DB.orders.filter(o=>o.case===cid);
+/* 取り消した発注（消さずに残してある分）。原価・合計・完工の判定には入れない */
+const ordersXOf=cid=>(DB.ordX||[]).filter(o=>o.case===cid);
+const dts=t=>{ const d=t?new Date(t):null; return d&&!isNaN(d)?`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:''; };
+const mdw=d=>d?`${md(d)}（${WD[new Date(String(d).slice(0,10)+'T00:00:00').getDay()]}）`:'';
+/* 期間と日数（例：12/28（月）〜12/29（火）・2日間） */
+const spanDay=(p,n)=>p.date?(endOf(p)>p.date?`${mdw(p.date)}〜${mdw(endOf(p))}${n?`・${spanLen(p)}日間`:''}`:mdw(p.date)):'';
+/* 承諾する前の、業者からの相談（発注書のページの「日程・内容を相談する」）。「返事をした」を押すか、承諾されると消える */
+const talkOf=o=>{ const t=o&&o.st==='送付済'&&o.talk; if(!t||!t.at)return null; return o.talkDone&&new Date(o.talkDone)>=new Date(t.at)?null:t; };
+const talkText=t=>[t.note?`「${t.note}」`:'',(t.days||[]).length?`行ける日 ${t.days.map(mdw).join('・')}`:''].filter(Boolean).join('　')||'日程・内容を相談したい（ひとことは無し）';
+function talkReplied(oid){ const o=DB.orders.find(x=>x.id===oid); if(!o||!talkOf(o))return; snap(); o.talkDone=new Date().toISOString(); save(); render(); toast(`${o.no} の相談を「返事をした」にした`,undo); }
+/* 完了報告の業者のコメント（社内で完了にしたときの自動の文は除く） */
+const repNote=r=>{ const t=String((r&&r.note)||'').trim(); return t.indexOf('社内で確かめた完了')===0?'':t; };
+const repNoteRow=(r,n)=>repNote(r)?`<tr class="rnote"><td colspan="${n}"><div><b>業者のコメント</b><span>${esc(repNote(r))}</span></div></td></tr>`:'';
 const orderLines=oid=>DB.lines.filter(l=>l.order===oid);
 const orderAmt=o=>orderLines(o.id).reduce((a,l)=>a+lineAmt(l),0);
 /* kintoneは半角カタカナ（ｸﾛｽ・ｺｰｷﾝｸﾞ）なので、全角に直してから判定する */
@@ -2921,7 +2942,8 @@ function orderPanel(c){
       <button class="btn small primary" id="mkOrder">この行で発注を作る</button>
       <button class="btn small danger" id="delSel">選択した行を消す</button>
       <button class="btn small" id="clrSel">選択をやめる</button></div>`:'';
-  const olist=ods.length?`<div class="bar" id="oList" style="margin:16px 0 8px">
+  const oxs=ordersXOf(c.id);
+  const olist=ods.length||oxs.length?`<div class="bar" id="oList" style="margin:16px 0 8px">
       <h3 style="font-size:14px;margin:0">この案件の発注</h3>
       <span class="note" style="margin:0">合計 ${yen(ods.reduce((a,o)=>a+orderAmt(o),0))}（税抜）</span></div>
     <div class="tw"><table><thead><tr><th>発注No</th><th>職種</th><th>発注先</th><th>工期</th>
@@ -2935,7 +2957,11 @@ function orderPanel(c){
         <td>${o.toOrg?`<span class="note" style="margin:0 6px 0 0">${o.st==='完了'?esc(orgName(o.toOrg))+'が完工にした':esc(orgName(o.toOrg))+'が完工にすると「完了」になる'}</span><button class="btn small" data-otagain="${o.id}" title="頼んだチームの台帳に案件ができているか確かめる。無ければ作る">頼み直す</button>`:`<button class="btn small" data-osheet="${o.id}">発注書</button>`}
           ${!o.toOrg&&OSTS.indexOf(o.st)<OSTS.length-1?`<button class="btn small" data-onext="${o.id}" data-ost="${esc(o.st)}">${
             o.st==='下書き'?'発注':o.st==='送付済'?'承諾':o.st==='承諾'?'完了':'請求済'}</button>`:''}
-          <button class="btn small danger" data-odel="${o.id}">取消</button></td></tr>`;}).join('')}
+          <button class="btn small danger" data-odel="${o.id}">取消</button></td></tr>${talkOf(o)?`<tr class="talkrow"><td colspan="8"><div class="askline ng"><b>${esc(o.who)} さんから相談</b>　${dts(o.talk.at)}　<span style="white-space:pre-wrap">${esc(talkText(o.talk))}</span>
+            <button class="btn small" data-talkok="${o.id}" title="電話などで返事をしたら押す。この知らせが消える。発注書は承諾待ちのまま">返事をした</button></div></td></tr>`:''}`;}).join('')}
+      ${oxs.map(o=>{ const a=+((o.cancelInfo||{}).amt)||0; return `<tr class="oxrow"><td>${esc(o.no)}</td><td>${esc(o.kind)}</td><td>${esc(o.toOrg?orgName(o.toOrg):o.who||'業者未定')}</td><td>${o.start?spanLabel({date:o.start,end:o.end}):'—'}</td>
+        <td class="r"><s>${yen(a)}</s></td><td class="r"><s>${yen(orderTaxable(o)?inc(a):a)}</s></td>
+        <td colspan="2"><span class="st oxst">取り消し</span> ${dts(o.cancelled_at)}${o.cancelled_by?'　'+esc(o.cancelled_by):''}${o.toOrg?'':o.cancel_ack_at?`　業者が確認 ${dts(o.cancel_ack_at)}`:'　<b style="color:var(--warn)">業者はまだ見ていません</b>'}</td></tr>`; }).join('')}
     </tbody></table></div>`:'';
   /* 下の帯：いつも画面の下に見える。行を足す・単価表から原価を入れる・選んだ行の操作・この案件の発注へ */
   const foot=lineHints()+`<div class="obot"><div class="obrow">
@@ -3270,10 +3296,26 @@ function askDoneBy(o,ps,seen){
 /* 発注したら、業者に知らせる（携帯の通知・メール）。どちらも届かない業者は、リンクをコピーして知らせるよう案内する */
 const vReach=v=>{ const n=v&&v.id?((DB.pushN||{})[v.id]||0):0; return {n,mail:!!(v&&v.email)}; };
 const vReachLabel=v=>{ const r=vReach(v); return `携帯の通知 ${r.n?'設定済み（'+r.n+'台）':'未設定'}・メール ${r.mail?'登録あり':'未登録'}`; };
+/* 知らせが届いていない業者：押すまで消えない案内を右下に出す（続けてほかの発注もできるように、画面はふさがない） */
+function tellBox(o){
+  let bx=document.getElementById('tellBox'); if(!bx){ bx=document.createElement('div'); bx.id='tellBox'; document.body.appendChild(bx); }
+  const old=bx.querySelector(`[data-tell="${o.id}"]`); if(old)old.remove();
+  const rc=vReach(vendorOf(o.who)), el=document.createElement('div'); el.className='tellc'; el.dataset.tell=o.id;
+  el.innerHTML=`<h4>${esc(o.who)} さんには、まだ届いていません</h4>
+    <p>発注書 ${esc(o.no)} は「送付済」になりました。${rc.n||rc.mail?'携帯の通知・メールを送れなかった':'携帯の通知もメールも登録が無い'}ので、リンクを送って知らせてください。</p>
+    <div class="askbtn"><button class="btn small primary" data-tc="msg">案内の文とリンクをコピー</button><button class="btn small" data-tc="link">リンクだけコピー</button><span class="grow"></span><button class="btn small" data-tc="x">閉じる</button></div>`;
+  bx.appendChild(el);
+  el.onclick=e=>{ const b=e.target.closest('[data-tc]'); if(!b)return; if(b.dataset.tc==='x'){ el.remove(); return; }
+    const x=DB.orders.find(y=>y.id===o.id); if(!x){ toast('この発注は、もう取り消されている'); el.remove(); return; }
+    if(!orderLink(x)){ toast('リンクを作っています。少し待ってから、もう一度押してください'); return; }
+    if(b.dataset.tc==='msg')copyText(orderMessage(x,byId()[x.case]||{},vendorOf(x.who)||{name:x.who}).body,'案内の文とリンクをコピーした。LINE やメールに貼って知らせる'); else copyText(orderLink(x),'リンクをコピーした'); };
+}
 function tellVendor(o){
+  if(o.toOrg||!o.who)return;
+  const rc=vReach(vendorOf(o.who)); if(!rc.n&&!rc.mail)tellBox(o);   /* 登録が無いと分かっている業者は、すぐ出す */
   if(typeof notifyOrder!=='function')return;
-  notifyOrder(o.id).then(r=>{ if(!r||!r.ok)return; const got=[]; if(r.push)got.push(`携帯の通知（${r.push}台）`); if(r.mail==='sent')got.push('メール');
-    toast(got.length?`${o.no}：${o.who} さんに ${got.join('・')} で知らせた`:`${o.no}：${o.who} さんは携帯の通知もメールも未設定。「リンクをコピー」で知らせてください`); if(tab==='order'||tab==='case')renderIdle(); });
+  notifyOrder(o.id).then(r=>{ if(!r||!r.ok){ if((rc.n||rc.mail)&&DB.orders.some(x=>x.id===o.id&&x.st==='送付済'))tellBox(o); return; } const x0=document.querySelector(`#tellBox [data-tell="${o.id}"]`); if(!r.push&&r.mail!=='sent'&&(x0||(!rc.n&&!rc.mail)))return; if(x0)x0.remove(); const got=[]; if(r.push)got.push(`携帯の通知（${r.push}台）`); if(r.mail==='sent')got.push('メール');
+    if(got.length)toast(`${o.no}：${o.who} さんに ${got.join('・')} で知らせた`); else tellBox(o); if(tab==='order'||tab==='case')renderIdle(); });
 }
 function orderNotifyNote(o){
   const l=(DB.nlog||[]).filter(x=>x.order_id===o.id&&x.ok).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
@@ -3283,7 +3325,9 @@ function orderNotifyNote(o){
 }
 /* 他の端末・業者ページから発注の状態が変わった時（store4.js の Realtime から呼ばれる）。
    送付前のリンクで業者が承諾した場合も、案件側の「発注」を済にする */
-function onOrderRemote(o){ if(markOrdered(o)) save(); }
+const talkTold={};
+function onOrderRemote(o){ const t=talkOf(o); if(t&&talkTold[o.id]!==t.at){ talkTold[o.id]=t.at; toast(`${o.who} さんから、発注書 ${o.no} の相談が届いた。「この案件の発注」で見られる`); }
+  if(markOrdered(o)) save(); }
 /* 承諾済みの発注書の中身（明細）を変えたとき：業者が承諾したのは前の内容なので、承諾を取り消して「送付済」に戻す。
    承諾の日時は DB が消す（orders の st が 送付済 に戻ったとき）。業者にはもう一度承諾してもらう */
 function unacceptOrder(oid){
@@ -3297,12 +3341,14 @@ function delOrder(oid){
   const pids=DB.procs.filter(p=>p.order===oid).map(p=>p.id), reps=(DB.reports||[]).filter(r=>pids.indexOf(r.proc)>=0);
   if(reps.length||o.st==='完了'||o.st==='請求済'){ toast(`${o.no} は取り消せない：${reps.length?'完了報告が出ている':'状態が「'+o.st+'」になっている'}。取り消すと、報告と支払いの記録が宙に浮く`); return; }
   if(!confirm(o.st==='下書き'?`${o.no}（${o.who||'業者未定'}）を取り消しますか？\n明細は未発注に戻ります。`
-    :`${o.no} は ${o.who||'業者'} さんに送ってあります（${o.st}）。\n取り消すと、業者ページからこの発注書が消えます。${o.st==='承諾'?'\n承諾済みです。':''}取り消したことを業者に伝えてください。\n\n取り消しますか？`))return;
-  snap();
+    :o.toOrg?`${o.no} を「取り消し」にします。記録は「この案件の発注」に残ります。\n\n取り消しますか？`
+    :`${o.no} は ${o.who||'業者'} さんに送ってあります（${o.st}）。${o.st==='承諾'?'\n承諾済みです。':''}\n取り消すと、業者ページに「取り消し。この現場には行かないでください」と出ます。\n携帯の通知は出ないので、急ぎのときは電話や LINE でも伝えてください。\n記録は「この案件の発注」に残ります。\n\n取り消しますか？`))return;
+  snap(); const keep=o.st!=='下書き', amt0=orderAmt(o);
   DB.lines.forEach(l=>{ if(l.order===oid)l.order=''; });
   let kept=0;
-  DB.procs=DB.procs.filter(p=>{ if(p.order!==oid)return true; if(p.auto)return false; p.order=''; p.amt=0; kept++; return true; });   /* 残す工程の発注金額は消す（明細が未発注に戻るので、二重に数えない） */
+  DB.procs=DB.procs.filter(p=>{ if(p.order!==oid)return true; if(p.auto)return false; p.order=''; p.amt=0; kept++; if(keep){ p.ask=''; p.askAt=null; p.askPrev=null; } return true; });   /* 残す工程の発注金額は消す（明細が未発注に戻るので、二重に数えない） */
   DB.orders=DB.orders.filter(x=>x.id!==oid);
+  if(keep){ o.cancelInfo={amt:amt0,st:o.st,procs:pids}; o.st='取り消し'; (DB.ordX=DB.ordX||[]).push(o); }   /* 業者に送ったあとの発注は消さない。印を付けて残す（だれが・いつは DB が入れる） */
   const c=DB.cases.find(x=>x.id===o.case); recalcOrd(c); recalcPlan(c);
   save(); render(); toast(`${o.no} を取り消した（明細は未発注に戻した${kept?'。工程を組むで作った工程は残してある':''}）`, undo);
 }
@@ -3990,6 +4036,14 @@ function procMonth(c,ps){
   const d=ps.map(p=>p.date).filter(Boolean).sort()[0]||c.want||c.kisan||c.plan||c.done||c.bill||fmtD(new Date());
   return shiftM(d.slice(0,7),pShift);
 }
+/* 見ている月を覚える：打診などで工程の日付が変わると基準の月も変わるので、その分だけずらして、見ていた月のままにする */
+let procSeen=null;
+function procKeep(c,ps){
+  const keep=pShift; pShift=0; const base=procMonth(c,ps); pShift=keep;
+  if(procSeen&&procSeen.cid===c.id&&procSeen.shift===pShift&&procSeen.base!==base)
+    pShift+=(+procSeen.base.slice(0,4)-+base.slice(0,4))*12+(+procSeen.base.slice(5,7)-+base.slice(5,7));
+  const m=shiftM(base,pShift); procSeen={cid:c.id,base,shift:pShift,m}; return m;
+}
 function vProc(){
   const DONE=DONE_ST;
   let list=DB.cases.filter(c=>
@@ -4074,11 +4128,14 @@ function askMessage(c,p,v){
    窓のボタンを押すまで、工程にも打診にも何も入れない */
 /* 業者が業者ページで返事をした（打診中 → 受諾／辞退）ら、開いている台帳に知らせる */
 let askPrev=null;
+/* 「都合が悪い」に添えられた、行ける日（今日より前は出さない）とひとこと */
+const declDays=p=>String(p.ask||'').startsWith('辞退')&&Array.isArray(p.ask_days)?p.ask_days.filter(d=>d>=fmtD(new Date())):[];
+const declText=p=>{ const d=declDays(p), n=String(p.ask||'').startsWith('辞退')?String(p.ask_note||'').trim():''; return d.length||n?`（${[d.length?'行ける日 '+d.map(mdw).join('・'):'',n?`「${n}」`:''].filter(Boolean).join('　')}）`:''; };
 function askWatch(){
   const now={}; DB.procs.forEach(p=>{ now[p.id]=p.ask||''; });
   if(askPrev){ const B=byId(); DB.procs.forEach(p=>{ if(askPrev[p.id]!=='打診中')return; const pr=(B[p.case]||{}).prop||'';
     if(p.ask==='受諾'&&p.askAt)toast(`${p.who} さんが承諾した：${pr} ${p.date?md(p.date):''} ${p.kind}。発注書を作って送る`);
-    else if(String(p.ask||'').startsWith('辞退'))toast(`${p.ask.slice(3)} さんは都合が悪い：${pr} ${p.date?md(p.date):''} ${p.kind}。別の人に打診する`); }); }
+    else if(String(p.ask||'').startsWith('辞退'))toast(`${p.ask.slice(3)} さんは都合が悪い：${pr} ${p.date?md(p.date):''} ${p.kind}${declText(p)}`); }); }
   askPrev=now;
 }
 let avSel=null;   /* {cid,who,ds}：1回目に押したマス */
@@ -4120,7 +4177,7 @@ function askKindBox(c,v,who,ds,de,cands,vk){
   el.onclick=e=>{ const kb=e.target.closest('[data-askk]'); if(kb){ el.remove(); askSheet(c.id,who,ds,de,kb.dataset.askk); return; }
     if(e.target.closest('[data-askgo]'))el.remove(); };
 }
-function askSheet(cid,who,ds,de,pick){
+function askSheet(cid,who,ds,de,pick,pid){   /* pid＝入れる工程が決まっているとき（「都合が悪い」の行ける日から） */
   const c=byId()[cid], v=vendorOf(who); if(!c||!v)return; if(!de||de<ds)de=ds;
   /* 入れる区分は人が選ぶ（窓の上の「区分」のボタン）。最初から選んでおくのは、いま開いている区分のタブがその人の区分のときだけ
      （「全部」のタブでその人の区分が1つのときも）。名前で探して出した人など、タブと区分が合わないときは選ぶまで入れない。
@@ -4134,14 +4191,14 @@ function askSheet(cid,who,ds,de,pick){
   const same=p=>p.case===cid&&(isInsp(want)?isInsp(p.kind):p.kind===want);
   /* 入れる先：同じ区分でまだ発注していない工程（業者が空のものを先に）。押し直すたびに工程が増えないように、ある工程を入れ替える */
   const free=DB.procs.filter(p=>same(p)&&!p.order&&p.prog!=='完了');
-  let tgt=free.find(p=>!p.who)||free.find(p=>p.ask)||free[0]||null;
+  let tgt=free.find(p=>p.id===pid)||free.find(p=>!p.who)||free.find(p=>p.ask)||free[0]||null;
   if(tgt&&tgt.who&&tgt.who!==who&&
      !confirm(`この案件の「${tgt.kind}」は ${tgt.who} さん（${tgt.date?md(tgt.date):'日未定'}）${tgt.ask==='打診中'?'に打診中です':tgt.ask==='受諾'?'が承諾済みです':'に入っています'}。\n${who} さん・${md(ds)} に入れ替えますか？${tgt.ask?`（${tgt.who} さんの${tgt.ask==='打診中'?'打診':'承諾'}は無くなります）`:''}\n\n「キャンセル」にすると、入れ替えずに「${want}」の工程をもう1本足します。`))tgt=null;
   /* 同じ人が承諾済みの工程の日付を変えるとき：普通の窓ではなく、承諾済みの日程を変えるかを聞く */
   if(tgt&&askedOk(tgt)&&tgt.who===who){
     if(tgt.date===ds&&(tgt.end||'')===(de!==ds?de:'')){ toast(`${who} さんは ${spanLabel(tgt)} の${tgt.kind}をもう承諾済み。ほかの工程を頼むなら、区分を選び直す`); return; }
-    reaskBox(tgt,ds,de!==ds?de:'',g=>{ snap('ask:'+cid); tgt.date=ds; tgt.end=de!==ds?de:''; tgt.month='';
-      if(g==='ask'){ tgt.ask='打診中'; tgt.askAt=new Date().toISOString(); }
+    reaskBox(tgt,ds,de!==ds?de:'',g=>{ snap('ask:'+cid); const was=askWas(tgt); tgt.date=ds; tgt.end=de!==ds?de:''; tgt.month='';
+      if(g==='ask'){ tgt.ask='打診中'; tgt.askAt=new Date().toISOString(); tgt.askPrev=was; }
       recalcPlan(c); save(); render();
       if(g==='ask'){ toast(`${who} さんに ${spanLabel(tgt)} ${tgt.kind} を打診し直した`, undo); tellAsk(tgt); }
       else toast(`${tgt.kind}：${who} さん ${spanLabel(tgt)} に変えた（承諾済みのまま）`, undo); });
@@ -4166,11 +4223,12 @@ function askSheet(cid,who,ds,de,pick){
     <div class="askbtn" style="gap:6px"><button class="btn small" data-askgo="undo">やめる</button><span class="grow"></span>
       <button class="btn small" data-askgo="ok" title="打診は送らず、確定の工程として入れる">承諾済み</button><button class="btn primary" data-askgo="ask">打診する</button></div></div>`;
   document.body.appendChild(el);
-  el.onclick=e=>{ const kb=e.target.closest('[data-askk]'); if(kb){ if(kb.dataset.askk!==draft.kind){ el.remove(); askSheet(cid,who,ds,de,kb.dataset.askk); } return; }
+  el.onclick=e=>{ const kb=e.target.closest('[data-askk]'); if(kb){ if(kb.dataset.askk!==draft.kind){ el.remove(); askSheet(cid,who,ds,de,kb.dataset.askk,pid); } return; }
     const b=e.target.closest('[data-askgo]'); if(!b)return; const g=b.dataset.askgo; el.remove();
     if(g==='undo')return;   /* 何も入れていないので、閉じるだけ */
     snap('ask:'+cid);
     let p=tgt; if(!p){ DB.pseq++; p={id:newId('Q',DB.pseq),case:cid,kind:want,who:'',date:'',amt:0,month:'',prog:'',askNew:1}; DB.procs.push(p); }
+    if(!(p.who===who&&p.ask==='打診中'))p.askPrev=null;   /* 新しい打診。前の日程は出さない */
     p.who=who; p.date=ds; p.end=de!==ds?de:''; p.month='';
     if(g==='ask'){ p.ask='打診中'; p.askAt=new Date().toISOString(); } else { p.ask='受諾'; p.askAt=null; }
     recalcPlan(c); save(); render();
@@ -4191,12 +4249,14 @@ const askBadge=p=>{ const b=(cls,t,tip)=>`<button type="button" class="askst ${c
     String(p.ask||'').startsWith('辞退')?b('ng',esc(p.ask.slice(3)||'')+'さん辞退','押すと印を外す'):''; };
 function askLine(p){
   if(!p.ask)return '';
-  if(p.ask==='打診中')return `<div class="askline wait"><b>打診中</b>　${esc(p.who)} さんに ${p.date?md(p.date):''} を聞いています。業者ページで「受けられる／都合が悪い」を押すと、ここに返事が出ます。
+  if(p.ask==='打診中')return `<div class="askline wait"><b>打診中</b>　${esc(p.who)} さんに <b>${spanDay(p,1)}</b> を聞いています。業者ページで「受けられる／都合が悪い」を押すと、ここに返事が出ます。
     <button class="btn small" data-askre="${p.id}" title="業者の携帯にもう一度通知する（通知が未設定なら、文面をコピーできる）">もう一度知らせる</button><button class="btn small" data-askclr="${p.id}">打診を取り消す</button></div>`;
-  if(p.ask==='受諾')return `<div class="askline ok"><b>受けてもらえた</b>　${esc(p.who)} さん ${p.date?md(p.date):''}。次は発注書を送る。
+  if(p.ask==='受諾')return `<div class="askline ok"><b>受けてもらえた</b>　${esc(p.who)} さん　<b>${spanDay(p,1)}</b>。${p.order?'':'次は発注書を送る。'}
     ${p.order?'':`<button class="btn small primary" data-ocopen="${p.case}" data-ocproc="${p.id}" title="この職種の明細にチェックを付けて、発注の窓を開く">発注書を作る →</button>`}<button class="btn small" data-askclr="${p.id}">印を外す</button></div>`;
-  if(String(p.ask).startsWith('辞退'))return `<div class="askline ng"><b>${esc(p.ask.slice(3))} さんは都合が悪い</b>　予定表で別の人の日付を押して、もう一度打診する。
-    <button class="btn small" data-askclr="${p.id}">印を外す</button></div>`;
+  if(String(p.ask).startsWith('辞退')){ const who=p.ask.slice(3), ds=declDays(p), nt=String(p.ask_note||'').trim(), can=!!vendorOf(who)&&!p.order;
+    return `<div class="askline ng"><b>${esc(who)} さんは都合が悪い</b>　${esc(p.kind)}　${spanDay(p)}
+    <button class="btn small" data-askother="${p.id}" title="下の予定表へ。別の人の日付を押して打診する">ほかの業者に打診する</button><button class="btn small" data-askclr="${p.id}">印を外す</button>
+    ${ds.length||nt?`<div class="days">${ds.length?`<span>行ける日</span>${ds.map((d,i)=>can?`<button class="btn small${i?'':' primary'}" data-askday="${p.id}|${d}" title="この日を入れた打診の窓を開く。まだ送らない">${mdw(d)}で打診し直す</button>`:`<b>${mdw(d)}</b>`).join('')}`:''}${nt?`<q>「${esc(nt)}」</q>`:''}</div>`:''}</div>`; }
   return '';
 }
 /* 打診中のものを、もう一度知らせる（携帯の通知。届かない業者には文面をコピー） */
@@ -4217,6 +4277,8 @@ function clearAsk(pid){
 }
 /* 承諾済みの工程の日程を変えるときは、先に聞く。黙って変えると、職人が承諾していない日付が業者ページの予定に出てしまう。
    go('ask')＝新しい日付で打診し直す（業者に知らせる）／go('keep')＝電話などで話が付いている（承諾のまま変える）。やめると何もしない */
+/* 日程を変えて打診し直す前の、日程と金額（業者ページに「前→後」で出す） */
+const askWas=p=>({who:p.who,s:p.date||'',e:p.end||'',amt:Math.round(+p.amt||0)});
 const askedOk=p=>!!(p&&p.who&&p.ask==='受諾');
 function reaskBox(p,ds,de,go,cancel){
   const c=byId()[p.case]||{}, nw={date:ds,end:de&&de>ds?de:''}, v=vendorOf(p.who), reach=v?vReach(v):{n:0};
@@ -4289,7 +4351,7 @@ function availRows(c,ps,m,D,y,mo){
 }
 function procPanel(c){
   const ps=procsOf(c.id).slice().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
-  const m=procMonth(c,ps), D=daysIn(m), y=+m.slice(0,4), mo=+m.slice(5,7);
+  const m=procKeep(c,ps), D=daysIn(m), y=+m.slice(0,4), mo=+m.slice(5,7);
   const sales=salesEx(c), cost=costOf(c.id);
   const head=`<tr><th class="nm"><div class="pmon"><button class="btn small" id="pPrev" title="前の月">◀</button><b>${y}年${mo}月</b><button class="btn small" id="pNext" title="次の月">▶</button>
       <span class="help" title="表で開始日を押す→終了日を押すと期間が入る（同じ日を2回で1日だけ）。バーのドラッグは期間ごと移動。旗（起算日・完了希望・完了予定）は発注が届くと自動で立ち、日付は案件台帳で直せる。マスの色：白＝空き、薄いだいだい＝その職人に別の現場がある、斜線＝休み。工程の帯の色は区分の色">？</span></div></th>${Array.from({length:D},(_,i)=>{
@@ -4484,7 +4546,7 @@ const clientShort=n=>{ n=String(n||''); return n.length>5?n.slice(0,5):n; };
 /* 「仮で入れる」で作ったままの案件か（他に工程・明細・発注・売上・受注受付が無い）。そうなら仮予定の取り消しで案件ごと消す */
 function tentOnly(c,pid){
   return !!(c&&c.id&&c.src==='仮予定'&&!c.recv&&!(+c.sales)&&!DB.procs.some(x=>x.case===c.id&&x.id!==pid)
-    &&!(DB.lines||[]).some(l=>l.case===c.id)&&!(DB.orders||[]).some(o=>o.case===c.id));
+    &&!(DB.lines||[]).some(l=>l.case===c.id)&&!(DB.orders||[]).concat(DB.ordX||[]).some(o=>o.case===c.id));
 }
 /* 仮予定（procs.prog==='仮'）のチップを押した時：確定する・取り消す・案件を開く */
 function askTent(pid){
@@ -4804,14 +4866,14 @@ const HELP=[
     ['help/4-2-yoteihyou.png','下の<b>「職人の予定表」</b>で、頼みたい人の<b>日付のマス</b>を押す','始まりの日と終わりの日の2回押します。1日だけなら同じマスを2回。予定表の上のボタンで、区分ごとに人を絞れます。'],
     ['help/4-3-dashin.png','業者さんに伝わる内容を確かめて、<b>「打診する」</b>を押す','電話などで、もう話が付いているときは「承諾済み」。業者さんが携帯の通知を設定していないときは、押したあとに出る文面をコピーして、LINE などで知らせます。','sm'],
     ['help/4-4-gyousha.png','業者さんの携帯には、こう出る。業者さんが<b>「受けられる」</b>を押す','（業者さんの画面）','sm'],
-    ['help/4-5-uketa.png','台帳の工程に<b>「受けてもらえた」</b>と出る。次は発注書を送る','断られたときは「都合が悪い」と出るので、別の人の日付を押して打診し直します。']],
+    ['help/4-5-uketa.png','台帳の工程に<b>「受けてもらえた」</b>と出る。次は発注書を送る','断られたときは「都合が悪い」と出ます。業者さんが行ける日を書いていれば、その日のボタンで打診し直せます。別の人に頼むときは「ほかの業者に打診する」を押します。']],
    tip:'受けてもらったあとに日程を動かすと、確かめの窓が出ます。業者さんと話が付いていれば「話が付いている」、まだなら「日程を変えて打診し直す」を選びます。'},
   {g:'よく使う流れ',id:'hacchu',t:'発注書を送る',who:'施工管理',where:'案件ページ → 工程・見積・発注',
    lead:'受けてもらえたら、発注書を作って送ります。「発注」を押すまでは下書きで、業者さんのページには出ません。',
    steps:[
     ['help/5-1-tsukuru.png','<b>「受けてもらえた」</b>の行の<b>「発注書を作る →」</b>を押す','見積・発注のタブで、明細の行にチェックを入れて「この行で発注を作る」からも作れます。'],
     ['help/5-2-mado.png','①<b>発注先</b>と②<b>日にち</b>は、工程で決めたものが入っている。確かめて<b>「発注を作る」</b>を押す','伝達事項・備考に書いたことは、発注書に載ります。','sm'],
-    ['help/5-3-shitagaki.png','発注書の下書きが開く。中身を確かめて<b>「発注」</b>を押す','上に赤い帯が出ているときは、鍵情報や住所が空です。先に入れてください。業者さんが通知・メールを設定していないときは、「リンクをコピー」して LINE などで送ります。','sm'],
+    ['help/5-3-shitagaki.png','発注書の下書きが開く。中身を確かめて<b>「発注」</b>を押す','上に赤い帯が出ているときは、鍵情報や住所が空です。先に入れてください。業者さんが通知・メールを設定していないときは、右下に「まだ届いていません」と出るので、「案内の文とリンクをコピー」して LINE などで送ります。','sm'],
     ['help/5-4-ichiran.png','<b>「この案件の発注」</b>に出る。業者さんが承諾すると<b>「承諾」</b>に変わる','ステータスは自動で「発注書送付」になります。']]},
   {g:'よく使う流れ',id:'kanryo',t:'完了報告を承認する',who:'施工管理',where:'案件ページ → 完了報告・請求',
    lead:'業者さんが工事を終えると、業者さんのページから写真と完了報告が届きます。中身を確かめて承認すると、業者さんが請求できるようになります。',
@@ -4929,7 +4991,7 @@ function openDoneDlg(cid,day){
   const ps=procsOf(cid).filter(p=>p.who);
   const repOf=p=>(DB.reports||[]).filter(r=>r.proc===p.id).sort((a,b)=>String(b.done||'').localeCompare(String(a.done||'')))[0];
   const rows=ps.map(p=>{ const r=repOf(p), [rl,rc]=r?(RST[r.st]||[r.st,'']):p.prog==='完了'?['完了','done']:isStaffJob(p.kind)?['社内','']:['報告待ち',''];
-    return {p,rl,rc,miss:!r&&p.prog!=='完了'&&!isStaffJob(p.kind)||(r&&r.st!=='承認')}; });
+    return {p,r,rl,rc,miss:!r&&p.prog!=='完了'&&!isStaffJob(p.kind)||(r&&r.st!=='承認')}; });
   const miss=rows.filter(x=>x.miss);
   const items=dchkFor(c);
   const el=document.createElement('div'); el.className='ask'; el.id='doneDlg';
@@ -4937,7 +4999,7 @@ function openDoneDlg(cid,day){
     <h4>${c.done?'完工の内容':'完工にする'}</h4>
     <p class="dkhd"><b>${esc(c.prop||'（物件未入力）')}</b> <span class="cl" style="background:${col(c.client)}">${esc(c.client||'—')}</span> <span class="note" style="margin:0">${c.plan?'完工予定 '+md(c.plan):''}</span></p>
     <div class="dksec">工事の完了報告（業者から）</div>
-    ${rows.length?`<table class="dkrep"><tbody>${rows.map(x=>`<tr><td>${esc(x.p.kind)}</td><td>${esc(x.p.who)}</td><td><span class="st ${x.rc}">${esc(x.rl)}</span></td></tr>`).join('')}</tbody></table>`:'<p class="note" style="margin:0">業者の決まった工程がない</p>'}
+    ${rows.length?`<table class="dkrep"><tbody>${rows.map(x=>`<tr><td>${esc(x.p.kind)}</td><td>${esc(x.p.who)}</td><td><span class="st ${x.rc}">${esc(x.rl)}</span></td></tr>${repNoteRow(x.r,3)}`).join('')}</tbody></table>`:'<p class="note" style="margin:0">業者の決まった工程がない</p>'}
     ${miss.length?`<p class="note" style="margin:4px 0 0;color:var(--warn)">${esc(miss.map(x=>x.p.kind).join('・'))}の完了報告がまだ承認されていない</p>`:''}
     ${items.length?`<div class="dksec" style="margin-top:14px">完了の確認</div>
     <div class="dkchk">${items.map(x=>`<label class="${ck[x.id]?'on':''}"><input type="checkbox" data-dkc="${esc(x.id)}"${ck[x.id]?' checked':''}${ro?' disabled':''}><span>${esc(x.n)}${x.w==='photo'?' <b class="dkph">（…枚）</b>':''}</span>${ck[x.id]?`<small>${md(ck[x.id])}</small>`:''}</label>`).join('')}</div>`:''}
@@ -6552,12 +6614,13 @@ function caseTodos(c){
       if(!ps.length)add('工程','todo','工程がまだ無い。区分のボタンで工程を足す');
       ps.forEach(p=>{
         if(p.ask==='打診中')add('工程','wait',`${p.kind}：${p.who} さんに ${p.date?md(p.date):''} を打診中。返事待ち`);
-        else if(String(p.ask||'').startsWith('辞退'))add('工程','warn',`${p.kind}：${p.ask.slice(3)} さんは都合が悪い。別の業者に打診する`);
+        else if(String(p.ask||'').startsWith('辞退'))add('工程','warn',`${p.kind}：${p.ask.slice(3)} さんは都合が悪い${declText(p)}。${declDays(p).length?'行ける日で打診し直すか、':''}別の業者に打診する`);
         else if(!p.who)add('工程','todo',`${p.kind}の業者が決まっていない`);
         else if(!p.date)add('工程','todo',`${p.kind}（${p.who}）の日程が決まっていない`);
         else if(!p.order&&!isStaffJob(p.kind)&&p.prog!=='完了')add('見積・発注','todo',`${p.kind}（${p.who}）の発注書を作る`);
       });
       ods.forEach(o=>{ if(o.st==='下書き')add('見積・発注','warn',`発注書 ${o.no}（${o.who||'業者未定'}）がまだ下書き。内容を確かめて「発注」を押す`);
+        else if(talkOf(o))add('見積・発注','warn',`発注書 ${o.no}：${o.who} さんから相談が届いている ${talkText(talkOf(o))}`);
         else if(o.st==='送付済')add('見積・発注','wait',`発注書 ${o.no}：${o.who} さんの承諾待ち`); });
     }
     reps.filter(r=>r.st==='報告済').forEach(r=>add('完了報告・請求','warn',`${r.who} さんの完了報告が届いている。確かめて承認する`));
@@ -6601,7 +6664,7 @@ function vCase(){
           <td>${o?`<button class="btn small" data-osheet="${o.id}" title="発注書を開く">${esc(o.no)}</button> <span class="st ${OSTC[o.st]}">${esc(o.st)}</span>`:isStaffJob(p.kind)?'<span class="note" style="margin:0">社内</span>':'<span class="flag">未</span>'}</td>
           <td>${r?`<span class="st ${rc}">${rl}</span> ${md(r.done)}${+r.extra?`<small class="tx">追加 ${yen(r.extra)}：${esc(r.extraNote||'')}</small>`:''}${r.st==='差し戻し'&&r.reply?`<small class="tx">${esc(r.reply)}</small>`:''}`:p.prog==='完了'?'<span class="st done">完了</span>':'<span class="note" style="margin:0">まだ</span>'}</td>
           <td class="r">${phByProc[p.id]||'—'}</td>
-          <td style="white-space:nowrap">${r&&r.st==='報告済'?`<button class="btn small" data-rok="${esc(r.id)}">承認</button> <button class="btn small danger" data-rng="${esc(r.id)}">差し戻し</button>`:''}</td></tr>`; }).join('')}
+          <td style="white-space:nowrap">${r&&r.st==='報告済'?`<button class="btn small" data-rok="${esc(r.id)}">承認</button> <button class="btn small danger" data-rng="${esc(r.id)}">差し戻し</button>`:''}</td></tr>${repNoteRow(r,8)}`; }).join('')}
     </tbody></table></div>`:'<p class="note">工程がまだ無い。「工程を組む」から足す。</p>'}</div>`;
     body=`<div class="cpgrid4">
         <div class="card"><small>売上（税抜）</small><b>${yen(sb_)}</b><small>${sales?'税込 '+yen(inc(sales)):'明細の販売計（売上は未入力）'}</small></div>
@@ -6669,7 +6732,7 @@ function vCase(){
           <td>${o?`<button class="btn small" data-osheet="${o.id}" title="発注書を開く">${esc(o.no)}</button> <span class="st ${OSTC[o.st]}">${esc(o.st)}</span>`:isStaffJob(p.kind)?'<span class="note" style="margin:0">社内</span>':'<span class="flag">未</span>'}</td>
           <td>${r?`<span class="st ${rc}">${rl}</span> ${md(r.done)}${+r.extra?`<small class="tx">追加 ${yen(r.extra)}：${esc(r.extraNote||'')}</small>`:''}${r.st==='差し戻し'&&r.reply?`<small class="tx">${esc(r.reply)}</small>`:''}`:p.prog==='完了'?'<span class="st done">完了</span>':'<span class="note" style="margin:0">まだ</span>'}</td>
           <td class="r">${phByProc[p.id]||'—'}</td>
-          <td style="white-space:nowrap">${r&&r.st==='報告済'?`<button class="btn small" data-rok="${esc(r.id)}">承認</button> <button class="btn small danger" data-rng="${esc(r.id)}">差し戻し</button>`:''}</td></tr>`; }).join('')}
+          <td style="white-space:nowrap">${r&&r.st==='報告済'?`<button class="btn small" data-rok="${esc(r.id)}">承認</button> <button class="btn small danger" data-rng="${esc(r.id)}">差し戻し</button>`:''}</td></tr>${repNoteRow(r,8)}`; }).join('')}
     </tbody></table></div>`:'<p class="note">工程がまだ無い。「工程を組む」から足す。</p>'}</div>`;
   /* 写真（見る・まとめてダウンロード・パソコンから入れる） */
   const phT=`<div class="card"><div class="bar" style="margin:0 0 6px"><h3 class="cph" style="margin:0">写真</h3>
@@ -7095,14 +7158,17 @@ function vPayInvoices(){
   /* 選んだ締めの月に、承認済みでまだ請求書・支払明細書に載っていない完了報告がある業者 */
   const due={}; (DB.reports||[]).filter(r=>r.st==='承認'&&!r.invoiceId).forEach(r=>{ const v=vendorOf(r.who)||{};
     if(closeMonthOf(r.done,+v.close||31)!==payMon)return; (due[r.who]=due[r.who]||[]).push(r); });
+  const xs=(DB.invX||[]).slice().sort((a,b)=>String(b.cancelled_at).localeCompare(String(a.cancelled_at)));
   const ST={'発行':'発行','確認済':'業者が確認済み','支払済':'支払済'};
   return `<div class="bar"><h2>請求書・支払明細書</h2>
       <span class="note" style="margin:0">業者が業者ページで発行した請求書と、ここで作った支払明細書</span></div>
-    ${invs.length?`<div class="tw" style="margin-bottom:12px"><table><thead><tr><th>締め</th><th>業者</th><th>種類</th><th>期間</th>${acctOn()?'<th>払う口座</th>':''}<th class="r">合計</th><th>状態</th><th></th></tr></thead><tbody>
-      ${invs.map(v=>`<tr><td>${esc(v.month)}</td><td>${esc(v.who)}</td><td>${esc(v.kind)}</td><td>${md(v.from)}〜${md(v.to)}</td>${invAcctCell(v)}
+    ${invs.length||xs.length?`<div class="tw" style="margin-bottom:12px"><table><thead><tr><th>締め</th><th>業者</th><th>種類</th><th>期間</th>${acctOn()?'<th>払う口座</th>':''}<th class="r">合計</th><th>状態</th><th></th></tr></thead><tbody>
+      ${invs.map(v=>`<tr><td>${esc(v.month)}</td><td>${esc(v.who)}</td><td>${esc(v.kind)}${v.no?`<small class="tx">${esc(v.no)}</small>`:''}</td><td>${md(v.from)}〜${md(v.to)}</td>${invAcctCell(v)}
         <td class="r">${yen(v.total)}${v.taxable?'':'<small class="tx">消費税なし</small>'}</td><td>${esc(ST[v.st]||v.st)}${v.paidDate?' '+md(v.paidDate):''}</td>
         <td style="white-space:nowrap"><button class="btn small" data-invdoc="${esc(v.id)}">見る</button>
           ${v.st!=='支払済'?`<button class="btn small" data-invpaid="${esc(v.id)}">支払済みにする</button>`:`<button class="lnk" data-invunpaid="${esc(v.id)}" style="font-size:12.5px;color:var(--sub)">取り消す</button>`}</td></tr>`).join('')}
+      ${xs.map(v=>`<tr class="oxrow"><td>${esc(v.month)}</td><td>${esc(v.who)}</td><td>${esc(v.kind)}${v.no?`<small class="tx">${esc(v.no)}</small>`:''}</td><td>${md(v.from)}〜${md(v.to)}</td>${acctOn()?`<td>${esc(acctLab(v.acct||''))}</td>`:''}
+        <td class="r"><s>${yen(v.total)}</s></td><td><span class="st oxst">取り消し</span> ${dts(v.cancelled_at)}${v.cancelled_by?'　'+esc(v.cancelled_by):''}</td><td><button class="btn small" data-invdoc="${esc(v.id)}">見る</button></td></tr>`).join('')}
     </tbody></table></div>`:'<p class="note" style="margin:0 0 8px">まだありません。</p>'}
     <div class="bar" style="margin:6px 0 8px"><b style="font-size:13px">支払明細書を作る</b>
       <select id="payMon">${optsL(MS_LIST().slice().reverse(),payMon,Object.fromEntries(MS_LIST().map(m=>[m,mlabel(m)+'締め'])))}</select>
@@ -7118,21 +7184,21 @@ function invoiceDoc(v){
   const mm=String(v.month||''), mlab=mm?`${+mm.slice(0,4)}年${+mm.slice(5,7)}月`:'';
   return `<h2 style="text-align:center;letter-spacing:.4em">${stmt?'支払明細書':'請求書'}</h2>
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">${esc(stmt?vname+' 様':AW+' 御中')}</b><br>${mlab}分（${md(v.from)}〜${md(v.to)}）</div>
-      <div style="text-align:right">発行日 ${md(String(v.issuedAt||'').slice(0,10))}<br><b>${esc(stmt?AW:vname)}</b>${!stmt&&v.taxable&&v.inv?`<br>登録番号 ${esc(v.inv)}`:''}${stmt&&v.taxable&&v.inv?`<br>（貴社登録番号 ${esc(v.inv)}）`:''}</div></div>
+      <div style="text-align:right">${v.no?`${stmt?'番号':'請求書番号'} ${esc(v.no)}<br>`:''}発行日 ${md(String(v.issuedAt||'').slice(0,10))}<br><b>${esc(stmt?AW:vname)}</b>${!stmt&&v.taxable&&v.inv?`<br>登録番号 ${esc(v.inv)}`:''}${stmt&&v.taxable&&v.inv?`<br>（貴社登録番号 ${esc(v.inv)}）`:''}</div></div>
     <table style="width:100%;border-collapse:collapse;margin-top:10px"><thead><tr><th style="text-align:left">完了日</th><th style="text-align:left">現場・内容</th><th style="text-align:right">金額（税抜）</th></tr></thead><tbody>
       ${items.map(x=>`<tr><td style="border-top:1px solid #ccc;padding:4px">${md(x.done_date)}</td><td style="border-top:1px solid #ccc;padding:4px">${esc(x.prop)}　${esc(x.kind||'')}${x.extra?`<br><small>うち追加 ${yen(x.extra)}：${esc(x.extra_note||'')}</small>`:''}</td><td style="border-top:1px solid #ccc;padding:4px;text-align:right">${yen((+x.base||0)+(+x.extra||0))}</td></tr>`).join('')}
     </tbody></table>
     <div style="margin:8px 0 0 auto;width:280px">${v.taxable?`<div style="display:flex;justify-content:space-between"><span>小計（10%対象・税抜）</span><span>${yen(v.subtotal)}</span></div><div style="display:flex;justify-content:space-between"><span>消費税（10%）</span><span>${yen(v.tax)}</span></div>`:''}
       <div style="display:flex;justify-content:space-between;font-weight:700;border-top:2px solid #000;margin-top:4px;padding-top:4px"><span>合計${v.taxable?'（税込）':''}</span><span>${yen(v.total)}</span></div></div>
-    ${v.acct?`<p style="font-size:12.5px;margin:8px 0 0">支払の区分：${esc(v.acct)}</p>`:''}
     ${v.taxable?'':'<p style="font-size:12.5px">消費税は含みません（免税事業者）。</p>'}
     ${stmt?'<p style="font-size:12.5px">内容に誤りがある場合は、7日以内にご連絡ください。ご連絡がない場合は、内容をご確認いただいたものとして取り扱います。</p>':''}`;
 }
 function showInvoice(id){
-  const v=(DB.invoices||[]).find(x=>x.id===id); if(!v)return;
+  const v=(DB.invoices||[]).concat(DB.invX||[]).find(x=>x.id===id); if(!v)return; const dead=v.st==='取り消し';
   const el=document.createElement('div'); el.className='ask';
-  el.innerHTML=`<div class="dlg" style="max-width:760px;width:94vw;max-height:90vh;overflow:auto"><div id="invBody">${invoiceDoc(v)}</div>
-    <div class="askbtn" style="margin-top:12px">${ME&&ME.role!=='viewer'?(v.st==='支払済'?'<button class="btn small" id="invUnpay">支払済みを取り消す</button>':`<button class="btn small danger" id="invCancel" title="支払済みになる前なら取り消せる。載っていた完了報告は、もう一度請求できるようになる">この${esc(v.kind)}を取り消す</button>`):''}<span class="grow"></span><button class="btn small" id="invPrint">印刷・PDF</button><button class="btn small" id="askNo">閉じる</button></div></div>`;
+  el.innerHTML=`<div class="dlg" style="max-width:760px;width:94vw;max-height:90vh;overflow:auto">${dead?`<div class="askline ng" style="margin:0 0 12px"><b>取り消した${esc(v.kind)}</b>　${dts(v.cancelled_at)}${v.cancelled_by?'　'+esc(v.cancelled_by):''}　記録として残してある。支払の合計には入らない。</div>`:''}<div id="invBody">${invoiceDoc(v)}</div>
+    ${v.acct?`<p class="note" style="margin:8px 0 0">払う口座（社内だけに出る）：${esc(acctLab(v.acct))}</p>`:''}
+    <div class="askbtn" style="margin-top:12px">${ME&&ME.role!=='viewer'&&!dead?(v.st==='支払済'?'<button class="btn small" id="invUnpay">支払済みを取り消す</button>':`<button class="btn small danger" id="invCancel" title="支払済みになる前なら取り消せる。載っていた完了報告は、もう一度請求できるようになる">この${esc(v.kind)}を取り消す</button>`):''}<span class="grow"></span><button class="btn small" id="invPrint">印刷・PDF</button><button class="btn small" id="askNo">閉じる</button></div></div>`;
   document.body.appendChild(el);
   { const x=el.querySelector('#invUnpay'); if(x)x.onclick=()=>{ if(unpayInvoice(id))el.remove(); }; const y=el.querySelector('#invCancel'); if(y)y.onclick=async()=>{ if(await cancelInvoice(id))el.remove(); }; }
   el.querySelector('#askNo').onclick=()=>el.remove();
@@ -7209,14 +7275,14 @@ function unpayInvoice(id){
   if(!confirm(`${v.who} さんの${v.kind}（${yen(v.total)}・${md(v.paidDate)} 支払）の「支払済み」を取り消しますか？\n支払予定に戻ります。`))return false;
   snap(); v.st=v.confirmedAt?'確認済':'発行'; v.paidDate=''; save(); render(); toast(`${v.who} の${v.kind}を、支払予定に戻した`, undo); return true;
 }
-/* 業者の請求書・支払明細書を、会社の側で取り消す（支払済みになる前だけ）。全チームの完了報告が入っていることがあるので、DB の側で消して、報告を「まだ請求していない」に戻す */
+/* 業者の請求書・支払明細書を、会社の側で取り消す（支払済みになる前だけ）。全チームの完了報告が入っていることがあるので、DB の側で「取り消し」の印を付けて（消さない）、報告を「まだ請求していない」に戻す */
 let invBusy=false;
 async function cancelInvoice(id){
   const v=(DB.invoices||[]).find(x=>x.id===id); if(!v||!sb||invBusy)return false;
   if(v.st==='支払済'){ toast('支払済みのものは取り消せない。先に「支払済み」を取り消してください'); return false; }
   if(dbBusy||dbDirty){ toast('保存が終わってから、もう一度押してください'); return false; }
   const stmt=v.kind==='支払明細書';
-  if(!confirm(`${v.who} さんの${v.kind}（${mlab(v.month)}締め・${yen(v.total)}・${(v.items||[]).length}件）を取り消しますか？\n\n業者ページからも消えます。載っていた完了報告は「承認済み」に戻り、${stmt?'もう一度、支払明細書を作れます':'業者がもう一度、請求書を出せます'}。\n業者には自動では知らせません。電話や LINE で伝えてください。`))return false;
+  if(!confirm(`${v.who} さんの${v.kind}（${mlab(v.month)}締め・${yen(v.total)}・${(v.items||[]).length}件）を取り消しますか？\n\nこの${v.kind}には「取り消し」の印が付き、記録として残ります（業者ページの履歴にも「取り消し」と出ます）。載っていた完了報告は「承認済み」に戻り、${stmt?'もう一度、支払明細書を作れます':'業者がもう一度、請求書を出せます'}。\n業者には自動では知らせません。電話や LINE で伝えてください。`))return false;
   invBusy=true; const {error}=await sb.rpc('cancel_invoice',{p_id:id}); invBusy=false;
   if(error){ toast('取り消せなかった：'+(error.message||error)); return false; }
   await dbResync('inv'); render(); toast(`${v.who} の${v.kind}を取り消した。${v.who} さんに伝えてください`); return true;
@@ -7719,13 +7785,14 @@ function render(){
   flApply(); tApply(); vtApply(); afApply(); try{ askWatch(); }catch(e){}
   tipHide(); keepView();
   const mem=memView();
+  if(!inProc())procSeen=null;
   withHidden(()=>{ renderTabs(); paint(); });
   if(inOrder()){ fitLnw(); pinApply(); }
   if(inProc())fitProc();
   const hitBoard=restoreView(mem);
   if(inProc()){
     /* 工程表は、案件か月が変わったときだけ最初のチップに寄せる（同じ表を触っている間は位置を保つ） */
-    const key=pCase+'|'+pShift;
+    const key=pCase+'|'+(procSeen?procSeen.m:pShift);
     const wrap=document.querySelector('#main .boardwrap.pcw');
     const ch=wrap&&wrap.querySelector('.chip.pc');
     if(wrap&&ch&&(key!==lastProcView||!hitBoard)&&key!==lastProcView){const td=ch.closest('td');
@@ -7975,8 +8042,8 @@ function setDate(pid,ds,de,mode){
   const nEnd=(de&&de>ds)?de:'';
   if(p.date===ds&&(p.end||'')===nEnd)return;
   if(!mode&&askedOk(p)){ reaskBox(p,ds,nEnd,g=>setDate(pid,ds,nEnd,g),()=>render()); return; }   /* 承諾済み：先に聞く */
-  snap(); const from=p.date?spanLabel(p):'未定'; p.date=ds; p.end=nEnd; p.month='';
-  if(mode==='ask'){ p.ask='打診中'; p.askAt=new Date().toISOString(); }
+  snap(); const from=p.date?spanLabel(p):'未定', was=askWas(p); p.date=ds; p.end=nEnd; p.month='';
+  if(mode==='ask'){ p.ask='打診中'; p.askAt=new Date().toISOString(); p.askPrev=was; }
   const c=DB.cases.find(x=>x.id===p.case);
   recalcPlan(c);
   selProc=pid; save(); render();
@@ -8225,6 +8292,9 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('#tabs button'); if(t){tab=t.dataset.t;pendStart=null;render();return;}
   const cpl=e.target.closest('[data-cpage]'); if(cpl){ openCasePage(cpl.dataset.cpage); return; }
   const acl=e.target.closest('[data-askclr]'); if(acl){ e.stopPropagation(); clearAsk(acl.dataset.askclr); return; }
+  const ady=e.target.closest('[data-askday]'); if(ady){ const [pid,d]=ady.dataset.askday.split('|'), p=DB.procs.find(x=>x.id===pid); if(!p)return; const n=spanLen(p); askSheet(p.case,p.ask.slice(3),d,n>1?addDays(d,n-1):d,isInsp(p.kind)?KK.insp:p.kind,pid); return; }
+  const aot=e.target.closest('[data-askother]'); if(aot){ const p=DB.procs.find(x=>x.id===aot.dataset.askother); if(!p)return; avOne=isInsp(p.kind)?KK.insp:p.kind; avQ=''; render(); const h=document.querySelector('.avhelp'); if(h)h.scrollIntoView({behavior:'smooth',block:'center'}); return; }
+  const tko=e.target.closest('[data-talkok]'); if(tko){ talkReplied(tko.dataset.talkok); return; }
   const are=e.target.closest('[data-askre]'); if(are){ askResend(are.dataset.askre); return; }
   /* 予定表の「打診」の札（この案件のもの）を押したら、取り消すか聞く */
   const aq=e.target.closest('.chip.q[data-tp]'); if(aq){ const p=DB.procs.find(x=>x.id===aq.dataset.tp); if(p&&p.case===pCase){ e.stopPropagation(); clearAsk(p.id); return; } }
@@ -8455,7 +8525,7 @@ document.addEventListener('click',e=>{
     const c=DB.cases.find(x=>x.id===selCase); snap();
     const skipped=!!(c&&c.recv&&DB.skip); if(skipped)recvKeys(c).forEach(k=>{ DB.skip[k]=1; });   /* 受注受付から作った案件：消したら見送りにする */
     DB.cases=DB.cases.filter(x=>x.id!==selCase); DB.procs=DB.procs.filter(p=>p.case!==selCase);
-    DB.lines=(DB.lines||[]).filter(l=>l.case!==selCase); DB.orders=(DB.orders||[]).filter(o=>o.case!==selCase); DB.mats=(DB.mats||[]).filter(m=>m.case!==selCase);
+    DB.lines=(DB.lines||[]).filter(l=>l.case!==selCase); DB.orders=(DB.orders||[]).filter(o=>o.case!==selCase); DB.ordX=(DB.ordX||[]).filter(o=>o.case!==selCase); DB.mats=(DB.mats||[]).filter(m=>m.case!==selCase);
     selCase=null; save(); render(); toast(`${(c||{}).prop||'案件'} を削除した${skipped?'（受注受付は見送りにした）':''}`,undo); return;}
   if(e.target.id==='closeDw'){selCase=null;render();return;}
   if(e.target.id==='undoBtn'){undo();return;}
