@@ -93,7 +93,7 @@ const VT='toke2e00000000000000001';
   await tabTo('概要');
   const k=(await L.textContent('.cpgrid4')).replace(/\s+/g,' ');
   ok('最後：概要の売上 30,000・原価 20,000・粗利 10,000', k.includes('30,000')&&k.includes('20,000')&&k.includes('10,000'), k.slice(0,120));
-  ok('最後：次にやること＝完了日を入れる', (await todo()).some(t=>t.includes('完了日を入れる')), await todo());
+  ok('最後：次にやること＝完工にする', (await todo()).some(t=>t.includes('完工にする')), await todo());
   ok('ページのエラーなし', errs.length===0, errs);
   console.log(res.every(Boolean)?'ALL OK':'SOME NG');
   await c.end(); await b.close(); srv.kill();
