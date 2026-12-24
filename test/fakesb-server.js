@@ -7,6 +7,12 @@ const JSONCOLS={};   // 表ごとの json/jsonb 列（配列・オブジェク�
 async function jsonCols(t){ if(!JSONCOLS[t]){ const r=await q("select column_name from information_schema.columns where table_name=$1 and data_type in ('json','jsonb')",[t]); JSONCOLS[t]=new Set(r.rows.map(x=>x.column_name)); } return JSONCOLS[t]; }
 // 写真の保存領域（Supabase Storage）のまね：ファイルに置いて /storage/ で返す
 const fs=require('fs'), path=require('path'), STORE=path.join(require('os').tmpdir(),'fakesb-storage');
+// FAKESB_RLS=1：ログインしている人の権限（行ごとの決まり）で動かす。呼び出し1回＝1つのまとまり（途中で断られたら全部戻る）。ふだんのテストは今までどおり裏口
+let chain=Promise.resolve();
+function handleAs(body){ if(process.env.FAKESB_RLS!=='1')return handle(body);
+  const run=async()=>{ await pg.query('begin'); try{ await pg.query("select set_config('request.jwt.claim.sub',$1,true)",[body.uid||'00000000-0000-0000-0000-0000000000aa']); if(body.op!=='fn'&&body.op!=='upload')await pg.query('set local role authenticated');
+    const r=await handle(body); await pg.query('commit'); return r; }catch(e){ await pg.query('rollback'); throw e; } };
+  const p=chain.then(run,run); chain=p.catch(()=>{}); return p; }
 async function handle(body){
   const {op,table,rows,ids,range,fn,args,conflict}=body;
   if(op==='upload'){ const f=path.join(STORE,body.bucket,body.path); fs.mkdirSync(path.dirname(f),{recursive:true}); fs.writeFileSync(f,Buffer.from(body.b64,'base64')); return {path:body.path}; }
@@ -37,6 +43,7 @@ async function handle(body){
     if(n)await q("insert into notify_log(org,order_id,vendor_id,kind,ok,detail) values ($1,$2,$3,'push',true,$4)",[o.org,o.id,v.id,n+'/'+n+'台']);
     if(v.email)await q("insert into notify_log(org,order_id,vendor_id,kind,ok) values ($1,$2,$3,'mail',true)",[o.org,o.id,v.id]);
     return {ok:true,push:n,pushTotal:n,mail}; }
+  if(op==='selectIn'){ const r=await q(`select * from ${ident(table)} where id = any($1)`,[ids]); return r.rows; }
   if(op==='select'){ const r=await q(`select * from ${ident(table)} order by 1 offset $1 limit $2`,[range[0],range[1]-range[0]+1]); return r.rows; }
   if(op==='rpc'){ Object.keys(args).forEach(k=>{ if(args[k]!==null&&typeof args[k]==='object'&&!((fn==='submit_plan'||fn==='issue_invoice_pick'||fn==='vendor_sched_set')&&Array.isArray(args[k])))args[k]=JSON.stringify(args[k]); });   // jsonb の引数（submit_plan の日の配列＝int[]、issue_invoice_pick の完了報告の id＝text[] は、配列のまま渡す）
     const names=Object.keys(args); const r=await q(`select * from ${ident(fn)}(${names.map(n=>ident(n)+' => $'+(names.indexOf(n)+1)).join(',')})`,names.map(n=>args[n]));
@@ -91,7 +98,7 @@ pg.connect().then(()=>pg.query("select set_config('request.jwt.claim.sub','00000
     let b=''; req.on('data',c=>b+=c); req.on('end',async()=>{
     res.setHeader('Access-Control-Allow-Origin','*'); res.setHeader('Access-Control-Allow-Headers','*');
     if(req.method==='OPTIONS'){res.end();return;}
-    try{ const data=await handle(JSON.parse(b||'{}')); res.end(JSON.stringify({data})); }
-    catch(e){ res.end(JSON.stringify({error:{message:String(e.message||e)}})); }
+    try{ const data=await handleAs(JSON.parse(b||'{}')); res.end(JSON.stringify({data})); }
+    catch(e){ res.end(JSON.stringify({error:{message:String(e.message||e),code:e.code||''}})); }
   }); }).listen(8787,()=>console.log('fakesb on 8787'));
 });

@@ -29,6 +29,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   r=await asB("select public.kind_role('fc_b','清掃') k"); ok('チームに職種の設定が無いときは本部の設定・既定で決まる', r[0]&&r[0].k==='clean', r);
   r=await q("select id,name,kind,rate from orgs order by sort"); ok('チームは 本部・A〜D', r.map(x=>x.name).join()==='本部,Aチーム,Bチーム,Cチーム,Dチーム'&&r[2].kind==='別会社'&&+r[2].rate===10, r);
 
+  await q("insert into inbox(key,client,prop,room,net) values ('K9','日本財託','見本コート亀戸','301',50000)");   // まだどの案件にも付いていない依頼
   // ---- 本部の人の画面
   const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
   const b=await chromium.launch({args:['--no-proxy-server']});
@@ -43,6 +44,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('B に切り替えると左上が Bチーム', (await T('#orgsw')).includes('Bチーム'));
   t=await T('#main table'); ok('B を見ているときは B の案件だけ', t.includes('Bハイツ')&&!t.includes('プレール')&&!t.includes('Cコーポ'), t.slice(0,300));
   ok('届いた依頼（まだチームが決まっていない）は、どのチームを見ていても本部の人には出る', (await T('#main')).includes('依頼元の発注書が'));
+  ok('ほかのチーム（本部）の案件にもう付いている依頼は、B を見ていても「まだ」に出ない', (await p.evaluate(()=>pendingInbox().map(r=>r.key).join()))==='K9');
   const n0=(await q("select count(*)::int n from cases where org='fc_b'"))[0].n;
   await p.evaluate(()=>{ DB.cases.unshift({id:'N9200'+DEV,client:'B管理',prop:'B新築 1F',kind:'清掃・修繕',st:'受付',live:true,ord:'未',sales:0}); save(); }); await w(1500);
   r=await one("select org from cases where prop='B新築 1F'"); ok('B を見ているときに立てた案件は B の所属になる', r&&r.org==='fc_b', r);

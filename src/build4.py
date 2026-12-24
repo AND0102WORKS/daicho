@@ -40,6 +40,8 @@ async function reloadInbox(){
       recvDate:r.recv_date||'',net:r.net,tax:r.tax,gross:r.gross,estimate:r.estimate,plan:r.plan||'',moveIn:r.move_in||'',cancel:r.cancel||'',
       memo:r.memo,items:r.items,url:r.url,poLines:r.po_lines||undefined,mailOnly:!!r.mail_only}));
     inboxMsg='';
+    /* ほかのチームでもう取り込んだ依頼：本部の人はチームを切り替えるので、見ていないチームの案件に付いた依頼も「取り込み済み」と数える（同じ依頼から案件を2つ作らない） */
+    RECV_ELSE={}; if(typeof seesAll==='function'&&seesAll()&&orgMulti()&&!orgAll()){ try{ (await fetchRaw('cases','id,org,recv,recv_add')).forEach(c=>{ if(c.org===ORG)return; [String(c.recv||'')].concat(String(c.recv_add||'').split(',')).forEach(k=>{ k=String(k||'').trim(); if(k)RECV_ELSE[k]=c.org; }); }); }catch(e){ alog('recv else',(e&&e.message)||e); } }
     try{ autoMergeInbox(); }catch(e){}
   }catch(e){ INBOX=[]; inboxMsg='受注受付を読めなかった：'+String((e&&e.message)||e); }
   render();

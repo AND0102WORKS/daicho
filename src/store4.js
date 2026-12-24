@@ -22,12 +22,16 @@ const orgOk=(t,r)=>!ORG_TBL[t]||orgAll()||!r||!r.org||r.org===ORG;
 const orgList=()=>ORGS.filter(o=>o.active!==false).sort((a,b)=>(+a.sort||0)-(+b.sort||0)||String(a.id).localeCompare(String(b.id)));
 const orgName=id=>id===ORG_ALL?'全チーム':((ORGS.find(o=>o.id===id)||{}).name||id||'');
 const orgMulti=()=>orgList().length>1;   /* チームが1つだけの会社では、切り替えもチームの列も出さない */
-function orgPick(){ if(!ME)return 'hq';
-  if(ME.role!=='hq')return ME.org||'hq';
+/* 本部の人＝管理者と、本部の所属のスタッフ・閲覧だけの人。全チームが見える（DB の行ごとの決まりも同じ）。書けるのは管理者と本部のスタッフ */
+const seesAll=()=>!!(ME&&(ME.role==='hq'||ME.org==='hq'));
+const isHq=()=>!!(ME&&(ME.role==='hq'||(ME.role==='staff'&&ME.org==='hq')));
+let orgPicked=true;   /* この端末で、見るチームを選んだことがあるか */
+function orgPick(){ if(!ME)return 'hq'; orgPicked=true;
+  if(!seesAll())return ME.org||'hq';
   let v=''; try{ v=localStorage.getItem('aw-org')||''; }catch(e){}
   if(v===ORG_ALL&&orgMulti())return v;
   if(v&&orgList().some(o=>o.id===v))return v;
-  return ME.org||'hq'; }
+  orgPicked=false; return ME.org||'hq'; }
 function orgSwitch(id){ try{ localStorage.setItem('aw-org',id); }catch(e){} location.reload(); }
 let DB=null, undoStack=[];
 let reseeded=false;
@@ -146,6 +150,10 @@ const kvSplit=k=>{ const i=k.lastIndexOf('|'); return [k.slice(0,i),k.slice(i+1)
 const SKIP_KEY='inbox_skip:';
 
 /* ---- 読み込み ---- */
+/* 所属で絞らずに読む（見える行は DB の行ごとの決まりで決まる） */
+async function fetchRaw(t,select){ const out=[]; let from=0; const step=1000;
+  for(;;){ const {data,error}=await sb.from(t).select(select||'*').range(from,from+step-1); if(error)throw error; out.push(...(data||[])); if(!data||data.length<step)break; from+=step; }
+  return out; }
 async function fetchAll(t,select){
   const out=[]; let from=0; const step=1000;
   for(;;){ const {data,error}=await sb.from(t).select(select||'*').range(from,from+step-1); if(error)throw error; out.push(...(data||[])); if(!data||data.length<step)break; from+=step; }
@@ -174,7 +182,19 @@ async function moneyLoad(){
     const ch=JSON.stringify(m)!==JSON.stringify(MONEY); MONEY=m; return ch;
   }catch(e){ alog('money',(e&&e.message)||e); return false; }
 }
-function moneySoon(){ clearTimeout(moneyTimer); moneyTimer=setTimeout(async()=>{ if(dbBusy||dbDirty){ moneySoon(); return; } if(await moneyLoad())renderIdle(); },200); }
+function moneySoon(){ clearTimeout(moneyTimer); moneyTimer=setTimeout(async()=>{ if(dbBusy||dbDirty){ moneySoon(); return; } const a=await moneyLoad(), b=await teamLoad(); if(a||b)renderIdle(); },200); }
+/* ---- チームどうしの発注のつながり（頼んだ側・受けた側の両方）：決めた金額・今の金額・追加の申請・受けられないの返事・取り消し。DB の team_links が返す ---- */
+let TLINK=[];
+async function teamLoad(){
+  if(!sb||!ME||!orgMulti())return false;
+  try{ const {data,error}=await sb.rpc('team_links',{p_org:ORG}); if(error)throw error; const l=Array.isArray(data)?data:[];
+    const ch=JSON.stringify(l)!==JSON.stringify(TLINK); TLINK=l; return ch;
+  }catch(e){ alog('tlink',(e&&e.message)||e); return false; }
+}
+/* チームの人の「支払」：自分のチームの完了報告が、請求済みか・支払済みか（請求書そのものは本部の分なので読めない）。PAYST[完了報告id]={kind,st,month,paid} */
+let PAYST={};
+async function payStateLoad(){ if(!sb||!ME||isHq()||ME.role==='hq'){ PAYST={}; return; }
+  try{ const {data,error}=await sb.rpc('team_pay_state',{p_org:ORG}); if(error)throw error; PAYST=(data&&typeof data==='object')?data:{}; }catch(e){ PAYST={}; alog('payst',(e&&e.message)||e); } }
 /* 業者の追加の申請（vendor_requests）。見えるのは、管理者は全部・ほかの人は自分のチームの分（DB の行ごとの決まり）。表がまだ無い DB では空 */
 let VREQ=[];
 async function vreqLoad(){ if(!sb)return; try{ VREQ=(await fetchAll('vendor_requests')).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))); }catch(e){ VREQ=[]; } }
@@ -223,7 +243,7 @@ async function dbLoad(){
   if(typeof undoStack!=='undefined')undoStack.length=0; remoteLog.length=0;   /* 読み直す前の控えに戻すと、その間の他の人の変更を消してしまう */
   senRefresh(); if(typeof stApply==='function')stApply(); if(typeof kApply==='function')kApply();
   M.kensa=(DB.vendors.find(v=>isInsp(v.defKind))||{}).name||'';
-  await moneyLoad(); await vreqLoad();
+  await moneyLoad(); await vreqLoad(); await teamLoad(); await payStateLoad();
   dbState='読み込んだ '+new Date().toTimeString().slice(0,5);
   alog('load','cases='+DB.cases.length+' procs='+DB.procs.length+' lines='+DB.lines.length+' orders='+DB.orders.length);
 }
@@ -247,7 +267,7 @@ function save(){ if(typeof syncOrdersFromProcs==='function'){ try{ syncOrdersFro
 function dbSaveSoon(){ dbDirty=true; clearTimeout(dbSaveTimer); dbSaveTimer=setTimeout(dbSaveNow,400); }
 async function dbSaveNow(){
   if(!sb||!dbDirty)return; if(dbBusy){dbSaveSoon();return;}
-  if(orgAll()){ dbDirty=false; toast('「全チーム」は見るだけです。直すときは、左上でチームを選んでください（いまの変更は保存していません）'); return; }
+  const all=orgAll(), bad=[];   /* bad＝データベースに断られた行（あとで元に戻す） */
   dbBusy=true; dbDirty=false;
   try{
     /* 画面側で id 無しで作られたマスタ行に id を振る */
@@ -262,17 +282,34 @@ async function dbSaveNow(){
       Object.keys(recLast).forEach(k=>{ if(k.indexOf(t+':')!==0)return; const id=k.slice(t.length+1); if(!seen.has(id)){ dels.push(id); ownDel[k]=Date.now(); } });
       /* 業者を書けるのは本部の管理者だけ（DB の決まり）。ほかの人の画面からは送らない（1つ断られると、あとの表の保存まで止まるため） */
       if(t==='vendors'&&!(ME&&ME.role==='hq')){ dels.forEach(id=>delete ownDel[t+':'+id]); ups.length=dels.length=after.length=0; }
+      /* 「全チーム」は見るだけ。会社で1つの支払（いまある請求書・支払明細書の支払済み・取り消し）だけは、ここからも保存する */
+      if(all&&t==='invoices'){ dels.forEach(id=>delete ownDel[t+':'+id]); dels.length=0; for(let i=ups.length-1;i>=0;i--)if(recLast[t+':'+ups[i].id]===undefined){ ups.splice(i,1); after.splice(i,1); } }
+      else if(all){ if(ups.length||dels.length)allSkip=true; dels.forEach(id=>delete ownDel[t+':'+id]); ups.length=dels.length=after.length=0; }
       plan[t]={ups,dels,after};
     }
+    /* 1行でも断られると、その表も、あとの表も保存されずに止まっていた。断られたら1行ずつ送り直し、断られた行だけを元に戻して、ほかは保存する */
     for(const t of Object.keys(COLS)){
-      const {ups,dels,after}=plan[t];
-      if(dels.length){ const {error}=await sb.from(t).delete().in('id',dels); if(error)throw error; dels.forEach(id=>delete recLast[t+':'+id]); alog('del '+t,dels.length); }
-      for(let i=0;i<ups.length;i+=200){ const {error}=await sb.from(t).upsert(ups.slice(i,i+200),{onConflict:'id'}); if(error)throw error; }
-      after.forEach(([k,sg])=>{recLast[k]=sg;});     /* 成功してから「保存済み」にする（失敗分は次回また書く） */
+      const {ups,dels,after}=plan[t], aft={}; after.forEach(([k,sg])=>{ aft[k]=sg; });
+      if(dels.length){ let {error}=await sb.from(t).delete().in('id',dels);
+        if(error){ if(!dbRefused(error))throw error;
+          for(const id of dels){ const r=await sb.from(t).delete().in('id',[id]); if(r.error){ if(!dbRefused(r.error))throw r.error; bad.push({t,id,msg:r.error.message}); delete ownDel[t+':'+id]; } else delete recLast[t+':'+id]; } }
+        else dels.forEach(id=>delete recLast[t+':'+id]);
+        alog('del '+t,dels.length); }
+      for(let i=0;i<ups.length;i+=200){ const part=ups.slice(i,i+200), {error}=await sb.from(t).upsert(part,{onConflict:'id'});
+        if(error){ if(!dbRefused(error))throw error;
+          for(const row of part){ const r=await sb.from(t).upsert([row],{onConflict:'id'}); if(r.error){ if(!dbRefused(r.error))throw r.error; bad.push({t,id:row.id,msg:r.error.message}); delete aft[t+':'+row.id]; delete sentRows[t+':'+row.id]; } } } }
+      Object.keys(aft).forEach(k=>{recLast[k]=aft[k];});     /* 成功してから「保存済み」にする（失敗分は次回また書く） */
       if(ups.length)alog('upsert '+t,ups.length);
     }
+    if(bad.length)await dbGiveBack(bad);
     /* 入金・支払済・休み・計上基準・見送り：変わったキーだけ書く。消したものは 0（休みは空）で上書きする */
     const cur=kvFlat();
+    if(all){ ['recv','off','skip'].forEach(k=>{ if(kvChanged(cur[k],kvSaved[k]).length)allSkip=true; }); if(['basis','pl','co','sts','kinds','reps','ibx','ctypes','vtypes','afsts','dchk'].some(k=>cur[k]!==kvSaved[k]))allSkip=true;
+      const pd=kvChanged(cur.paid,kvSaved.paid).map(k=>{const [who,month]=kvSplit(k); return {org:'hq',who,month,amount:cur.paid[k]||0};});
+      if(pd.length){ const {error}=await sb.from('payments').upsert(pd); if(error)throw error; kvSaved.paid=cur.paid; }
+      dbState='保存した '+new Date().toTimeString().slice(0,5);
+      if(allSkip){ allSkip=false; await dbLoad(); dbState='読み込んだ '+new Date().toTimeString().slice(0,5); setTimeout(()=>{ render(); toast('「全チーム」は見るだけです。いまの変更は保存せず、画面を元に戻しました。直すときは、左上でチームを選んでください'); },0); }
+      return; }
     const recv=kvChanged(cur.recv,kvSaved.recv).map(k=>{const [client,month]=kvSplit(k); return {org:orgNew(),client,month,amount:cur.recv[k]||0};});
     const paid=kvChanged(cur.paid,kvSaved.paid).map(k=>{const [who,month]=kvSplit(k); return {org:'hq',who,month,amount:cur.paid[k]||0};});
     const off=kvChanged(cur.off,kvSaved.off).map(k=>{const [who,month]=kvSplit(k); return {org:'hq',who,month,days:cur.off[k]?cur.off[k].split(',').map(Number):[]};});
@@ -289,7 +326,8 @@ async function dbSaveNow(){
     if(cur.afsts!==kvSaved.afsts&&DB.afsts)sets.push({org:orgNew(),key:'after_sts',value:DB.afsts});
     if(cur.dchk!==kvSaved.dchk&&DB.dchk)sets.push({org:orgNew(),key:'done_checks',value:DB.dchk});
     if(recv.length){const {error}=await sb.from('receipts').upsert(recv); if(error)throw error; kvSaved.recv=cur.recv;}
-    if(paid.length){const {error}=await sb.from('payments').upsert(paid); if(error)throw error; kvSaved.paid=cur.paid;}
+    if(paid.length){const {error}=await sb.from('payments').upsert(paid);   /* 業者への支払は会社で1つ（本部の行）。チームの人の画面からは書けないので、断られたら元に戻して、あとの保存は続ける */
+      if(error){ if(!dbRefused(error))throw error; DB.paid=Object.assign({},kvSaved.paid); setTimeout(()=>{ render(); toast('支払済みの記録は、本部の人だけが付けられます（元に戻しました）'); },0); } else kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
     if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ibx=cur.ibx; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
     dbState='保存した '+new Date().toTimeString().slice(0,5); moneySoon();
@@ -300,6 +338,25 @@ async function dbSaveNow(){
       :'保存に失敗した（'+em+'）。もう一度操作するか、再読み込みしてください');
   }finally{ dbBusy=false; }
   const el=document.getElementById('dbState'); if(el)el.textContent=dbState;
+}
+let allSkip=false;
+/* データベースが「この行は書けない」と断ったか（行ごとの決まり・歯止めのトリガー）。ログイン切れ・回線の失敗は入れない（それは今までどおり、あとでもう一度送る） */
+function dbRefused(e){ const m=String((e&&e.message)||e||''), c=String((e&&e.code)||''); return c==='P0001'||/row-level security/i.test(m); }
+const TLAB={cases:'案件',procs:'工程',lines:'明細',orders:'発注',vendors:'協力業者',clients:'顧客',prices:'単価表',reports:'完了報告',invoices:'請求書',bills:'請求書',afters:'アフター対応',mats:'材料'};
+/* 断られた行を、データベースの今の中身に戻す（見えない行＝ほかのチームへ移った行などは、画面から外す）。断られたことを知らせる */
+async function dbGiveBack(bad){
+  const by={}; bad.forEach(b=>{ (by[b.t]=by[b.t]||[]).push(b.id); });
+  for(const t of Object.keys(by)){
+    let rows=[]; try{ const r=await sb.from(t).select('*').in('id',by[t]); rows=(r&&r.data)||[]; }catch(e){ rows=[]; }
+    by[t].forEach(id=>{ const k=t+':'+id, row=rows.find(x=>x.id===id);
+      if(row&&orgOk(t,row)){ const rec=rowToRec(t,row), l=recFind(t,id); if(l){ Object.keys(l).forEach(x=>delete l[x]); Object.assign(l,rec); recPlace(t,l); recLast[k]=sig(l); } else { recPlace(t,rec); recLast[k]=sig(rec); } }
+      else { recDrop(t,id); delete recLast[k]; }
+      delete sentRows[k]; delete ownDel[k]; });
+  }
+  if(typeof undoStack!=='undefined')undoStack.length=0;
+  const kinds=[...new Set(bad.map(b=>TLAB[b.t]||b.t))].join('・'), m=String(bad[0].msg||''), why=/row-level security/i.test(m)?'この行は、あなたの画面からは直せません（本部の行・ほかのチームの行）':m;
+  alog('refused',bad.length+' '+kinds+' '+m);
+  setTimeout(()=>{ senRefresh(); render(); toast(`${kinds} ${bad.length}件は保存できなかったので、元に戻しました：${why}。ほかの変更は保存しました`); },0);
 }
 window.addEventListener('beforeunload',()=>{ if(dbDirty){ clearTimeout(dbSaveTimer); dbSaveNow(); } });
 
@@ -393,7 +450,7 @@ async function dbResync(why){
         if((cur[k]||'')===(kvSaved.off[k]||'')&&(cur[k]||'')!==rv){ (DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).map(Number); if(rv)kvSaved.off[k]=rv; else delete kvSaved.off[k]; n++; } });
       if(JSON.stringify(DB.offx)!==was)n++; }catch(e){}
     alog('resync',why+' '+n);
-    if(await moneyLoad())n++;
+    if(await moneyLoad())n++; if(await teamLoad())n++; await payStateLoad();
     if(n){ senRefresh(); renderIdle(); }
   }catch(e){ alog('resync ERR',(e&&e.message)||e); }
   finally{ resyncBusy=false; }
@@ -486,7 +543,10 @@ async function boot1(){
       denied='このメールアドレスは台帳に登録されていません。管理者に登録を頼んでください（'+((SESSION.user&&SESSION.user.email)||'')+'）';
       alog('auth','not registered'); dbState=denied; toast(denied); try{ await sb.auth.signOut(); }catch(e){} SESSION=null; ME=null; dbState=denied; render(); return; }
     ME=me; try{ ORGS=await fetchAll('orgs'); }catch(e){ ORGS=[]; alog('orgs',(e&&e.message)||e); } ORG=orgPick();
-    await dbLoad(); dbSubscribe(); bootFails=0; render();
+    await dbLoad();
+    /* 本部の人が初めての端末で開いたとき：本部に案件が無ければ「全チーム」（見るだけ）で始める。0件の「本部」で始まると、そこで立てた案件がどのチームの数字にも入らない */
+    if(!orgPicked&&orgMulti()&&ORG==='hq'&&!DB.cases.length){ ORG=ORG_ALL; await dbLoad(); }
+    dbSubscribe(); bootFails=0; render();
     await reloadInbox();
   }catch(e){ bootFails++; ME=null; dbState='読み込めなかった：'+String((e&&e.message)||e)+'。ページを再読み込みしてください'; alog('boot ERR',(e&&e.message)||e); toast(dbState); render(); }
 }
