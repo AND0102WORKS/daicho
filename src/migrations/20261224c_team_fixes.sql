@@ -144,9 +144,9 @@ begin
   select * into c from cases where id=o.case_id; if not found then raise exception '元の案件が無い'; end if;
   select name into fname from orgs where id=o.org;
   select coalesce(sum(coalesce(pr.amt,0)),0) into amt from procs pr where pr.order_id=o.id;
-  nid := 'CT'||substr(replace(gen_random_uuid()::text,'-',''),1,10);
+  nid := 'N'||next_case_no()||'-t'||substr(replace(gen_random_uuid()::text,'-',''),1,6);   -- ほかの案件と同じ並びの番号（案件No が出る）
   perform set_config('app.team_sys','1',true);
-  insert into cases(id,org,client,prop,kind,st,live,ord,sales,kisan,want,plan,addr,key_info,madori,keyx,warr,memo,src,from_order,from_org)
+  insert into cases(id,org,client,prop,kind,st,live,ord,sales,work_start,want,plan,addr,key_info,madori,keyx,warr,memo,src,from_order,from_org)
     values (nid,o.to_org,coalesce(fname,''),c.prop,c.kind,'受注',true,'未',amt,o.start_date,coalesce(o.end_date,o.start_date),coalesce(o.end_date,o.start_date),
             c.addr,c.key_info,c.madori,c.keyx,c.warr,coalesce(o.memo,''),'チームから',o.id,o.org);
   perform set_config('app.team_sys','',true);

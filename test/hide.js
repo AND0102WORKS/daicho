@@ -17,6 +17,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.evaluate(()=>{ tab='ledger'; render(); }); await p.waitForTimeout(300);
   await p.click('#addCase'); await p.fill('#ncProp','新しい物件 201'); await p.selectOption('#ncClient',{index:1}); await p.selectOption('#ncKind','清掃・修繕');
   await p.click('#askYes'); await p.waitForTimeout(2000);
+  await p.evaluate(()=>{ tab='ledger'; render(); }); await p.waitForTimeout(300);   // 作ると案件ページが開く。一覧に戻って数える
   ok('新しく作った案件は出る', (await rows())===1);
   await p.screenshot({path:__dirname+'/hide.png',clip:{x:0,y:0,width:1300,height:420}});
   const dbAfter=(await q('select count(*)::int n from cases')).rows[0].n;

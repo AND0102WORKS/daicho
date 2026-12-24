@@ -3601,9 +3601,9 @@ begin
   select * into c from cases where id=o.case_id; if not found then raise exception '元の案件が無い'; end if;
   select name into fname from orgs where id=o.org;
   select coalesce(sum(coalesce(pr.amt,0)),0) into amt from procs pr where pr.order_id=o.id;
-  nid := 'CT'||substr(replace(gen_random_uuid()::text,'-',''),1,10);
+  nid := 'N'||next_case_no()||'-t'||substr(replace(gen_random_uuid()::text,'-',''),1,6);   -- ほかの案件と同じ並びの番号（案件No が出る）
   perform set_config('app.team_sys','1',true);
-  insert into cases(id,org,client,prop,kind,st,live,ord,sales,kisan,want,plan,addr,key_info,madori,keyx,warr,memo,src,from_order,from_org)
+  insert into cases(id,org,client,prop,kind,st,live,ord,sales,work_start,want,plan,addr,key_info,madori,keyx,warr,memo,src,from_order,from_org)
     values (nid,o.to_org,coalesce(fname,''),c.prop,c.kind,'受注',true,'未',amt,o.start_date,coalesce(o.end_date,o.start_date),coalesce(o.end_date,o.start_date),
             c.addr,c.key_info,c.madori,c.keyx,c.warr,coalesce(o.memo,''),'チームから',o.id,o.org);
   perform set_config('app.team_sys','',true);
@@ -3871,3 +3871,27 @@ do $$ begin
       using (bucket_id='reports' and (public.is_hq() or (public.my_role()='staff' and public.storage_mine(name))));
   end if;
 end $$;
+-- 2026-12-24 支払予定日が土日のときの決まり（設定の事業者情報 co.payHol：空＝そのまま／prev＝前の平日／next＝次の平日）を、業者ページにも渡す（足すだけ）
+create or replace function my_pay_rule(p_token text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('hol',coalesce((select s.value->>'payHol' from settings s where s.org='hq' and s.key='co'),''))
+  from vendors v where v.token=p_token and v.active $$;
+revoke execute on function my_pay_rule(text) from public;
+grant execute on function my_pay_rule(text) to anon, authenticated;
+
+-- 2026-12-24 案件の番号を、会社全体で1つの並びにする（足すだけ）。
+-- 今までは画面が「今見えている案件の一番大きい番号＋1」で決めていたので、チームが違うと同じ番号（案件No AW-○○）になることがあった。
+-- p_n 個まとめて取り、最後の番号を返す（取った番号は 返り値−p_n+1 〜 返り値）。今ある案件の一番大きい番号より必ず先に進む（古い画面で立てた案件があっても重ならない）
+create or replace function next_case_no(p_n int default 1) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare base bigint; v bigint; n int := greatest(1,least(coalesce(p_n,1),200));
+begin
+  if my_role() not in ('hq','staff') then raise exception '台帳を書ける人だけが番号を取れる'; end if;
+  select coalesce(max((substring(id from '^[CRN]([0-9]{1,9})'))::bigint),0) into base from cases where id ~ '^[CRN][0-9]';
+  insert into counters(org,name,value) values ('hq','case',base+n)
+    on conflict (org,name) do update set value = greatest(counters.value,base)+n
+    returning value into v;
+  return v;
+end $$;
+revoke execute on function next_case_no(int) from public, anon;
+grant execute on function next_case_no(int) to authenticated;
