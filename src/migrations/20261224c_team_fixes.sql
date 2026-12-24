@@ -266,6 +266,7 @@ grant select on case_money to authenticated;
 create table if not exists team_settle_marks (
   org text not null, month text not null, kind text not null, ref text not null, amt bigint not null default 0,
   primary key (org, month, kind, ref));
+alter table team_settle_marks add column if not exists created_at timestamptz not null default now();
 create index if not exists team_settle_marks_ref on team_settle_marks(kind, ref);
 alter table team_settle_marks enable row level security;
 revoke all on team_settle_marks from anon, public, authenticated;
