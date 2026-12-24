@@ -27,7 +27,9 @@ const VT='aa11bb22cc33dd44ee55ff66', VT2='bb22cc33dd44ee55ff66aa11';
   await v.click('#pSend'); await v.waitForTimeout(1200);
   let r=await one("select days,note,submitted_at,req from days_off where who='長沼俊介' and month=$1",[M1]);
   ok('提出すると、その日が休みになり、提出の日時とひとことが残る', !!r&&JSON.stringify(r.days)==='[5,12]'&&!!r.submitted_at&&r.note.includes('午後から')&&r.req.length===0, r);
-  ok('「提出しました」と出て、提出済みに変わる。直して出し直せる', (await TV('#planBox')).includes('提出しました')&&(await TV('#planBox')).includes('提出済み')&&(await TV('#pSend')).includes('出し直す'));
+  /* 15日までは何度でも出し直せる。16日からは、一度出したあとの変更は「希望」になる（会社が確かめる）。テストを流す日で見え方が変わる */
+  if(DAY<=15)ok('「提出しました」と出て、提出済みに変わる。直して出し直せる', (await TV('#planBox')).includes('提出しました')&&(await TV('#planBox')).includes('提出済み')&&(await TV('#pSend')).includes('出し直す'));
+  else ok('16日から：「提出しました」と出て、出した休みは決まりになる。そのあとの変更は「希望を出す」', (await TV('#planBox')).includes('提出しました')&&(await v.$$('#planBox .pd.fx')).length===2&&(await TV('#pSend')).includes('希望を出す'));
   await v.click('.bnav [data-m="home"]'); await v.waitForTimeout(500);
   ok('ホームの「予定を出す」は消える', !(await v.$('#planTodo')));
   // 今月：休みの希望（そのまま休みにはならない）
