@@ -296,9 +296,9 @@ language sql stable security definer set search_path = public as $$
     where od.org=p_org and coalesce(od.to_org,'')<>'' and od.st<>'取り消し' and rc.done is not null and (mine.created_at at time zone 'Asia/Tokyo')::date>=vendor_from(p_org)
   union all
   select 'vendor', pr.id, to_char(cs.done,'YYYY-MM'), coalesce(pr.amt,0)::bigint,
-         jsonb_build_object('who',pr.who,'no',coalesce(od.no,''),'prop',cs.prop,'kind',pr.kind,'done',cs.done)
+         jsonb_build_object('who',pr.who,'no',coalesce(od.no,''),'prop',cs.prop,'kind',pr.kind,'done',cs.done,'nt',not coalesce(od.taxable,v.taxable,true))
     from procs pr join cases cs on cs.id=pr.case_id left join orders od on od.id=pr.order_id and coalesce(pr.order_id,'')<>''
-      left join lateral (select v2.pay_by from vendors v2 where v2.id=pr.vendor_id or (coalesce(pr.vendor_id,'')='' and v2.name=pr.who) limit 1) v on true
+      left join lateral (select v2.pay_by, v2.taxable from vendors v2 where v2.id=pr.vendor_id or (coalesce(pr.vendor_id,'')='' and v2.name=pr.who) limit 1) v on true
     where cs.org=p_org and cs.done is not null and (cs.created_at at time zone 'Asia/Tokyo')::date>=vendor_from(p_org) and coalesce(pr.who,'')<>'' and coalesce(pr.amt,0)<>0
       and coalesce(od.st,'')<>'下書き' and coalesce(od.to_org,'')='' and coalesce(v.pay_by,'')='' $$;
 -- その月の精算書に載せる行。まだ数えていない分＝完工にした月（その月を締めてあれば、次の締めていない月に「前の月の分」late）。
@@ -319,7 +319,7 @@ revoke execute on function settle_month(text,text), team_settle_items(text), tea
 create or replace function team_settle(p_org text, p_month text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare o orgs%rowtype; a jsonb; b jsonb; c jsonb; d jsonb; e jsonb; r jsonb; m jsonb;
-  s1 bigint; s2 bigint; s3 bigint; s4 bigint; s5 bigint; s6 bigint;
+  s1 bigint; s2 bigint; s3 bigint; s4 bigint; s5 bigint; s6 bigint; s5nt bigint; tot bigint; tax bigint;
   vf date := vendor_from(p_org);
 begin
   if not coalesce(sees_all() or (my_role() in ('staff','viewer') and my_org()=p_org),false) then raise exception '自分のチームの精算書だけ見られる'; end if;
@@ -329,8 +329,9 @@ begin
          coalesce(jsonb_agg(x.info order by x.info->>'done', x.ref) filter (where x.kind='from' and x.info->>'from'='hq'),'[]'), coalesce(sum(x.amt) filter (where x.kind='from' and x.info->>'from'='hq'),0),
          coalesce(jsonb_agg(x.info order by x.info->>'done', x.ref) filter (where x.kind='from' and x.info->>'from'<>'hq'),'[]'), coalesce(sum(x.amt) filter (where x.kind='from' and x.info->>'from'<>'hq'),0),
          coalesce(jsonb_agg(x.info order by x.info->>'done', x.info->>'no') filter (where x.kind='to'),'[]'), coalesce(sum(x.amt) filter (where x.kind='to'),0),
-         coalesce(jsonb_agg(x.info order by x.info->>'done', x.info->>'no', x.info->>'who') filter (where x.kind='vendor'),'[]'), coalesce(sum(x.amt) filter (where x.kind='vendor'),0)
-    into a, s1, b, s2, c, s3, d, s4, e, s5 from team_settle_rows(p_org,p_month) x;
+         coalesce(jsonb_agg(x.info order by x.info->>'done', x.info->>'no', x.info->>'who') filter (where x.kind='vendor'),'[]'), coalesce(sum(x.amt) filter (where x.kind='vendor'),0),
+         coalesce(sum(x.amt) filter (where x.kind='vendor' and coalesce((x.info->>'nt')::boolean,false)),0)
+    into a, s1, b, s2, c, s3, d, s4, e, s5, s5nt from team_settle_rows(p_org,p_month) x;
   -- 参考：チームが払う業者への発注（差し引きには入れない）
   select coalesce(jsonb_agg(jsonb_build_object('who',x.who,'no',x.no,'prop',x.prop,'kind',x.kind,'done',x.done,'amt',x.amt) order by x.done,x.no,x.who),'[]')
     into r from (select pr.who,coalesce(od.no,'') no,cs.prop,pr.kind,cs.done,coalesce(pr.amt,0)::bigint amt
@@ -342,9 +343,12 @@ begin
   select jsonb_build_object('n',count(*),'amt',coalesce(sum(floor(coalesce(mt.qty,0)*coalesce(mt.price,0)+0.5)),0)::bigint) into m
     from mats mt join cases cs on cs.id=mt.case_id where cs.org=p_org and to_char(cs.done,'YYYY-MM')=p_month and (cs.created_at at time zone 'Asia/Tokyo')::date>=vf and mt.bought_date is not null;
   s6 := round(s1*coalesce(o.rate,0)/100.0);
+  tot := s1+s2+s3-s4-s5-s6;
+  -- 消費税（10%）：①〜⑥は税抜。本部が免税の業者（インボイス登録の無い職人）に払った分 s5nt には、消費税を付けて払っていないので掛けない
+  tax := round((tot+s5nt)*0.1);
   return jsonb_build_object('org',p_org,'month',p_month,'rate',coalesce(o.rate,0),
     'own',a,'from_hq',b,'from_team',c,'to_team',d,'vendor',e,'team_paid',r,'mats',m,
-    's1',s1,'s2',s2,'s3',s3,'s4',s4,'s5',s5,'s6',s6,'total',s1+s2+s3-s4-s5-s6);
+    's1',s1,'s2',s2,'s3',s3,'s4',s4,'s5',s5,'s6',s6,'total',tot,'s5nt',s5nt,'tax',tax,'pay',tot+tax);
 end $$;
 create or replace function team_settle_close(p_org text, p_month text, p_open boolean default false) returns jsonb
 language plpgsql security definer set search_path = public as $$

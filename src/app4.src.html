@@ -524,6 +524,8 @@ table.bd th.fd-y,table.bd td.fd-y{box-shadow:inset 3px 0 0 #E0A800;background:#F
 table.seit{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}table.seit th{text-align:left;font-weight:400;color:var(--sub);font-size:12.5px;padding:5px 8px;border-bottom:1px solid var(--line)}table.seit td{padding:8px;border-bottom:1px solid var(--line2,#E6E4DA)}table.seit .r{text-align:right;font-variant-numeric:tabular-nums}
 .seiref{border:1px dashed var(--line);border-radius:10px;background:#FAFAF7;padding:9px 12px;margin-top:10px;font-size:13.5px;color:var(--sub)}
 .seifoot{display:flex;align-items:baseline;gap:12px;border-top:2px solid #2F4F3E;margin-top:20px;padding-top:12px;font-size:14px;font-variant-numeric:tabular-nums}.seifoot b{font-size:22px}.seifoot small{color:var(--sub)}
+.seinet{min-width:130px;text-align:right;font-size:15px}.seitax{display:flex;align-items:baseline;gap:12px;padding-top:6px;font-size:14px;font-variant-numeric:tabular-nums}.seitax small{color:var(--sub)}
+.seipay{display:flex;align-items:baseline;gap:20px;border-top:1px solid var(--line);margin-top:10px;padding-top:10px;font-size:14.5px;font-weight:700;font-variant-numeric:tabular-nums}.seipay b{font-size:22px;min-width:130px;text-align:right}
 @media(max-width:900px){.seiboxes{grid-template-columns:repeat(2,1fr)}}
 .otteams{display:flex;flex-wrap:wrap;gap:8px}.otteams button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer;color:var(--ink)}.otteams button.on{border:2px solid #2F4F3E;font-weight:700;padding:8px 15px}
 .otamt{font-size:20px;font-weight:700;padding:6px 0;font-variant-numeric:tabular-nums}
@@ -6620,7 +6622,10 @@ function seiLoad(o,m,force){ const k=seiKey(o,m); if(seiBusy[k]||(SEI[k]&&!force
   sb.rpc('team_settle_view',{p_org:o,p_month:m}).then(({data,error})=>{ delete seiBusy[k]; SEI[k]=error?{err:error.message}:(data||{err:'読めなかった'}); if(tab==='seisan')render(); }); }
 const seiTeams=()=>orgList().filter(o=>o.id!=='hq');
 const seiSign=(n,neg)=>`<span class="${neg?'seim':''}">${neg?'−':'＋'}${Math.abs(n).toLocaleString()}</span>`;
-function seiPay(d,tn){ const t=+d.total||0; return t>=0?[`本部から${tn}へ振り込む額`,t]:[`${tn}から本部へ振り込む額`,-t]; }
+/* 振り込む額＝差し引き（税抜）＋消費税。消費税を入れる前に締めた月の控えには pay が無いので、そのときは税抜の差し引きのまま出す */
+const seiTaxOn=d=>d&&d.pay!=null;
+const seiNet=d=>seiTaxOn(d)?+d.pay:+d.total||0;
+function seiPay(d,tn){ const t=seiNet(d), z=seiTaxOn(d)?'（税込）':''; return t>=0?[`本部から${tn}へ振り込む額${z}`,t]:[`${tn}から本部へ振り込む額${z}`,-t]; }
 function vSeisan(){
   monInit('sei');
   const MSr=MS_LIST().slice().reverse(), hq=vIsHq(), mine=!hq?((ME&&ME.org)||ORG):'';
@@ -6635,9 +6640,9 @@ function vSeisan(){
       const d=x.data, [lab,amt]=seiPay(d,o.name);
       return `<tr data-seiorg="${esc(o.id)}" style="cursor:pointer"><td><span class="orgdot" style="display:inline-block;margin-right:6px;background:${esc(orgCol(o.id))}"></span><b>${esc(o.name)}</b></td>
         <td class="r">${yen(d.s1)}</td><td class="r">${yen(+d.s2+ +d.s3)}</td><td class="r">${yen(d.s4)}</td><td class="r">${yen(d.s5)}</td><td class="r">${yen(d.s6)}<small class="tx">${+d.rate}%</small></td>
-        <td class="r"><b>${yen(amt)}</b><small class="tx">${+d.total>=0?'本部 → チーム':'チーム → 本部'}</small></td><td>${x.closed?'<span class="st done">締めた</span>':'<span class="note" style="margin:0">まだ</span>'}</td><td data-seipaid>${seiPaidCell(x,amt)}</td><td><button class="btn small" data-seiorg="${esc(o.id)}">精算書を見る →</button></td></tr>`; }).join('');
-    return head+`<div class="tw"><table><thead><tr><th>チーム</th><th class="r">① FC顧客売上</th><th class="r">②③ 本部案件・チーム間受注</th><th class="r">④ チーム間発注</th><th class="r">⑤ 本部支払い案件</th><th class="r">⑥ 本部ロイヤリティ</th><th class="r">差し引き</th><th>締め</th><th>振込</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="note">完工にした月で数えます。金額は税抜。計算の決まりは、どのチームも同じです。振込の印は、月を締めてから精算書の中で付けます。</p>`;
+        <td class="r"><b>${yen(amt)}</b><small class="tx">${seiNet(d)>=0?'本部 → チーム':'チーム → 本部'}${seiTaxOn(d)?'・税込':''}</small></td><td>${x.closed?'<span class="st done">締めた</span>':'<span class="note" style="margin:0">まだ</span>'}</td><td data-seipaid>${seiPaidCell(x,amt)}</td><td><button class="btn small" data-seiorg="${esc(o.id)}">精算書を見る →</button></td></tr>`; }).join('');
+    return head+`<div class="tw"><table><thead><tr><th>チーム</th><th class="r">① FC顧客売上</th><th class="r">②③ 本部案件・チーム間受注</th><th class="r">④ チーム間発注</th><th class="r">⑤ 本部支払い案件</th><th class="r">⑥ 本部ロイヤリティ</th><th class="r">振り込む額</th><th>締め</th><th>振込</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note">完工にした月で数えます。①〜⑥は税抜、振り込む額は消費税を足した税込です（免税の業者に払った分には、消費税を掛けません）。計算の決まりは、どのチームも同じです。振込の印は、月を締めてから精算書の中で付けます。</p>`;
   }
   seiLoad(seiOrg,seiMon); const x=SEI[seiKey(seiOrg,seiMon)];
   if(!x)return head+'<div class="card note">読み込んでいます…</div>';
@@ -6655,7 +6660,7 @@ function seiSheet(x,hq){
   const tp=d.team_paid||[], tpSum=tp.reduce((a,r)=>a+(+r.amt||0),0), mt=d.mats||{};
   const box=(l,v,neg)=>`<div class="seibox"><small>${l}</small><b>${seiSign(v,neg)}</b></div>`;
   return `<div class="seisheet" id="seiSheet">
-    <div class="seitop"><div><h3>精算書　${esc(tn)}　${d.month.slice(0,4)}年${+d.month.slice(5,7)}月分</h3><small>完工にした月で数えます・金額は税抜　／　発行：本部</small></div>
+    <div class="seitop"><div><h3>精算書　${esc(tn)}　${d.month.slice(0,4)}年${+d.month.slice(5,7)}月分</h3><small>完工にした月で数えます・①〜⑥は税抜　／　発行：本部</small></div>
       <div class="seitot"><small>${esc(lab)}</small><b>${amt.toLocaleString()}円</b></div></div>
     <div class="seiclose">${x.closed?`<span class="st done">締めた</span> ${md(dayOf(x.closed_at))}${x.closed_by?' '+esc(x.closed_by):''}。このあと案件を直しても、この数字は変わりません。${hq&&!x.paid_date?'<button class="btn small" id="seiOpen">締めを取り消す</button>':''}`
       :`まだ締めていません。案件を直すと数字が変わります。${hq?'<button class="btn small primary" id="seiClose">この月を締める</button>':''}`}</div>
@@ -6670,10 +6675,12 @@ function seiSheet(x,hq){
     ${tp.length?`<div class="seiref">参考：チームが払う職人への発注　${tp.length}件 ${tpSum.toLocaleString()}円（${tp.slice(0,3).map(r=>esc((r.no?r.no+' ':'')+(r.prop||''))).join('、')}${tp.length>3?' ほか':''}）。${esc(tn)}が自分で払うので、ここからは引きません。</div>`:''}
     ${+mt.n?`<div class="seiref">参考：注文済みの材料・経費　${+mt.n}件 ${(+mt.amt).toLocaleString()}円。だれが払ったかは台帳に入っていないので、ここからは引いていません。</div>`:''}
     ${sec(6,'本部ロイヤリティ',`①の売上 ${(+d.s1).toLocaleString()} × ${+d.rate}%（②本部案件・③チーム間受注には掛かりません）`,d.s6,1,null,[],'')}
-    <div class="seifoot"><span>${(+d.s1).toLocaleString()} ＋ ${(+d.s2).toLocaleString()} ＋ ${(+d.s3).toLocaleString()} − ${(+d.s4).toLocaleString()} − ${(+d.s5).toLocaleString()} − ${(+d.s6).toLocaleString()}</span><span class="grow"></span><small>${+d.total>=0?'差し引き':'差し引き（チームから本部へ）'}</small><b>${amt.toLocaleString()}円</b></div></div>`;
+    <div class="seifoot"><span>${(+d.s1).toLocaleString()} ＋ ${(+d.s2).toLocaleString()} ＋ ${(+d.s3).toLocaleString()} − ${(+d.s4).toLocaleString()} − ${(+d.s5).toLocaleString()} − ${(+d.s6).toLocaleString()}</span><span class="grow"></span><small>${+d.total>=0?'差し引き':'差し引き（チームから本部へ）'}${seiTaxOn(d)?'（税抜）':''}</small>${seiTaxOn(d)?`<span class="seinet">${Math.abs(+d.total).toLocaleString()}円</span>`:`<b>${amt.toLocaleString()}円</b>`}</div>
+    ${seiTaxOn(d)?`<div class="seitax"><span class="grow"></span><small>消費税（10%）${+d.s5nt?`　免税の業者に払った ${(+d.s5nt).toLocaleString()}円 の分には掛けません`:''}</small><span class="seinet">${(+d.total>=0?+d.tax:-d.tax).toLocaleString()}円</span></div>
+    <div class="seipay"><span class="grow"></span><span>${esc(lab)}</span><b>${amt.toLocaleString()}円</b></div>`:''}</div>`;
 }
 /* 振込の印：本部 → チームは「振込」、チーム → 本部は「入金」。締めた月にだけ付けられる */
-const seiPw=d=>+d.total>=0?'振込':'入金';
+const seiPw=d=>seiNet(d)>=0?'振込':'入金';
 function seiPaidCell(x,amt){ if(!amt)return '<span class="note" style="margin:0">—</span>'; if(x.paid_date)return `<span class="st done">${seiPw(x.data)}済み</span> ${md(x.paid_date)}`;
   return x.closed?`<span style="color:var(--warn);font-weight:700">まだ</span>`:'<span class="note" style="margin:0">締めてから</span>'; }
 async function seiSetPaid(on){ const x=SEI[seiKey(seiOrg,seiMon)]; if(!x||!x.closed)return; const pw=seiPw(x.data), el=document.getElementById('seiPaidDate'), dt=on?(el&&el.value)||fmtD(new Date()):null;

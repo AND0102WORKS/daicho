@@ -43,6 +43,12 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('差し引き 480,000＋120,000＋86,000−40,000−212,000−48,000＝386,000', +d.total===386000, d.total);
   let e=(await one("select team_settle('fc_d',$1) j",[M])).j; ok('相手（D）の側：③に同じ 40,000 が入る', +e.s3===40000&&+e.total===40000, e);
   e=(await one("select team_settle('fc_b',$1) j",[M])).j; ok('相手（B）の側：④に同じ 86,000 が入る', +e.s4===86000&&+e.total===-86000, e);
+  ok('消費税：差し引き 386,000 の 10%＝38,600。振り込む額（税込）424,600', +d.tax===38600&&+d.pay===424600&&+d.s5nt===0, [d.tax,d.pay,d.s5nt]);
+  await q("update vendors set taxable=false where id='VS2'");   // みほんクリーン＝免税（インボイス登録なし）。本部は消費税を付けずに払う
+  d=(await one("select team_settle('fc_c',$1) j",[M])).j;
+  ok('免税の業者に払った 62,000 には消費税を掛けない：（386,000＋62,000）×10%＝44,800、振り込む額 430,800', +d.s5nt===62000&&+d.tax===44800&&+d.pay===430800&&+d.total===386000, [d.s5nt,d.tax,d.pay]);
+  await q("update vendors set taxable=true where id='VS2'");
+  e=(await one("select team_settle('fc_b',$1) j",[M])).j; ok('チームから本部へ払う側（B）：−86,000 に消費税 −8,600 で −94,600', +e.tax===-8600&&+e.pay===-94600, [e.tax,e.pay]);
   let r=await as(CC,"select team_settle('fc_c',$1) j",[M]); ok('チームの人は、自分のチームの精算書を読める', r.length===1&&+r[0].j.total===386000, r);
   r=await as(CC,"select team_settle('fc_b',$1) j",[M]); ok('よそのチームの精算書は読めない', !!r.err, r);
   r=await as(CC,"select team_settle_close('fc_c',$1) j",[M]); ok('チームの人は、月を締められない', !!r.err, r);
@@ -55,10 +61,10 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.goto('http://localhost:8787/'); await w(2000);
   ok('左のメニューに「精算」がある', !!(await p.$('#tabs [data-t="seisan"]')));
   await p.click('#tabs [data-t="seisan"]'); await w(1500);
-  let t=await T('#main'); ok('本部：全チームの一覧（先月分）に C の差し引き 386,000 と B の 86,000', t.includes('Cチーム')&&t.includes('386,000')&&t.includes('86,000')&&t.includes('チーム → 本部'), t.slice(0,400));
+  let t=await T('#main'); ok('本部：全チームの一覧（先月分）に C の振り込む額 424,600（税込）と B の 94,600', t.includes('Cチーム')&&t.includes('424,600')&&t.includes('94,600')&&t.includes('チーム → 本部')&&t.includes('税込'), t.slice(0,400));
   await p.screenshot({path:__dirname+'/seisan1.png'});
   await p.click('tr[data-seiorg="fc_c"] button'); await w(1200);
-  t=await T('#seiSheet'); ok('精算書：見出し・振り込む額・①〜⑥・式', t.includes('精算書 Cチーム')&&t.includes('本部からCチームへ振り込む額')&&t.includes('386,000円')&&t.includes('みほんハイツ 101')&&t.includes('AW-H1288')&&t.includes('Bチーム → Cチーム')&&t.includes('Cチーム → Dチーム')&&t.includes('みほんクリーン')&&t.includes('× 10%')&&t.includes('FC顧客売上')&&t.includes('本部案件')&&t.includes('チーム間受注')&&t.includes('チーム間発注')&&t.includes('本部支払い案件')&&t.includes('本部ロイヤリティ')&&t.includes('ほかのチームから頼まれた仕事')&&t.includes('480,000 ＋ 120,000 ＋ 86,000 − 40,000 − 212,000 − 48,000'), t.slice(0,600));
+  t=await T('#seiSheet'); ok('精算書：見出し・振り込む額・①〜⑥・式', t.includes('精算書 Cチーム')&&t.includes('本部からCチームへ振り込む額')&&t.includes('386,000円')&&t.includes('消費税（10%）')&&t.includes('38,600円')&&t.includes('424,600円')&&t.includes('（税込）')&&t.includes('みほんハイツ 101')&&t.includes('AW-H1288')&&t.includes('Bチーム → Cチーム')&&t.includes('Cチーム → Dチーム')&&t.includes('みほんクリーン')&&t.includes('× 10%')&&t.includes('FC顧客売上')&&t.includes('本部案件')&&t.includes('チーム間受注')&&t.includes('チーム間発注')&&t.includes('本部支払い案件')&&t.includes('本部ロイヤリティ')&&t.includes('ほかのチームから頼まれた仕事')&&t.includes('480,000 ＋ 120,000 ＋ 86,000 − 40,000 − 212,000 − 48,000'), t.slice(0,600));
   ok('精算書：チームが払う職人は「参考」に出て、引かれない', t.includes('参考：チームが払う職人への発注 1件 60,000円')&&!t.includes('C専属の職人'), t.slice(-500));
   await p.screenshot({path:__dirname+'/seisan2.png',fullPage:true});
   await p.click('#seiClose'); await w(1500);
