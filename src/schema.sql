@@ -3170,15 +3170,40 @@ grant execute on function vendor_used_by_me(text), vendor_name_ok(text) to authe
 drop policy if exists sel_vendors on vendors; create policy sel_vendors on vendors for select using (my_role()='hq' or (my_role() in ('staff','viewer')
   and (my_org()='hq' or teams='*' or my_org()=any(string_to_array(teams,',')) or vendor_used_by_me(id))));
 drop policy if exists sel_prices on prices; create policy sel_prices on prices for select using (my_role()='hq' or (my_role() in ('staff','viewer') and (org=my_org() or vendor_name_ok(who))));
--- 職人の休み（days_off。会社で1つ＝本部の行）：チームの人は、自分のチームで使える業者の分だけ読める・入れられる。よそのチームの職人の休みは読めない
+-- 職人の休み（days_off。会社で1つ＝本部の行）：チームの人は、自分のチームで使える業者の分だけ読める。よそのチームの職人の休みは読めない
 create or replace function vendor_mine(p_who text) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists(select 1 from vendors where name=p_who and (teams='*' or my_org()=any(string_to_array(teams,',')))) $$;
 revoke execute on function vendor_mine(text) from public, anon;
 grant execute on function vendor_mine(text) to authenticated;
 drop policy if exists sel_days_off on days_off; create policy sel_days_off on days_off for select using (my_role()='hq' or org=my_org() or (my_role() in ('staff','viewer') and org='hq' and vendor_mine(who)));
-drop policy if exists ins_days_off on days_off; create policy ins_days_off on days_off for insert with check (my_role()='hq' or (my_role()='staff' and (org=my_org() or (org='hq' and vendor_mine(who)))));
-drop policy if exists upd_days_off on days_off; create policy upd_days_off on days_off for update using (my_role()='hq' or (my_role()='staff' and (org=my_org() or (org='hq' and vendor_mine(who)))));
+-- 予定を管理するチーム（2026-12-24 北村さん「協力業者1に対してチーム1」）：sched＝予定を管理する、sched_org＝そのチーム（空＝本部）。1人の職人に1つのチームだけ
+alter table vendors add column if not exists sched_org text not null default '';
+-- 休みを入れる・直すのは、その職人の予定を管理しているチームだけ
+create or replace function vendor_sched_mine(p_who text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from vendors where name=p_who and sched and sched_org=my_org()) $$;
+revoke execute on function vendor_sched_mine(text) from public, anon;
+grant execute on function vendor_sched_mine(text) to authenticated;
+drop policy if exists ins_days_off on days_off; create policy ins_days_off on days_off for insert with check (my_role()='hq' or (my_role()='staff' and (org=my_org() or (org='hq' and vendor_sched_mine(who)))));
+drop policy if exists upd_days_off on days_off; create policy upd_days_off on days_off for update using (my_role()='hq' or (my_role()='staff' and (org=my_org() or (org='hq' and vendor_sched_mine(who)))));
+-- チームが、予定を管理する職人を選ぶ・外す（業者の行はチームの人には直せないので、ここだけ関数で書く）。ほかのチームが管理している人は選べない
+create or replace function vendor_sched_set(p_org text, p_add text[], p_del text[]) returns void
+language plpgsql security definer set search_path = public as $$
+declare x text;
+begin
+  if not coalesce(my_role()='hq' or (my_role()='staff' and my_org() in ('hq',p_org)),false) then raise exception '自分のチームの分だけ選べる'; end if;
+  if p_org='hq' or not exists(select 1 from orgs where id=p_org) then raise exception 'そのチームは無い'; end if;
+  perform 1 from vendors where id=any(coalesce(p_add,'{}')||coalesce(p_del,'{}')) order by id for update;
+  select string_agg(name,'・') into x from vendors where id=any(coalesce(p_add,'{}')) and sched and sched_org<>p_org;
+  if x is not null then raise exception '%は、ほかのチームが管理している', x; end if;
+  select string_agg(name,'・') into x from vendors where id=any(coalesce(p_add,'{}')) and (active is false or not (teams='*' or p_org=any(string_to_array(teams,','))));
+  if x is not null then raise exception '%は、このチームでは使えない', x; end if;
+  update vendors set sched=true, sched_org=p_org where id=any(coalesce(p_add,'{}'));
+  update vendors set sched=false, sched_org='' where id=any(coalesce(p_del,'{}')) and sched and sched_org=p_org;
+end $$;
+revoke execute on function vendor_sched_set(text,text[],text[]) from public, anon;
+grant execute on function vendor_sched_set(text,text[],text[]) to authenticated;
 -- 2026-12-22 使い始めの日を、精算にも効かせる（関数の差し替えだけ。データは変えない）
 --  ① 使い始めの日（設定 vendor_from）は、チームに設定が無ければ本部の設定を使う。
 --     案件をチームへ移したあと、チームの行では「設定なし＝全部出す」になっていた

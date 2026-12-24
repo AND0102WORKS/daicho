@@ -47,8 +47,8 @@ const TABLES={
   orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token','to_org'],
           map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id',toOrg:'to_org'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
-  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by','teams'],
-          map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole',payBy:'pay_by'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
+  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by','teams','sched_org'],
+          map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole',payBy:'pay_by',schedOrg:'sched_org'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
   clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls','own','read_rule'],
           map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d',readRule:'read_rule'}, dates:[], bools:['own']},
   prices:{cols:['id','org','name','alias','kind','unit','price','sell','who','client','memo'], map:{}, dates:[], bools:[]},
@@ -185,7 +185,6 @@ async function dbLoad(){
   off.forEach(r=>{ if((r.days||[]).length)(DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).slice(); });
   DB.offx={}; off.forEach(offxSet);
   settings.filter(r=>!r.org||r.org==='hq'||r.org===ORG).sort((a,b)=>(a.org==='hq'?0:1)-(b.org==='hq'?0:1)).forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
-    else if(r.key==='watch'){ if(r.org===ORG&&Array.isArray(r.value))DB.watch=r.value; }   /* 予定を見る職人（チームごと。業者の id） */
     else if(r.key==='vendor_from')DB.startFrom=typeof r.value==='string'?r.value:'';   /* 使い始めの日：これより前に作った案件は台帳の画面から隠し、業者ページにも出さない（データは消さない） */
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
     else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;
@@ -223,9 +222,12 @@ function reset(){ toast('v4 では「元データに戻す」は無い（デー�
 function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],afters:[],mats:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
 
 /* ---- 保存：変わった行だけ ---- */
-/* 手配ボードにいつも出す人。チームを見ているときは、そのチームが選んだ職人（設定 watch）。まだ選んでいなければ「予定を管理する」印の人 */
-function senRefresh(){ M.senzoku.length=0; const w=ORG!=='hq'&&!orgAll()&&Array.isArray(DB.watch)?DB.watch:null;
-  DB.vendors.filter(v=>(w?w.indexOf(v.id)>=0&&v.active!==false:v.sched===true)&&(typeof vUse!=='function'||vUse(v))).forEach(v=>M.senzoku.push(v.name)); }
+/* 予定を管理するチーム：1人の職人に1つだけ（空＝だれも管理していない。印だけでチームが空なら本部） */
+const schOrg=v=>v&&v.sched?(v.schedOrg||'hq'):'';
+/* 手配ボードにいつも出す人。チームを見ているときは、そのチームが管理する職人だけ。本部・全チームでは全員（チームの並び順） */
+function senRefresh(){ M.senzoku.length=0; const team=ORG!=='hq'&&!orgAll(), a=DB.vendors.filter(v=>v.sched===true&&(!team||(schOrg(v)===ORG&&v.active!==false)));
+  if(!team){ const os=orgList(), ix=v=>{ const i=os.findIndex(o=>o.id===schOrg(v)); return i<0?999:i; }; a.sort((x,y)=>ix(x)-ix(y)); }
+  a.forEach(v=>M.senzoku.push(v.name)); }
 function save(){ if(typeof syncOrdersFromProcs==='function'){ try{ syncOrdersFromProcs(); }catch(e){} } dbSaveSoon(); }
 function dbSaveSoon(){ dbDirty=true; clearTimeout(dbSaveTimer); dbSaveTimer=setTimeout(dbSaveNow,400); }
 async function dbSaveNow(){

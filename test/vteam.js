@@ -24,14 +24,23 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   r=await as(BB,"update vendors set teams='fc_b' where id='VAB' returning id"); ok('DB：チームの人は、使えるチームを変えられない', Array.isArray(r)&&r.length===0, r);
 
   // 休み：自分のチームで使える業者の分だけ
+  await q("update vendors set sched_org=case id when 'VA' then 'fc_a' when 'VB' then 'fc_b' else '' end");
   await q("insert into days_off(org,who,month,days) values ('hq','Aだけ内装',to_char(current_date,'YYYY-MM'),'{3}'),('hq','B設備',to_char(current_date,'YYYY-MM'),'{5,6}')");
   r=await as(BB,'select who as id from days_off'); ok('DB：B の人は、B で使える職人の休みだけ読める', ids(r)==='B設備', r);
   const up=w=>`insert into days_off(org,who,month,days) values ('hq','${w}',to_char(current_date,'YYYY-MM'),'{9}') on conflict (org,who,month) do update set days=excluded.days returning who`;
-  r=await as(BB,up('B設備')); ok('DB：B の人は、B で使える職人の休みを直せる', r.length===1, r);
-  r=await as(BB,up('AB内装')); ok('DB：B の人は、B で使える職人の休みを新しく入れられる', r.length===1, r);
+  r=await as(BB,up('B設備')); ok('DB：B の人は、B が予定を管理する職人の休みを直せる', r.length===1, r);
+  r=await as(BB,up('AB内装')); ok('DB：B で使えても、B が管理していない職人の休みは入れられない', !!r.err, r);
+  const set=(o,a,d)=>`select vendor_sched_set('${o}','{${a}}','{${d}}')`, st=async(uid,sql,id)=>{ await q('begin'); try{ await q("select set_config('request.jwt.claim.sub',$1,true)",[uid]); await q('set local role authenticated'); await q(sql); await q('reset role'); const x=await one('select sched,sched_org from vendors where id=$1',[id]); await q('rollback'); return x.sched+':'+x.sched_org; }catch(e){ await q('rollback'); return 'ERR '+e.message; } };
+  r=await st(BB,set('fc_b','VAB',''),'VAB'); ok('DB：B の人は、だれも管理していない職人を選べる', r==='true:fc_b', r);
+  r=await st(BB,set('fc_b','','VB'),'VB'); ok('DB：B の人は、自分のチームの管理を外せる', r==='false:', r);
+  r=await st(BB,set('fc_a','VAB',''),'VAB'); ok('DB：B の人は、よそのチームの分は選べない', r.startsWith('ERR'), r);
+  r=await st(BB,set('fc_b','VA',''),'VA'); ok('DB：ほかのチームが管理している職人は選べない（1人に1チーム）', /ほかのチーム/.test(r), r);
+  r=await st(BB,set('fc_b','','VA'),'VA'); ok('DB：ほかのチームの管理は外せない', r==='true:fc_a', r);
+  r=await st(BB,set('fc_b','VN',''),'VN'); ok('DB：自分のチームで使えない業者は選べない', /使えない/.test(r), r);
+  r=await st(HV,set('fc_b','VAB',''),'VAB'); ok('DB：見るだけの人は選べない', r.startsWith('ERR'), r);
   r=await as(BB,up('Aだけ内装')); ok('DB：B の人は、よその職人の休みは直せない', !!r.err, r);
-  r=await as(BB,"insert into settings(org,key,value) values ('fc_b','watch','[]') returning key"); ok('DB：B の人は、自分のチームの「予定を見る職人」を書ける', r.length===1, r);
-  r=await as(BB,"insert into settings(org,key,value) values ('fc_a','watch','[]') returning key"); ok('DB：B の人は、よそのチームの分は書けない', !!r.err, r);
+
+
 
   const srv=spawn('node',['fakesb-server.js'],{stdio:'ignore',cwd:__dirname}); await new Promise(r=>setTimeout(r,800));
   const b=await chromium.launch({args:['--no-proxy-server']});
@@ -67,10 +76,10 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('前に頼んだ業者が入っている工程は、名前がそのまま残る（（未定）に化けない）', r.v==='前に頼んだ塗装'&&r.g==='このチームに付いていない', r);
   ok('手配ボードにいつも出る人も、B に付いた人だけ', r.sen==='B設備', r);
   ok('免税などの条件は、付いていない業者でも正しいまま', await s.evaluate(()=>vendorTaxable('前に頼んだ塗装')===false));
-  // 手配ボード：予定を見る職人をチームが選ぶ
+  // 手配ボード：予定を管理する職人をチームが選ぶ（1人の職人に1つのチーム）
   await s.click('#tabs [data-t="board"]'); await s.waitForTimeout(500);
   const rows=pg=>pg.$$eval('table.bd tbody th.nm',a=>a.map(x=>x.firstChild.textContent));
-  ok('手配ボード：選ぶ前は、B で使える「予定を管理する」人と、B の現場がある人だけ', (await rows(s)).join()==='B設備,前に頼んだ塗装', await rows(s));
+  ok('手配ボード：B が予定を管理する人と、B の現場がある人だけ', (await rows(s)).join()==='B設備,前に頼んだ塗装', await rows(s));
   await s.click('#watchBtn'); await s.waitForTimeout(300);
   ok('選ぶ窓：B で使える業者だけ並ぶ', (await s.$$eval('[data-wt]',a=>a.map(x=>x.dataset.wt).sort().join()))==='VAB,VB,VX');
   await s.check('[data-wt="VAB"] input'); await s.screenshot({path:__dirname+'/vteam7.png'}); await s.click('#askYes'); await s.waitForTimeout(900);
@@ -99,7 +108,22 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('#askYes'); await p.waitForTimeout(1500);
   r=await q("select id,teams from vendors where id in ('VN','VA','VAB','VX') order by id"); ok('窓：保存すると、変えた業者だけ変わる', r.map(x=>x.id+':'+x.teams).join(' ')==='VA:fc_a VAB:fc_a,fc_b VN:fc_b VX:*', r);
   await p.click('#tabs [data-t="board"]'); await p.waitForTimeout(500);
-  ok('本部の手配ボードは今までどおり（選ぶボタンは出ず、「予定を管理する」人が出る）', !(await p.$('#watchBtn'))&&(await rows(p)).includes('Aだけ内装')&&(await rows(p)).includes('B設備')&&!(await rows(p)).includes('AB内装'), await rows(p));
+  ok('本部の手配ボード：選ぶボタンは出ず、全チームの職人がチームの順に並ぶ', !(await p.$('#watchBtn'))&&(await rows(p)).filter(x=>['Aだけ内装','AB内装','B設備'].includes(x)).join()==='Aだけ内装,AB内装,B設備', await rows(p));
+  const tg=()=>p.$$eval('table.bd tbody th.nm',a=>a.map(x=>x.firstChild.textContent+':'+((x.querySelector(':scope > .st')||{}).textContent||'')).join());
+  ok('本部の手配ボード：名前の横に、管理するチームの印', (await tg()).includes('Aだけ内装:A')&&(await tg()).includes('AB内装:B')&&(await tg()).includes('B設備:B'), await tg());
+  await p.screenshot({path:__dirname+'/vteam9.png'});
+  { // 本部の人が A に切り替えて選ぶ窓を開くと、B が管理中の人は選べない
+    const a=await mk(null,'fc_a'); await a.click('#tabs [data-t="board"]'); await a.waitForTimeout(400); await a.click('#watchBtn'); await a.waitForTimeout(300);
+    ok('選ぶ窓：ほかのチームが管理中の人は選べず、チーム名が出る', await a.$eval('[data-wt="VAB"]',x=>x.querySelector('input').disabled&&!x.querySelector('input').checked&&x.textContent.includes('Bチームが管理中')));
+    ok('選ぶ窓：自分のチームの人は、チェック済み', await a.$eval('[data-wt="VA"] input',x=>x.checked&&!x.disabled));
+    await a.uncheck('[data-wt="VA"] input'); await a.click('#askYes'); await a.waitForTimeout(900);
+    r=await one("select sched,sched_org from vendors where id='VA'"); ok('外して保存すると、だれも管理していない人になる', r.sched===false&&r.sched_org==='', r);
+    ok('A の画面：エラーなし', !a.errs.length, a.errs); await a.close(); }
+  await p.reload(); await p.waitForTimeout(1700); await toV(p); await p.click('tr[data-vn="Aだけ内装"] [data-vpage], tr[data-vn="Aだけ内装"] td'); await p.waitForTimeout(500);
+  const so='[data-vf="schedOrg"]'; ok('業者のページ：予定を管理するチームは、使えるチームからだけ選べる', (await p.$$eval(so+' option',a=>a.map(x=>x.value).join()))===',hq,fc_a', await p.$$eval(so+' option',a=>a.map(x=>x.value).join()));
+  await p.selectOption(so,'fc_a'); await p.waitForTimeout(1200); r=await one("select sched,sched_org from vendors where id='VA'"); ok('業者のページで選んでも保存される', r.sched===true&&r.sched_org==='fc_a', r);
+  await p.uncheck('.vtbox [data-vteam="fc_a"]'); await p.waitForTimeout(1200); r=await one("select sched,sched_org,teams from vendors where id='VA'"); ok('使えるチームから外すと、予定の管理も外れる', r.sched===false&&r.sched_org===''&&r.teams==='', r);
+  await q("update vendors set sched=true,sched_org='fc_a',teams='fc_a' where id='VA'"); await p.reload(); await p.waitForTimeout(1700);
   await toV(p);
   // 業者のページ
   await p.click('tr[data-vn="未定クリーン"]'); await p.waitForTimeout(500);

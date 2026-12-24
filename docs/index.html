@@ -892,8 +892,8 @@ const TABLES={
   orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token','to_org'],
           map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id',toOrg:'to_org'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
-  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by','teams'],
-          map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole',payBy:'pay_by'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
+  vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by','teams','sched_org'],
+          map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole',payBy:'pay_by',schedOrg:'sched_org'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
   clients:{cols:['id','org','name','full_name','mail','method','close_day','site','note','src','est_mode','contact','phone','addr','pay_m','pay_d','tpls','own','read_rule'],
           map:{full:'full_name',close:'close_day',estMode:'est_mode',payM:'pay_m',payD:'pay_d',readRule:'read_rule'}, dates:[], bools:['own']},
   prices:{cols:['id','org','name','alias','kind','unit','price','sell','who','client','memo'], map:{}, dates:[], bools:[]},
@@ -1030,7 +1030,6 @@ async function dbLoad(){
   off.forEach(r=>{ if((r.days||[]).length)(DB.off[r.who]=DB.off[r.who]||{})[r.month]=(r.days||[]).slice(); });
   DB.offx={}; off.forEach(offxSet);
   settings.filter(r=>!r.org||r.org==='hq'||r.org===ORG).sort((a,b)=>(a.org==='hq'?0:1)-(b.org==='hq'?0:1)).forEach(r=>{ if(r.key==='basis')DB.basis=r.value;
-    else if(r.key==='watch'){ if(r.org===ORG&&Array.isArray(r.value))DB.watch=r.value; }   /* 予定を見る職人（チームごと。業者の id） */
     else if(r.key==='vendor_from')DB.startFrom=typeof r.value==='string'?r.value:'';   /* 使い始めの日：これより前に作った案件は台帳の画面から隠し、業者ページにも出さない（データは消さない） */
     else if(r.key==='cfg'&&r.value&&typeof r.value==='object')DB.cfg=r.value;
     else if(r.key==='statuses'&&Array.isArray(r.value)&&r.value.length)DB.sts=r.value;
@@ -1068,9 +1067,12 @@ function reset(){ toast('v4 では「元データに戻す」は無い（デー�
 function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],afters:[],mats:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
 
 /* ---- 保存：変わった行だけ ---- */
-/* 手配ボードにいつも出す人。チームを見ているときは、そのチームが選んだ職人（設定 watch）。まだ選んでいなければ「予定を管理する」印の人 */
-function senRefresh(){ M.senzoku.length=0; const w=ORG!=='hq'&&!orgAll()&&Array.isArray(DB.watch)?DB.watch:null;
-  DB.vendors.filter(v=>(w?w.indexOf(v.id)>=0&&v.active!==false:v.sched===true)&&(typeof vUse!=='function'||vUse(v))).forEach(v=>M.senzoku.push(v.name)); }
+/* 予定を管理するチーム：1人の職人に1つだけ（空＝だれも管理していない。印だけでチームが空なら本部） */
+const schOrg=v=>v&&v.sched?(v.schedOrg||'hq'):'';
+/* 手配ボードにいつも出す人。チームを見ているときは、そのチームが管理する職人だけ。本部・全チームでは全員（チームの並び順） */
+function senRefresh(){ M.senzoku.length=0; const team=ORG!=='hq'&&!orgAll(), a=DB.vendors.filter(v=>v.sched===true&&(!team||(schOrg(v)===ORG&&v.active!==false)));
+  if(!team){ const os=orgList(), ix=v=>{ const i=os.findIndex(o=>o.id===schOrg(v)); return i<0?999:i; }; a.sort((x,y)=>ix(x)-ix(y)); }
+  a.forEach(v=>M.senzoku.push(v.name)); }
 function save(){ if(typeof syncOrdersFromProcs==='function'){ try{ syncOrdersFromProcs(); }catch(e){} } dbSaveSoon(); }
 function dbSaveSoon(){ dbDirty=true; clearTimeout(dbSaveTimer); dbSaveTimer=setTimeout(dbSaveNow,400); }
 async function dbSaveNow(){
@@ -4835,12 +4837,12 @@ function vBoard(){
         +(rest>0?`<span class="more">＋${rest}件</span>`:'');
       return `<td class="${cls}" ${attr}>${inner}</td>`;
     }).join('');
-    return `<tr><th class="nm">${esc(w.name)}<small>${w.sen?`${vOffOk(vendorOf(w.name))?`<button class="lnk" data-off="${esc(w.name)}" title="この月の休みを入れる">休み${w.off.length}日${w.off.length?'：'+w.off.join(',') :''} ✎</button>`:`休み${w.off.length}日`}${offX(w.name,m).at?`<span class="plok" title="本人が業者ページから出した">本人提出 ${md(fmtD(new Date(offX(w.name,m).at)))}</span>`:''}${(offX(w.name,m).req||[]).length?'<span class="plrq">希望あり</span>':''}`:'外注'}</small></th>${tds}<td class="sm">${n}</td></tr>`;
+    return `<tr><th class="nm">${esc(w.name)}${w.sen&&orgMulti()&&!watchOn()?`<span class="st" style="margin-left:6px" title="予定を管理するチーム">${esc(orgShort(schOrg(vendorOf(w.name))))}</span>`:''}<small>${w.sen?`${vOffOk(vendorOf(w.name))?`<button class="lnk" data-off="${esc(w.name)}" title="この月の休みを入れる">休み${w.off.length}日${w.off.length?'：'+w.off.join(',') :''} ✎</button>`:`休み${w.off.length}日`}${offX(w.name,m).at?`<span class="plok" title="本人が業者ページから出した">本人提出 ${md(fmtD(new Date(offX(w.name,m).at)))}</span>`:''}${(offX(w.name,m).req||[]).length?'<span class="plrq">希望あり</span>':''}`:'外注'}</small></th>${tds}<td class="sm">${n}</td></tr>`;
   }).join('');
   return `<div class="bar"><h2>手配ボード</h2>
       <select id="bMonth" title="表示する月">${MONTHS.map(m=>`<option value="${m}"${m===bMonth?' selected':''}>${mlab(m)}の予定</option>`).join('')}</select>
       <button class="btn small" id="undoBtn">ひとつ戻す</button>
-      ${watchOn()&&ME&&ME.role!=='viewer'?'<button class="btn small" id="watchBtn">予定を見る職人を選ぶ</button>':''}
+      ${watchOn()&&ME&&ME.role!=='viewer'?'<button class="btn small" id="watchBtn">予定を管理する職人を選ぶ</button>':''}
       <span class="help" title="ここに出ているのは案件台帳の工程そのもの。動かすと台帳の予定日・担当も変わり、完工予定と支払にも同時に反映される。空いているマスを押すと、その職人・その日に予定を入れられる（台帳に無い話も、管理会社・物件名・メモだけで仮に置ける）。チップをドラッグすると別の職人・別の日に移せる（期間はそのまま平行移動）。「続」は前日からの続き。色は顧客ごと（顧客のメニューに登録した順）。休みは斜線">？</span>
       <span class="note" style="margin:0">データベース：Supabase（${esc(SB_URL.replace(/^https?:\/\//,''))}）　ログイン中：${esc((ME&&(ME.name||ME.email))||'')}　役割：${esc((ME&&ME.role)||'')}</span>
       <button class="btn small" id="signOut">ログアウト</button></div>
@@ -4849,7 +4851,7 @@ function vBoard(){
     ${planStrip(m)}
     ${(()=>{ const cs=[...new Set(DB.procs.filter(p=>ym(p.date)===m||ym(p.end||'')===m).map(p=>(B[p.case]||{}).client).filter(Boolean))];
         return cs.length?`<div class="legend">${cs.map(k=>`<span><i style="background:${col(k)}"></i>${esc(k)}</span>`).join('')}</div>`:''; })()}
-    <div class="boardwrap"><table class="bd" style="--slots:${slots};width:${112+86*D+54}px"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${D+2}" class="note" style="padding:14px">${watchOn()?'まだ、予定を見る職人がいない。上の「予定を見る職人を選ぶ」で選ぶ。':'まだ、予定を出す人がいない。'}</td></tr>`}</tbody></table></div>
+    <div class="boardwrap"><table class="bd" style="--slots:${slots};width:${112+86*D+54}px"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${D+2}" class="note" style="padding:14px">${watchOn()?'まだ、予定を管理する職人がいない。上の「予定を管理する職人を選ぶ」で選ぶ。':'まだ、予定を出す人がいない。'}</td></tr>`}</tbody></table></div>
 `;
 }
 
@@ -6077,7 +6079,7 @@ function vVendors(){
     <div class="tw" style="max-height:calc(100vh - 230px)"><table><thead><tr><th>名前</th><th>区分</th><th>職種</th>${tm?'<th>使えるチーム</th>':''}<th class="r">手配中</th><th class="r">今月の発注（税抜）</th><th>課税</th><th>登録番号</th><th>業者ページ</th><th></th></tr></thead><tbody>
     ${list.map(v=>{ const n=vOpenProcs(v.name,L).length, a=vMonthAmt(v.name,m), k=vState(v), note=vStateNote(v);
       return `<tr class="vrow" data-vp="${esc(v.id||'')}" data-vn="${esc(v.name)}"><td class="nm"><b>${esc(v.name)}</b>${v.full&&v.full!==v.name?`<small>${esc(v.full)}</small>`:''}</td>
-        <td><span class="st">${esc(vType(v))}</span>${v.sched?' <span class="st" title="手配ボードにいつも出る・休みを入れられる">予定管理</span>':''}${v.active===false?' <span class="flag">使用停止</span>':''}</td><td>${vKindsHtml(v)}</td>${tm?`<td>${vTeamsHtml(v)}</td>`:''}
+        <td><span class="st">${esc(vType(v))}</span>${v.sched?` <span class="st" title="手配ボードにいつも出る・休みを入れられる">予定管理${orgMulti()?'：'+esc(orgShort(schOrg(v))):''}</span>`:''}${v.active===false?' <span class="flag">使用停止</span>':''}</td><td>${vKindsHtml(v)}</td>${tm?`<td>${vTeamsHtml(v)}</td>`:''}
         <td class="r">${n?n+'件':'—'}</td><td class="r">${a?yen(a):'—'}</td><td>${v.taxable===false?'免税':'課税'}</td>
         <td style="font-size:12.5px;color:var(--sub)">${v.inv?esc(v.inv):(v.taxable===false?'—':'<span class="miss">未入力</span>')}</td>
         <td>${vStateChip(v)}${note?`<small class="vnote">${note}</small>`:''}</td>
@@ -6090,7 +6092,7 @@ function vVendorPage(v){
   const nm=v.name, open=vOpenProcs(nm,vLive()).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')), B=byId(), reps=(DB.reports||[]).filter(r=>r.who===nm);
   const F=(l,h,full)=>`<div${full?' class="full"':''}><label class="fl">${l}</label>${h}</div>`, T=(f,ph,ty)=>`<input type="${ty||'text'}" data-vf="${f}" value="${esc(v[f]==null?'':v[f])}" placeholder="${ph||''}">`;
   const head=`<div class="cphead">
-      <a id="vpBack" class="cpback" title="協力業者の一覧にもどる">← 協力業者</a><h2>${esc(nm)}</h2><span class="st">${esc(vType(v))}</span>${v.sched?'<span class="st">予定管理</span>':''}${vKindsHtml(v)} ${v.active===false?'<span class="flag">使用停止</span>':vStateChip(v)}
+      <a id="vpBack" class="cpback" title="協力業者の一覧にもどる">← 協力業者</a><h2>${esc(nm)}</h2><span class="st">${esc(vType(v))}</span>${v.sched?`<span class="st">予定管理${orgMulti()?'：'+esc(orgShort(schOrg(v))):''}</span>`:''}${vKindsHtml(v)} ${v.active===false?'<span class="flag">使用停止</span>':vStateChip(v)}
       <span class="vpact">${!vIsHq()?'':v.token?`<a class="btn small" href="${esc(vendorLink(v))}&s=1" target="_blank" rel="noopener" title="この業者に見えている画面を確かめる（開いても「利用中」にはならない）">業者ページを見る</a>
         <button class="btn small" data-vreset="${esc(nm)}" title="リンクが他の人に渡ってしまったとき。今のリンクは使えなくなる">リンクを作り直す</button>
         <button class="btn small ${vState(v)==='non'?'primary':''}" data-vinvite="${esc(nm)}">${vState(v)==='non'?'招待する':'案内をもう一度送る'}</button>`:'<span class="note" style="margin:0">保存中…（少し待つとリンクができる）</span>'}</span>
@@ -6126,7 +6128,8 @@ function vVendorPage(v){
         ${F('正式名称（発注書・請求書に出る）',T('full'),1)}
         ${F('取引の種類',`<select data-vf="type">${opts(VTYPES,vType(v))}</select>`)}${F('担当者',T('contact'))}
         ${F('職種（できるものにチェック。「主」は、工程を入れるときに最初に選ばれる職種）',`<div class="vkbox">${[...PKINDS,...vendorKinds(v).filter(k=>PKINDS.indexOf(k)<0)].map(k=>{ const on=vendorKinds(v).indexOf(k)>=0, mn=on&&v.defKind===k; return `<label class="vk${on?' on':''}${mn?' main':''}" style="${on?'background:'+kcol(k):''}"><input type="checkbox" data-vf="kindOn" value="${esc(k)}"${on?' checked':''}>${esc(k)}${on?`<button type="button" class="vkm${mn?' on':''}" data-vkmain="${esc(k)}" title="${mn?'主な職種':'押すと、主な職種になる'}">主</button>`:''}</label>`; }).join('')}</div>`,1)}
-        ${F('予定を管理する',`<label class="chk"><input type="checkbox" data-vf="sched"${v.sched?' checked':''}> 手配ボードにいつも出す・休みを入れられるようにする</label>`,1)}
+        ${orgMulti()?F('予定を管理するチーム（1つだけ。そのチームの手配ボードにいつも出て、休みを入れられる）',`<select data-vf="schedOrg"><option value="">管理しない</option>${orgList().filter(o=>o.id==='hq'||vUse(v,o.id)||schOrg(v)===o.id).map(o=>`<option value="${esc(o.id)}"${schOrg(v)===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select>`,1)
+          :F('予定を管理する',`<label class="chk"><input type="checkbox" data-vf="sched"${v.sched?' checked':''}> 手配ボードにいつも出す・休みを入れられるようにする</label>`,1)}
         ${orgMulti()&&vIsHq()?F('使えるチーム（チェックしたチームの人にだけ見えて、発注先に選べる）',vTeamBox(v.teams),1):''}
         ${F('電話',T('phone'))}${F('メール（発注書の送り先）',T('email','未登録'))}
         ${F('住所',T('addr'),1)}
@@ -6200,8 +6203,8 @@ function vTeamDialog(){
   el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
     /* 窓で触った業者だけ書く（開いている間にほかの人が直した分や、使わなくなったチームの印を消さない） */
     const ch=[]; el.querySelectorAll('[data-vtid]').forEach(tr=>{ const n=vTeamRead(tr); if(n!==was[tr.dataset.vtid])ch.push([tr.dataset.vtid,n]); });
-    el.remove(); if(!ch.length)return; snap(); let n=0; ch.forEach(([id,t])=>{ const v=DB.vendors.find(x=>x.id===id); if(v){ v.teams=t; n++; } });
-    senRefresh(); save(); render(); toast(`${n}件の業者の、使えるチームを変えた`,undo); });
+    el.remove(); if(!ch.length)return; snap(); let n=0, x=0; ch.forEach(([id,t])=>{ const v=DB.vendors.find(x=>x.id===id); if(v){ v.teams=t; if(vSchFix(v))x++; n++; } });
+    senRefresh(); save(); render(); toast(`${n}件の業者の、使えるチームを変えた${x?`（使えなくなったチームの予定の管理も外した：${x}人）`:''}`,undo); });
   document.body.appendChild(el);
 }
 /* 招待：業者ページの専用リンクを送る。送ったら「招待済み」。相手が開くと DB が「利用中」にする */
@@ -6227,23 +6230,33 @@ function vInvite(nm){
 }
 /* ---- 業者の追加の申請：協力業者の登録は管理者が持つ。ほかの人は申請を出し、管理者が確かめて承認すると名簿に入る ---- */
 const vIsHq=()=>!!(ME&&ME.role==='hq');
-const vOffOk=v=>!!(ME&&(ME.role==='hq'||(ME.role==='staff'&&((ME.org||'hq')==='hq'||vUse(v)))));   /* 業者の休みは会社で1つ（本部の行）。チームの人は、自分のチームで使える業者の分だけ書ける（DB の決まり） */
-const vSen=v=>v.sched||SEN.indexOf(v.name)>=0;   /* 休みを扱う人：「予定を管理する」印の人と、このチームが予定を見る職人に選んだ人 */
-/* 予定を見る職人を選ぶ：チームごとに、使える業者の中から選ぶ。本部を見ているときは「予定を管理する」の印のまま（ここでは選ばない） */
+const vOffOk=v=>!!(ME&&(ME.role==='hq'||(ME.role==='staff'&&((ME.org||'hq')==='hq'||schOrg(v)===ME.org))));   /* 業者の休みは会社で1つ（本部の行）。チームの人は、自分のチームが予定を管理する職人の分だけ書ける（DB の決まり） */
+const vSen=v=>vIsHq()?!!v.sched:SEN.indexOf(v.name)>=0;   /* 休みを扱う人：本部の管理者は全員、ほかの人は、見ているチームが予定を管理する人だけ */
+const orgShort=id=>orgName(id).replace(/(.)チーム$/,'$1');   /* 印に出す短い名前（Aチーム → A） */
+/* 使えるチームから外れたら、そのチームの予定の管理も外す（外したら true） */
+function vSchFix(v){ const o=schOrg(v); if(!o||o==='hq'||vUse(v,o))return false; v.sched=false; v.schedOrg=''; return true; }
+/* 予定を管理する職人を選ぶ：チームごとに、使える業者の中から選ぶ。1人の職人を管理できるのは1つのチームだけ（ほかのチームが管理中の人は選べない）。
+   チームの人は業者の行を直せないので、DB の vendor_sched_set が書く */
 const watchOn=()=>orgMulti()&&ORG!=='hq'&&!orgAll();
 function watchDialog(){
   if(!watchOn()||!ME||ME.role==='viewer')return; const vs=useVendors().filter(v=>v.id&&v.active!==false), el=document.createElement('div'); el.className='ask';
-  el.innerHTML=`<div class="dlg" style="max-width:560px;width:94vw"><h4>予定を見る職人を選ぶ（${esc(orgName(ORG))}）</h4>
-    <p class="note" style="margin:0 0 10px">チェックした人だけ、手配ボードにいつも出て、休みを入れられる。選んでいない人は、このチームの現場がある月だけ出る。</p>
+  el.innerHTML=`<div class="dlg" style="max-width:560px;width:94vw"><h4>予定を管理する職人を選ぶ（${esc(orgName(ORG))}）</h4>
+    <p class="note" style="margin:0 0 10px">1人の職人の予定を管理できるのは、1つのチームだけ。</p>
     ${vs.length?`<input type="search" id="wtQ" placeholder="名前で探す" style="min-width:170px;margin:0 0 8px"><div class="tw" style="max-height:50vh"><table><tbody>
-      ${vs.map(v=>`<tr data-wt="${esc(v.id)}"><td><label class="chk" style="min-height:32px"><input type="checkbox"${SEN.indexOf(v.name)>=0?' checked':''}> <b>${esc(v.name)}</b></label></td><td>${vKindsHtml(v)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">このチームで使える協力業者が、まだいない。協力業者の「業者の追加を申請」から、本部に頼む。</p>'}
+      ${vs.map(v=>{ const o=schOrg(v), other=o&&o!==ORG; return `<tr data-wt="${esc(v.id)}"><td><label class="chk" style="min-height:32px"><input type="checkbox"${o===ORG?' checked data-was="1"':''}${other?' disabled':''}> <b${other?' style="opacity:.5"':''}>${esc(v.name)}</b></label></td><td>${vKindsHtml(v)}</td><td class="r">${other?`<span class="note" style="margin:0">${esc(orgName(o))}が管理中</span>`:''}</td></tr>`; }).join('')}</tbody></table></div>`:'<p class="note">このチームで使える協力業者が、まだいない。協力業者の「業者の追加を申請」から、本部に頼む。</p>'}
     <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button>${vs.length?'<button class="btn small primary" id="askYes">保存する</button>':''}</div></div>`;
   el.addEventListener('input',e=>{ if(e.target.id!=='wtQ')return; const q=nkey(e.target.value); el.querySelectorAll('[data-wt]').forEach(tr=>{ const v=DB.vendors.find(x=>x.id===tr.dataset.wt); tr.style.display=v&&(!q||nkey(v.name+' '+(v.full||'')).indexOf(q)>=0)?'':'none'; }); });
   el.addEventListener('change',e=>e.stopPropagation());
   el.addEventListener('click',async e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
-    const ids=[...el.querySelectorAll('[data-wt]')].filter(tr=>tr.querySelector('input').checked).map(tr=>tr.dataset.wt); e.target.disabled=true;
-    const {error}=await sb.from('settings').upsert({org:ORG,key:'watch',value:ids}); if(error){ toast('保存できなかった：'+error.message); e.target.disabled=false; return; }
-    DB.watch=ids; senRefresh(); el.remove(); render(); toast(`予定を見る職人を ${ids.length}人にした`); });
+    /* 窓で変えた人だけ送る（開いている間に同じチームの人が選んだ分を消さない） */
+    const add=[], del=[]; el.querySelectorAll('[data-wt]').forEach(tr=>{ const i=tr.querySelector('input'); if(i.disabled)return; if(i.checked&&!i.dataset.was)add.push(tr.dataset.wt); if(!i.checked&&i.dataset.was)del.push(tr.dataset.wt); });
+    if(!add.length&&!del.length){ el.remove(); return; }
+    const org=ORG; e.target.disabled=true;
+    const {error}=await sb.rpc('vendor_sched_set',{p_org:org,p_add:add,p_del:del});
+    if(error){ toast('保存できなかった：'+error.message); e.target.disabled=false; return; }
+    DB.vendors.forEach(v=>{ const a=add.indexOf(v.id)>=0; if(!a&&del.indexOf(v.id)<0)return; const k='vendors:'+v.id, clean=recLast[k]===sig(v);
+      v.sched=a; v.schedOrg=a?org:''; if(clean)recLast[k]=sig(v); });
+    senRefresh(); el.remove(); render(); toast(`${orgName(org)}が予定を管理する職人は ${SEN.length}人`); });
   document.body.appendChild(el);
 }
 const vreqOpen=()=>(typeof VREQ!=='undefined'?VREQ:[]).filter(r=>r.st!=='承認');
@@ -8982,7 +8995,7 @@ document.addEventListener('change',e=>{
   if(el.id==='vQ'){ vQ=el.value; renderSoon(); return; }
   if(el.id==='vKind'){ vKind=el.value; render(); return; }
   if(el.id==='vSt'){ vSt=el.value; render(); return; }
-  if(el.dataset&&el.dataset.vteam&&tab==='vendor'&&vpId){ const v=DB.vendors.find(x=>x.id===vpId); if(!v)return; snap('vendor:'+v.id+':teams'); vTeamAll(el); v.teams=vTeamRead(el.closest('.vtbox')); senRefresh(); save(); renderSoon(); return; }
+  if(el.dataset&&el.dataset.vteam&&tab==='vendor'&&vpId){ const v=DB.vendors.find(x=>x.id===vpId); if(!v)return; snap('vendor:'+v.id+':teams'); vTeamAll(el); v.teams=vTeamRead(el.closest('.vtbox')); if(vSchFix(v))toast('使えなくなったチームの、予定の管理も外した',undo); senRefresh(); save(); renderSoon(); return; }
   if(el.dataset&&el.dataset.vf&&tab==='vendor'&&vpId){ const v=DB.vendors.find(x=>x.id===vpId); if(!v)return; const f=el.dataset.vf; snap('vendor:'+v.id+':'+f);
     if(f==='close'||f==='site')v[f]=+el.value||30; else if(f==='taxable')v[f]=el.value!=='0';
     else if(f==='payM'||f==='payD'){ const t=vPayTerm(v.name); v.payM=f==='payM'?+el.value:t.m; v.payD=f==='payD'?Math.min(31,Math.max(1,+el.value||31)):t.d; }
@@ -8991,6 +9004,7 @@ document.addEventListener('change',e=>{
       if(!ks.length){ toast('職種は、1つは選んでください'); renderSoon(); return; }
       if(ks.indexOf(v.defKind)<0)v.defKind=ks[0]; v.kinds=ks.filter(x=>x!==v.defKind).join(','); }
     else if(f==='billWhole')v.billWhole=el.value==='1';
+    else if(f==='schedOrg'){ v.sched=!!el.value; v.schedOrg=el.value; if(!v.sched&&vpTab==='休み')vpTab=VPTABS[0]; senRefresh(); }
     else if(f==='sched'){ v.sched=!!el.checked; if(!v.sched&&vpTab==='休み')vpTab=VPTABS[0]; senRefresh(); }
     else v[f]=String(el.value).trim();
     save(); renderSoon(); return; }
