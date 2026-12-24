@@ -35,7 +35,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 発注のタブ：実際の額
   await open('発注');
   const od0=await p.evaluate(()=>{ const td=[...document.querySelector('tr.ko').children]; return {bud:td[7].textContent, act:td[11].textContent, btn:document.querySelector('tr.ko .mst').textContent}; });
-  ok('発注のタブ：実行予算に 9,300、実際原価は「未注文」、「注文した」のボタン', num(od0.bud)===9300&&od0.act.includes('未注文')&&od0.btn==='注文した', od0);
+  ok('発注のタブ：実行予算に 9,300、実際原価の金額の欄に「注文した」のボタン（右の端ではなく、見える所に）', num(od0.bud)===9300&&od0.act.includes('注文した')&&od0.btn==='注文した', od0);
   await fill('price',9980); await saved();
   m=await one("select * from mats where case_id='C1302'");
   ok('実際の単価を入れると「注文済み」になる（注文した日が入る）', +m.price===9980&&!!m.bought_date, {p:m.price,d:m.bought_date});

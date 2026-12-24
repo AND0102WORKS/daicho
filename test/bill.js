@@ -33,7 +33,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('[data-bmode="month"]'); await w(); await p.click('[data-bview="client"]'); await w();
   await p.click('tr[data-bopen="日本財託"]'); await w(); t=await T('#main');
   ok('顧客の月のページ：下書きの請求書（番号なし）・¥0 の案件の注意', t.includes('← 請求')&&t.includes('請求書')&&t.includes('下書き')&&t.includes('155,650')&&t.includes('¥0 の案件が 1件'), t.slice(0,260));
-  await p.click('[data-bact="make"]'); await saved();
+  await p.click('[data-bact="make"]'); await saved(); if(await p.$('#billSt'))await p.click('#billSt #askNo');
   let bl=await one("select no,client,client_id,month,subtotal,tax,total,st,jsonb_array_length(items) n,period_from::text f,period_to::text t,due_date::text due from bills");
   ok('請求書を作ると、番号が付いて DB に残る（税は合計に1回）', !!bl&&/^R-2611-001$/.test(bl.no)&&bl.subtotal===141500&&bl.tax===14150&&bl.total===155650&&bl.n===2&&bl.st==='請求済'&&bl.f==='2026-11-01'&&bl.t==='2026-11-30'&&bl.due==='2026-12-31'&&bl.client_id==='CL1', bl);
   await p.screenshot({path:__dirname+'/bill3.png'});
@@ -71,7 +71,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('入金を取り消せる', (await one("select st from bills")).st==='請求済');
   await p.click('[data-bact="cancel"]'); await saved();
   ok('請求書を取り消すと、記録は残り（取消）、下書きに戻る', (await one("select st from bills")).st==='取消'&&(await T('#main')).includes('下書き'));
-  await p.click('[data-bact="make"]'); await saved();
+  await p.click('[data-bact="make"]'); await saved(); if(await p.$('#billSt'))await p.click('#billSt #askNo');
   const b2=await one("select no,total,jsonb_array_length(items) n from bills where st='請求済'");
   ok('作り直すと次の番号で、増えた案件も入る', b2&&b2.no==='R-2611-002'&&b2.n===3&&b2.total===166650, b2);
   // 年間の表

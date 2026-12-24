@@ -68,7 +68,7 @@ const VT='aa11bb22cc33dd44ee55ff66';
   await p.screenshot({path:__dirname+'/notify3.png'});
   // 通知もメールも無い業者
   await mk('LN2','FORCE-ONE'); await p.click('#oSent'); await p.waitForTimeout(4500);
-  ok('携帯の通知もメールも無い業者は、「リンクをコピー」で知らせるよう案内する', (await T('#toast')).includes('未設定')&&(await T('#toast')).includes('リンクをコピー')&&(await q("select 1 from notify_log")).length===1, await T('#toast').catch(()=>''));
+  ok('携帯の通知もメールも無い業者には、押すまで消えない案内（リンクを送って知らせる）を出す', (await T('#tellBox')).includes('まだ届いていません')&&(await T('#tellBox')).includes('リンクだけコピー')&&(await q("select 1 from notify_log")).length===1, await T('#tellBox').catch(()=>''));
   // 止める
   const r4=await v.evaluate(t=>sb.rpc('push_unsubscribe',{p_token:t,p_endpoint:'https://push.example.com/send/abc'}).then(x=>x.data),VT);
   ok('業者が「止める」と、端末の登録が消える', (await q("select 1 from vendor_push")).length===0, r4);

@@ -51,7 +51,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
 
   // ---- 請求
   await p.evaluate(()=>{ iMonth='2026-12'; bMode='month'; bView='client'; tab='bill'; render(); }); await w();
-  await p.click('tr[data-bopen="日本財託"]'); await w(); await p.click('[data-bact="make"]'); await saved();
+  await p.click('tr[data-bopen="日本財託"]'); await w(); await p.click('[data-bact="make"]'); await saved(); if(await p.$('#billSt'))await p.click('#billSt #askNo');
   await q("insert into cases(id,client,prop,kind,st,live,sales,done) values ('CZ1','日本財託','見本あとから 305','清掃','完工',true,30000,'2026-12-20'),('CZ2','日本財託','見本あとから 602','修繕','完工',true,61000,'2026-12-22')");
   await p.evaluate(()=>dbResync('test')); await w(1200); await p.click('#bBack'); await w();
   let k=await T('.kpi'), t=await T('#main'); ok('請求書を作ったあとに増えた2件（税抜 91,000）が「未請求」に入る', k.includes('未請求¥100,100')&&k.includes('¥188,100')&&k.includes('3件')&&t.includes('請求書に入っていない案件 2件・¥100,100'), k);
@@ -59,7 +59,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.selectOption('#bSt','non'); await w(); ok('「未請求」で絞っても、その顧客が出る', !!(await p.$('tr[data-bopen="日本財託"]'))); await p.selectOption('#bSt',''); await w();
   await p.click('[data-brest="日本財託"]'); await w(); t=await T('#main');
   ok('残りの分だけの下書きが開く', t.includes('見本あとから 305')&&t.includes('100,100')&&!(await T('.billdoc')).includes('見本ハイツ')&&t.includes('この分の請求書を作る')); await shot('n6-seikyu-2maime');
-  await p.evaluate(()=>{ billAct('make','','日本財託'); billAct('make','','日本財託'); }); await saved();
+  await p.evaluate(()=>{ billAct('make','','日本財託'); billAct('make','','日本財託'); }); await saved(); for(const x of await p.$$('#billSt #askNo'))await x.click().catch(()=>{});
   r=await q("select no,total,jsonb_array_length(items) n from bills where st='請求済' order by no"); ok('2枚目ができる（2回続けて押しても1枚だけ）。1枚目は変わらない', r.length===2&&r[0].total===88000&&r[1].total===100100&&r[1].n===2, r);
   for(const [i,d] of [[0,'2026-12-25'],[1,'2026-12-26']]){ await p.click(`.cpbody [data-bsel]:nth-child(${i+1})`); await w(); await p.click('[data-bact="paid"]'); await w(); await p.fill('#bpDate',d); await p.click('#askYes'); await saved(); }
   r=await one("select amount from receipts where client='日本財託' and month='2026-12'"); ok('2枚とも入金済みにすると、年間の表の入金は合計になる', r&&+r.amount===188100, r);
@@ -78,9 +78,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('[data-invunpaid="IV1"]'); await saved(); r=await one("select st,paid_date from invoices where id='IV1'"); ok('支払済みを取り消すと、支払予定に戻る', r.st==='発行'&&!r.paid_date, r);
   await p.click('[data-invdoc="IV1"]'); await w(); ok('請求書の窓に「取り消す」がある', (await T('#invCancel')).includes('この請求書を取り消す')); await shot('n9-seikyusho-torikeshi','.dlg');
   dlg=[]; await p.click('#invCancel'); await saved(); r=await one("select invoice_id,st from reports where id='RP1'");
-  ok('取り消すと、請求書が消えて、完了報告は「承認済み・まだ請求していない」に戻る', !(await one("select 1 x from invoices where id='IV1'"))&&r.invoice_id===''&&r.st==='承認'&&dlg.some(x=>x.includes('業者には自動では知らせません')), {r,dlg});
-  ok('消した請求書の中身は、変更の記録に残る', !!(await one("select 1 x from audit where tbl='invoices' and op='DELETE' and row_id='IV1'")));
-  const tk=(await one("select token from vendors where name='長沼俊介'")).token; r=(await one("select my_billing($1) j",[tk])).j; ok('業者ページ：請求書が消えて、もう一度請求できる', r.invoices.length===0&&r.items.some(x=>x.id==='RP1'&&x.st==='承認'), r);
+  ok('取り消すと、請求書に「取り消し」の印が付き（消えない）、完了報告は「承認済み・まだ請求していない」に戻る', (await one("select st from invoices where id='IV1'")).st==='取り消し'&&r.invoice_id===''&&r.st==='承認'&&dlg.some(x=>x.includes('業者には自動では知らせません')), {r,dlg});
+  ok('取り消しは、変更の記録にも残る', !!(await one("select 1 x from audit where tbl='invoices' and op='UPDATE' and row_id='IV1'")));
+  const tk=(await one("select token from vendors where name='長沼俊介'")).token; r=(await one("select my_billing($1) j",[tk])).j; ok('業者ページ：請求書は「取り消し」になり、もう一度請求できる', r.invoices.length===0&&r.cancelled.length===1&&r.items.some(x=>x.id==='RP1'&&x.st==='承認'), r);
   ok('支払の一覧は「支払明細書がまだ」に戻る', (await T('tr[data-pwho="長沼俊介"]')).includes('支払明細書がまだ'));
   // だれが取り消せるか
   await q("insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000bb','b@example.com') on conflict do nothing"); await q("insert into profiles(id,email,name,org,role) values ('00000000-0000-0000-0000-0000000000bb','b@example.com','B太郎','fc_b','staff') on conflict (id) do update set org='fc_b',role='staff'");
