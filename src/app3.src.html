@@ -323,6 +323,9 @@ small.tx{display:block;font-size:12.5px;font-weight:400;color:var(--sub);font-va
 .tip b{display:block;font-size:13.5px;margin-bottom:3px;line-height:1.35}.tip strong{font-weight:900;font-size:14px;color:#FFE08A}
 .tip .s{color:#BFCBD1}
 .tip .w{color:#BFCBD1;margin-top:3px;display:block}
+#saveBar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;max-width:min(760px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  background:var(--warn-bg);border:1px solid var(--warn);border-radius:8px;padding:8px 12px;font-size:14px;color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+#saveBar b{color:var(--warn)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--ground);
   padding:9px 15px;border-radius:9px;font-size:13px;z-index:70;display:flex;gap:12px;align-items:center;
   box-shadow:0 8px 28px rgba(30,42,50,.3)}
@@ -1620,6 +1623,28 @@ function cycMonth(c){
 const basisLabel=()=>DB.basis==='完工'?'完工日':'請求月';
 
 let toastT=null;
+/* 「閲覧だけ」の人：入力欄は読むだけにし、直す・足す・送るボタンは出さない。
+   見るための物（絞り込み・月・タブ・開く・印刷）だけ残す。画面の描き直しのたびに掛ける。保存は store4.js の側でも止める */
+const RO_ID=/^(f(Q|Scope|Month|Client|Status)|o(Filter|Sort|Q|Jump|Hide)|p(Hide|Filter|Sort|Q|Prev|Next|Bank|Who|St|From|To)|avQ|gh\w*|bMonth|kMonth|kView|cMonth|cWho|afMine|afDone|iMonth|bCl|bSt|bFrom|bTo|payMon|seiMon|vQ|vKind|vSt|klQ|signOut|orgBtn|expCsv|helpQ)$/;
+const RO_DATA=['ov','open','pcopen','omode','pc','avk','gh','bmode','bview','pmode','pview','plview','plfy','plsga','seiorg','mtab2','gotab','ck','cptab','ocopen','estopen','t','afkind','orgsw','vopen','vptab','klopen','vtab','kltab','help','hp'];
+const RO_TXT=/^(閉じる|とじる|×|✕|戻る|← |◀|▶|‹|›|今日|今月|OK$)|見る|開く|ひらく|印刷|PDF|コピー|一覧を出す|内訳|^その他/;
+function roOk(e){
+  if(e.closest('#tabs,#login,#saveBar,#toast'))return true;
+  if(e.type==='search'||RO_ID.test(e.id||''))return true;
+  for(const k of RO_DATA){ if(e.dataset&&e.dataset[k]!==undefined)return true; }
+  if(e.tagName==='BUTTON'||e.tagName==='A'){ return RO_TXT.test((e.innerText||e.textContent||'').trim()); }
+  return false; }
+function roPass(){
+  if(!(typeof ME!=='undefined'&&ME&&ME.role==='viewer'))return;
+  document.querySelectorAll('input,select,textarea,button,label.btn,[contenteditable="true"]').forEach(e=>{
+    if(e.dataset.ro||roOk(e))return; e.dataset.ro='1';
+    if(e.tagName==='BUTTON'||e.tagName==='LABEL'||e.type==='file'){ e.style.display='none'; e.disabled=true; }
+    else if(e.isContentEditable){ e.setAttribute('contenteditable','false'); }
+    else{ e.disabled=true; e.title='「閲覧だけ」の権限では直せません'; } }); }
+(()=>{ let q=false; const run=()=>{ q=false; try{ roPass(); }catch(e){} };
+  const mo=new MutationObserver(()=>{ if(q)return; q=true; Promise.resolve().then(run); });
+  const go=()=>mo.observe(document.body,{childList:true,subtree:true});
+  if(document.body)go(); else document.addEventListener('DOMContentLoaded',go); })();
 function toast(msg,fn,label){
   const old=document.getElementById('toast'); if(old)old.remove();
   const el=document.createElement('div'); el.id='toast'; el.className='toast';
@@ -6494,7 +6519,7 @@ function vClientPage(c){
     body=`<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">月ごとの請求と入金</h3><span class="note" style="margin:0">新しい順・12か月まで</span><span class="grow"></span><button class="btn small" data-gotab="bill">請求のメニューへ</button></div>
       ${keys.length?`<div class="tw" style="max-height:none"><table><thead><tr><th>月</th><th class="r">案件</th><th class="r">金額（税込）</th><th>請求書</th><th>入金予定日</th><th>状態</th><th class="r">入金</th></tr></thead><tbody>
         ${keys.map(m=>billsOf(nm,m).concat(ms[m].n&&(ms[m].a||!billsOf(nm,m).length)?[null]:[]).map(b=>{ const st=billState(b); return `<tr><td>${m.slice(0,4)}年${+m.slice(5,7)}月分</td><td class="r">${b?b.items.length:ms[m].n}件</td><td class="r">${yen(b?b.total:inc(ms[m].a))}</td>
-          <td style="font-size:12.5px;color:var(--sub)">${b?esc(b.no):'—'}</td><td>${md(b?b.due:dueOf(nm,m))}</td><td><span class="vst ${st[0]}"><i></i>${st[1]}</span></td><td class="r">${b&&b.st==='入金済'?yen(b.paidAmt):'—'}</td></tr>`; }).join('')).join('')}</tbody></table></div>`
+          <td style="font-size:12.5px;color:var(--sub)">${b?esc(b.no):'—'}</td><td>${md(b?b.due:dueOf(nm,m))}</td><td><span class="vst ${st[0]}"><i></i>${st[1]}</span></td><td class="r">${b&&(b.st==='入金済'||billPart(b))?yen(b.paidAmt):'—'}</td></tr>`; }).join('')).join('')}</tbody></table></div>`
         :'<p class="note" style="margin:0">請求する案件はまだ無い。</p>'}
       <p class="note" style="margin:8px 0 0">請求書を作る・入金済みにするのは「請求」メニューで行う。</p></div>`;
   } else if(klTab==='ファイル'){
@@ -6544,9 +6569,13 @@ const bKey=c=>c.client||'（未設定）';
 function billState(b){
   if(!b)return ['non','未請求'];
   if(b.st==='入金済')return ['use','入金済み'+(b.paidDate?' '+md(b.paidDate):'')];
+  if(billPart(b))return [b.due&&b.due<fmtD(new Date())?'late':'wait','一部入金・残り '+yen(billRest(b))];
   if(b.due&&b.due<fmtD(new Date()))return ['late','入金が遅れている'];
   return ['wait','請求済み'];
 }
+/* 一部入金：請求より少ない入金を入れて、残りを入金待ちに残した請求書（st は請求済のまま、paidAmt に入った額） */
+function billRest(b){ return Math.max(0,(+b.total||0)-(+b.paidAmt||0)); }
+function billPart(b){ return !!b&&b.st!=='入金済'&&(+b.paidAmt||0)>0; }
 const BST={non:'未請求',wait:'請求済み・入金待ち',late:'入金が遅れている',use:'入金済み'};
 const isTeamJob=c=>!!(c&&c.fromOrder);   /* ほかのチームから頼まれた案件：お金は月末の精算でやり取りする。顧客への請求には出さない */
 function billCases(){
@@ -6612,7 +6641,7 @@ function vBill(){
     if(bMode!=='month'){ list.forEach(c=>{ part[stOf(c)]+=inc(salesEx(c)); }); return {nm,list,bs:[],out:[],n:list.length,ex,total:inc(ex),st:['non',''],part}; }
     /* 月：出した請求書（同じ月に何枚あってもよい）と、まだどの請求書にも入っていない分（out）を足す */
     const bs=billsOf(nm,iMonth), rest=list.filter(c=>!bc[c.id]), out=rest.filter(c=>salesEx(c)>0), oex=out.reduce((a,c)=>a+salesEx(c),0);
-    bs.forEach(b=>{ part[billState(b)[0]]+=+b.total||0; }); part.non+=inc(oex);
+    bs.forEach(b=>{ if(billPart(b)){ part.use+=+b.paidAmt||0; part[billState(b)[0]]+=billRest(b); } else part[billState(b)[0]]+=+b.total||0; }); part.non+=inc(oex);
     const worst=['late','wait','use'].map(k=>bs.find(b=>billState(b)[0]===k)).find(Boolean);
     return {nm,list,bs,out,oex,n:bs.length?bs.reduce((a,b)=>a+(b.items||[]).length,0)+out.length:rest.length,ex:bs.reduce((a,b)=>a+(+b.subtotal||0),0)+oex,
       total:bs.reduce((a,b)=>a+(+b.total||0),0)+inc(oex),st:billState(worst),part}; })
@@ -6669,9 +6698,9 @@ function vBillPage(nm){
   return `<div class="cphead"><a class="cpback" id="bBack">← 請求</a><h2>${esc(nm)}　${mlab(m)}分</h2><span class="vst ${st[0]}" style="vertical-align:3px"><i></i>${st[1]}</span>
       <span style="float:right;display:flex;gap:6px;flex-wrap:wrap">${b?`<button class="btn small" data-bact="print" data-id="${b.id}">印刷・PDF</button>
         ${ed?(b.st==='入金済'?`<button class="btn small" data-bact="unpaid" data-id="${b.id}">入金を取り消す</button>`
-          :`<button class="btn small" data-bact="cancel" data-id="${b.id}" title="番号は欠番になる。直してから作り直す">請求書を取り消す</button><button class="btn small primary" data-bact="paid" data-id="${b.id}">入金済みにする</button>`):''}`
+          :`${billPart(b)?`<button class="btn small" data-bact="unpaid" data-id="${b.id}">入金を取り消す</button>`:`<button class="btn small" data-bact="cancel" data-id="${b.id}" title="番号は欠番になる。直してから作り直す">請求書を取り消す</button>`}<button class="btn small primary" data-bact="paid" data-id="${b.id}">${billPart(b)?'残りの入金を入れる':'入金済みにする'}</button>`):''}`
         :(ed?`<button class="btn small primary" data-bact="make" ${d.items.length?'':'disabled'}>${bs.length?'この分の請求書を作る（番号を付けて固定）':'請求書を作る（番号を付けて固定）'}</button>`:'')}</span>
-      <div class="cpsub">${isEom(t)?'月末締め':t.close+'日締め'}（${md(d.from)}〜${md(d.to)}）　／　入金予定日 ${md(d.due)}${b?`　／　請求書番号 ${esc(b.no)}　／　発行日 ${md(b.issued)}`:''}${b&&b.st==='入金済'?`　／　入金 ${md(b.paidDate)} ${yen(b.paidAmt)}${b.paidAmt!==b.total?`（差 ${yen(b.paidAmt-b.total)}）`:''}`:''}</div></div>
+      <div class="cpsub">${isEom(t)?'月末締め':t.close+'日締め'}（${md(d.from)}〜${md(d.to)}）　／　入金予定日 ${md(d.due)}${b?`　／　請求書番号 ${esc(b.no)}　／　発行日 ${md(b.issued)}`:''}${b&&b.st==='入金済'?`　／　入金 ${md(b.paidDate)} ${yen(b.paidAmt)}${b.paidAmt!==b.total?`（差 ${yen(b.paidAmt-b.total)}）`:''}`:''}${billPart(b)?`　／　入金 ${md(b.paidDate)} ${yen(b.paidAmt)}（残り ${yen(billRest(b))}）`:''}</div></div>
     <div class="cpbody">${tabs}
       ${!b&&d.zero?`<p class="note" style="color:var(--warn)">受注額が ¥0 の案件が ${d.zero}件ある。請求書には入らない（案件に受注額を入れると入る）。</p>`:''}
       ${b&&more?`<p class="note" style="color:var(--warn)">この月に、まだ請求書に入っていない案件が ${dr.items.length}件（税抜 ${yen(dr.subtotal)}）：${dr.items.map(i=>esc(i.prop)).join('、')}。上の「まだ請求書に入っていない分」を押すと、この分だけでもう1枚作れる。${b.st==='入金済'?'':'1枚にまとめ直すなら、この請求書を取り消して作り直す。'}</p>`:''}
@@ -6711,19 +6740,29 @@ function billPrint(b){
   w.document.close(); w.focus(); w.print();
 }
 /* 年間の表の入金：その月の入金済みの請求書の合計（2枚以上あれば足す） */
-const recvSum=b=>{ DB.recv[b.client+'|'+b.month]=billsOf(b.client,b.month).filter(x=>x.st==='入金済').reduce((a,x)=>a+(+x.paidAmt||0),0); };
+const recvSum=b=>{ DB.recv[b.client+'|'+b.month]=billsOf(b.client,b.month).filter(x=>x.st==='入金済'||billPart(x)).reduce((a,x)=>a+(+x.paidAmt||0),0); };
 function billPaidAsk(b){
-  const el=document.createElement('div'); el.className='ask';
-  el.innerHTML=`<div class="dlg" style="max-width:440px;width:94vw"><h4>入金済みにする</h4>
-    <p class="note" style="margin:0 0 10px">${esc(b.client)}　${mlab(b.month)}分　請求書 ${esc(b.no)}　${yen(b.total)}</p>
+  const el=document.createElement('div'); el.className='ask'; const had=billPart(b)?(+b.paidAmt||0):0, rest=(+b.total||0)-had;
+  el.innerHTML=`<div class="dlg" style="max-width:460px;width:94vw"><h4>${had?'残りの入金を入れる':'入金済みにする'}</h4>
+    <p class="note" style="margin:0 0 10px">${esc(b.client)}　${mlab(b.month)}分　請求書 ${esc(b.no)}　${yen(b.total)}${had?`<br>入金済み ${yen(had)}（${md(b.paidDate)}）　／　残り <b>${yen(rest)}</b>`:''}</p>
     <div class="fg cpform" style="grid-template-columns:1fr 1fr"><div><label class="fl">入金日</label><input type="date" id="bpDate" value="${fmtD(new Date())}"></div>
-      <div><label class="fl">入金額</label><input type="number" id="bpAmt" value="${b.total}" step="1"></div>
+      <div><label class="fl">${had?'今回の入金額':'入金額'}</label><input type="number" id="bpAmt" value="${rest}" step="1" min="1"></div>
+      <div class="full" id="bpGap" hidden style="border:1px solid var(--line);border-radius:8px;padding:8px 10px">
+        <div style="margin-bottom:6px">${had?'残り':'請求額'}より <b id="bpGapN" style="color:var(--warn)"></b> 少ない。どちらにしますか</div>
+        <label style="display:flex;align-items:flex-start;gap:8px;margin:6px 0;cursor:pointer;font-weight:400"><input type="radio" name="bpHow" style="width:auto;flex:none;margin:3px 0 0" value="part"> 一部入金にする（足りない分は入金待ちに残す）</label>
+        <label style="display:flex;align-items:flex-start;gap:8px;margin:6px 0;cursor:pointer;font-weight:400"><input type="radio" name="bpHow" style="width:auto;flex:none;margin:3px 0 0" value="done"> これで入金済みにする（差は振込手数料・値引きなど。メモに書く）</label></div>
       <div class="full"><label class="fl">メモ（振込手数料の差し引きなど）</label><input type="text" id="bpMemo" value="${esc(b.memo||'')}"></div></div>
-    <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes">入金済みにする</button></div></div>`;
+    <div class="askbtn" style="margin-top:12px"><button class="btn small" id="askNo">やめる</button><button class="btn small primary" id="askYes">${had?'入金を入れる':'入金済みにする'}</button></div></div>`;
+  const amt=()=>Math.round(+el.querySelector('#bpAmt').value||0);
+  const gap=()=>{ const g=rest-amt(), on=amt()>0&&g>0; el.querySelector('#bpGap').hidden=!on; el.querySelector('#bpGapN').textContent=yen(g);
+    const how=(el.querySelector('[name=bpHow]:checked')||{}).value; el.querySelector('#askYes').textContent=on&&how==='part'?'一部入金にする':(had?'入金を入れる':'入金済みにする'); };
+  el.addEventListener('input',gap); el.addEventListener('change',gap);
   el.addEventListener('click',e=>{ if(e.target.id==='askNo'){ el.remove(); return; } if(e.target.id!=='askYes')return;
-    const dt=el.querySelector('#bpDate').value, am=Math.round(+el.querySelector('#bpAmt').value||0); if(!dt||!am){ toast('入金日と入金額を入れてください'); return; }
-    b.st='入金済'; b.paidDate=dt; b.paidAmt=am; b.memo=el.querySelector('#bpMemo').value.trim(); recvSum(b);
-    el.remove(); save(); render(); toast(`${b.client} ${mlab(b.month)}分（${b.no}）を入金済みにした`); });
+    const dt=el.querySelector('#bpDate').value, am=amt(); if(!dt||am<=0){ toast('入金日と入金額を入れてください'); return; }
+    const short=rest-am>0, how=(el.querySelector('[name=bpHow]:checked')||{}).value;
+    if(short&&!how){ toast('入金額が少ない。「一部入金にする」か「これで入金済みにする」を選んでください'); return; }
+    b.paidDate=dt; b.paidAmt=had+am; b.memo=el.querySelector('#bpMemo').value.trim(); b.st=short&&how==='part'?'請求済':'入金済'; recvSum(b);
+    el.remove(); save(); render(); toast(b.st==='入金済'?`${b.client} ${mlab(b.month)}分（${b.no}）を入金済みにした`:`${b.client} ${mlab(b.month)}分（${b.no}）に一部入金 ${yen(am)} を入れた。残り ${yen(billRest(b))} は入金待ち`); });
   document.body.appendChild(el);
 }
 function billCoAsk(){
@@ -6747,7 +6786,7 @@ function billAct(act,id,nm){
   if(act==='print'){ billPrint(b); return; }
   if(act==='paid'){ billPaidAsk(b); return; }
   if(act==='unpaid'){ if(!confirm(`${b.client} ${mlab(b.month)}分の入金を取り消す？`))return; b.st='請求済'; b.paidDate=''; b.paidAmt=0; recvSum(b); save(); render(); return; }
-  if(act==='cancel'){ if(b.st==='入金済'){ toast('入金済みの請求書は取り消せない。先に入金を取り消す'); return; }
+  if(act==='cancel'){ if(b.st==='入金済'||billPart(b)){ toast('入金の入っている請求書は取り消せない。先に入金を取り消す'); return; }
     if(!confirm(`請求書 ${b.no} を取り消す？\n番号は欠番になる。もう相手に送っているなら、取り消したことを伝えてください。`))return;
     b.st='取消'; save(); render(); toast(`請求書 ${b.no} を取り消した。直してから作り直せる`); return; }
 }

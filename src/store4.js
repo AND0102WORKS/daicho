@@ -247,8 +247,23 @@ function senRefresh(){ M.senzoku.length=0; const team=ORG!=='hq'&&!orgAll(), a=D
   a.forEach(v=>M.senzoku.push(v.name)); }
 function save(){ if(typeof syncOrdersFromProcs==='function'){ try{ syncOrdersFromProcs(); }catch(e){} } dbSaveSoon(); }
 function dbSaveSoon(){ dbDirty=true; clearTimeout(dbSaveTimer); dbSaveTimer=setTimeout(dbSaveNow,400); }
+/* 保存できなかったとき：消えない帯を出し、間をあけて自動で送り直す。回線が戻ったらすぐ送り直す（知らせが6秒で消え、読み直すと打った内容が消えていた） */
+let saveFailN=0, saveRetryT=null, savePerm=false;
+function saveBar(){ let el=document.getElementById('saveBar');
+  if(!dbDirty||!saveFailN){ if(el)el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='saveBar'; el.setAttribute('role','alert'); document.body.appendChild(el);
+    el.addEventListener('click',e=>{ if(e.target.closest('button')){ clearTimeout(saveRetryT); dbSaveNow(); } }); }
+  const off=typeof navigator!=='undefined'&&navigator.onLine===false;
+  el.innerHTML='<b>まだ保存できていません</b><span>'+(savePerm?'ログインが切れている可能性があります。再読み込みすると、いま直した内容は消えます'
+    :(off?'回線が切れています。':'')+'つながると自動で保存します。このページを閉じたり、再読み込みしたりしないでください')+'</span><button class="btn small" type="button">いま保存する</button>'; }
+/* 閲覧だけの人：保存しない。手元の変更は、データベースの中身に戻す */
+let roBusy=false;
+async function roRevert(){ dbDirty=false; clearTimeout(dbSaveTimer); if(roBusy)return; roBusy=true;
+  try{ await dbLoad(); }catch(e){} finally{ roBusy=false; }
+  toast('「閲覧だけ」の権限なので、変更は保存されません（元に戻しました）。直すときは、管理者に役割を変えてもらってください'); render(); }
 async function dbSaveNow(){
   if(!sb||!dbDirty)return; if(dbBusy){dbSaveSoon();return;}
+  if(ME&&ME.role==='viewer'){ return roRevert(); }
   if(orgAll()){ dbDirty=false; toast('「全チーム」は見るだけです。直すときは、左上でチームを選んでください（いまの変更は保存していません）'); return; }
   dbBusy=true; dbDirty=false;
   try{
@@ -298,15 +313,20 @@ async function dbSaveNow(){
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
     if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ibx=cur.ibx; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
     dbState='保存した '+new Date().toTimeString().slice(0,5); moneySoon();
+    if(saveFailN){ saveFailN=0; savePerm=false; clearTimeout(saveRetryT); toast('保存できました'); }
   }catch(e){
     dbDirty=true; dbState='保存できていない：'+String((e&&e.message)||e); alog('save ERR',(e&&e.message)||e);
     const em=String((e&&e.message)||e);
-    toast(/JWT|permission denied|not authenticated|401/i.test(em)?'保存できなかった。ログインが切れている可能性があります。ページを再読み込みしてログインし直してください（'+em+'）'
-      :'保存に失敗した（'+em+'）。もう一度操作するか、再読み込みしてください');
+    savePerm=/JWT|permission denied|not authenticated|401|row-level security/i.test(em); saveFailN++;
+    if(saveFailN===1)toast(savePerm?'保存できなかった。ログインが切れている可能性があります。ページを再読み込みしてログインし直してください（'+em+'）'
+      :'保存に失敗した（'+em+'）。つながると自動で保存します');
+    clearTimeout(saveRetryT); saveRetryT=setTimeout(dbSaveNow,savePerm?60000:Math.min(60000,3000*Math.pow(2,saveFailN-1)));
   }finally{ dbBusy=false; }
+  saveBar();
   const el=document.getElementById('dbState'); if(el)el.textContent=dbState;
 }
-window.addEventListener('beforeunload',()=>{ if(dbDirty){ clearTimeout(dbSaveTimer); dbSaveNow(); } });
+window.addEventListener('beforeunload',e=>{ if(dbDirty){ clearTimeout(dbSaveTimer); dbSaveNow(); }
+  if(dbDirty&&saveFailN){ e.preventDefault(); e.returnValue=''; } });   /* 保存できていない間は、閉じる・読み直す前にブラウザが確かめる */
 
 /* ---- 他の人の変更を受け取る ---- */
 let rtChan=null;
@@ -405,7 +425,8 @@ async function dbResync(why){
 }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ hiddenAt=Date.now(); return; }
   if(hiddenAt&&Date.now()-hiddenAt>60000)dbResync('画面に戻った'); hiddenAt=0; });
-window.addEventListener('online',()=>dbResync('回線が戻った'));
+window.addEventListener('online',()=>{ if(dbDirty&&saveFailN){ clearTimeout(saveRetryT); dbSaveNow(); } dbResync('回線が戻った'); });
+window.addEventListener('offline',()=>saveBar());
 setInterval(()=>{ if(!document.hidden)dbResync('定期'); },600000);
 let idleTimer=null;
 function renderIdle(){

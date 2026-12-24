@@ -53,7 +53,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const co=await one("select value from settings where key='co'");
   ok('自社の情報が保存され、請求書に載る', co&&co.value.inv==='T0000000000000'&&(await T('.billdoc')).includes('T0000000000000')&&(await T('.billdoc')).includes('見本銀行'), co);
   // 入金
-  await p.click('[data-bact="paid"]'); await w(); await p.fill('#bpDate','2026-12-28'); await p.fill('#bpAmt','155210'); await p.fill('#bpMemo','振込手数料 440'); await p.click('#askYes'); await saved();
+  await p.click('[data-bact="paid"]'); await w(); await p.fill('#bpDate','2026-12-28'); await p.fill('#bpAmt','155210'); await p.fill('#bpMemo','振込手数料 440'); await p.check('[name=bpHow][value=done]'); await p.click('#askYes'); await saved();
   bl=await one("select st,paid_date::text d,paid_amt,memo from bills"); const rc=await one("select amount from receipts where client='日本財託' and month='2026-11'");
   ok('入金済み：入金日・金額・メモが残り、年間の表の入金にも入る', bl.st==='入金済'&&bl.d==='2026-12-28'&&bl.paid_amt===155210&&bl.memo==='振込手数料 440'&&rc&&+rc.amount===155210, {bl,rc});
   ok('入金済みの請求書には「取り消す」が出ない（先に入金を取り消す）', !(await p.$('[data-bact="cancel"]'))&&!!(await p.$('[data-bact="unpaid"]')));
