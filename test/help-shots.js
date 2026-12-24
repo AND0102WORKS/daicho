@@ -60,8 +60,6 @@ const OUT=path.join(__dirname,'..','docs','help'), VT='tokhelp0000000000000001';
   await shot('1-4-tsukuru','.ncdlg .askbtn',[['#askYes','']],{pad:40});
   await p.click('#askYes'); await w(1500);
   const nid=await p.evaluate(()=>DB.cases.find(x=>x.prop==='みほんメゾン 103').id);
-  await shot('1-5-ichiran',{x:200,y:240,width:720,height:330},[[`[data-cpage="${nid}"]`,'']]);
-  await p.click(`[data-cpage="${nid}"]`); await w(800);
   await shot('1-6-anken',MAIN(0,560),[['.cptodo','']]);
 
   // ---- 2 見積
