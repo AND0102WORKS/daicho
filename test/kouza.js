@@ -43,7 +43,7 @@ const VT='c0ffee11c0ffee22c0ffee33';
   ok('業者ページ：3件にチェック。ボタンに「3件で請求書を作る（2枚）」', (await VTx('#bctaGo')).includes('3件で請求書を作る（2枚）'), await VTx('#bctaGo'));
   ok('下の帯の税は、請求書ごとに計算して足す（33,000＋39,111＝72,111）', (await VTx('#bctaT')).includes('72,111'), await VTx('#bctaT'));
   await v.click('#bctaGo'); await v.waitForTimeout(500);
-  t=await VTx('#prem'); ok('確かめの窓：「請求書は2枚に分かれます」と、口座ごとの件数', t.includes('2枚')&&t.includes('本部の口座 1件')&&t.includes('FC用の口座 2件')&&t.includes('押すのは1回だけ'), t.slice(0,200));
+  t=await VTx('#prem'); ok('確かめの窓：「請求書は2枚に分かれます」と件数（口座の名前は業者には出さない）', t.includes('2枚')&&t.includes('2件・1件')&&!t.includes('FC用の口座')&&t.includes('押すのは1回だけ'), t.slice(0,200));
   ok('確かめの窓に、請求書が2枚並ぶ', (await v.$$eval('#preBody .predoc',a=>a.length))===2);
   await v.screenshot({path:__dirname+'/kouza2.png'});
   await v.click('#preGo'); await v.waitForTimeout(2200);
@@ -51,7 +51,7 @@ const VT='c0ffee11c0ffee22c0ffee33';
   ok('請求書が2枚できる：FC用の口座＝35,555＋税3,556、本部の口座＝30,000＋税3,000', r.length===2&&r[0].acct==='FC用の口座'&&r[0].subtotal===35555&&r[0].tax===3556&&r[0].total===39111&&r[0].n===2&&r[1].acct==='本部の口座'&&r[1].total===33000&&r[1].n===1&&r.every(x=>x.kind==='請求書'&&x.month==='2026-11'), r);
   r=await q("select r.id, i.acct from reports r join invoices i on i.id=r.invoice_id where r.who='みほん内装' order by r.id");
   ok('物件は、それぞれの口座の請求書に載る（A→本部、B・C→FC用）', r.map(x=>x.acct).join()==='本部の口座,FC用の口座,FC用の口座', r);
-  ok('出したあと「2枚に分けて出しました」と知らせ、履歴に2枚とも出る', alerts.some(a=>a.includes('2枚に分けて'))&&(await v.$$eval('.binv',a=>a.length))===2&&(await VTx('#blist')).includes('〔FC用の口座〕'), alerts);
+  ok('出したあと「2枚に分けて出しました」と知らせ、履歴に2枚とも出る', alerts.some(a=>a.includes('2枚に分けて'))&&(await v.$$eval('.binv',a=>a.length))===2&&(await VTx('#blist')).match(/No\. \d{4}-0[12]/g).length===2&&!(await VTx('#blist')).includes('FC用の口座'), alerts);
   await v.screenshot({path:__dirname+'/kouza3.png'});
 
   // 3) 台帳：支払の画面に払う口座とチーム別の内訳。振込の一覧は口座ごと

@@ -78,9 +78,9 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.click('[data-invunpaid="IV1"]'); await saved(); r=await one("select st,paid_date from invoices where id='IV1'"); ok('支払済みを取り消すと、支払予定に戻る', r.st==='発行'&&!r.paid_date, r);
   await p.click('[data-invdoc="IV1"]'); await w(); ok('請求書の窓に「取り消す」がある', (await T('#invCancel')).includes('この請求書を取り消す')); await shot('n9-seikyusho-torikeshi','.dlg');
   dlg=[]; await p.click('#invCancel'); await saved(); r=await one("select invoice_id,st from reports where id='RP1'");
-  ok('取り消すと、請求書が消えて、完了報告は「承認済み・まだ請求していない」に戻る', !(await one("select 1 x from invoices where id='IV1'"))&&r.invoice_id===''&&r.st==='承認'&&dlg.some(x=>x.includes('業者には自動では知らせません')), {r,dlg});
-  ok('消した請求書の中身は、変更の記録に残る', !!(await one("select 1 x from audit where tbl='invoices' and op='DELETE' and row_id='IV1'")));
-  const tk=(await one("select token from vendors where name='長沼俊介'")).token; r=(await one("select my_billing($1) j",[tk])).j; ok('業者ページ：請求書が消えて、もう一度請求できる', r.invoices.length===0&&r.items.some(x=>x.id==='RP1'&&x.st==='承認'), r);
+  ok('取り消すと、請求書に「取り消し」の印が付き（消えない）、完了報告は「承認済み・まだ請求していない」に戻る', (await one("select st from invoices where id='IV1'")).st==='取り消し'&&r.invoice_id===''&&r.st==='承認'&&dlg.some(x=>x.includes('業者には自動では知らせません')), {r,dlg});
+  ok('取り消しは、変更の記録にも残る', !!(await one("select 1 x from audit where tbl='invoices' and op='UPDATE' and row_id='IV1'")));
+  const tk=(await one("select token from vendors where name='長沼俊介'")).token; r=(await one("select my_billing($1) j",[tk])).j; ok('業者ページ：請求書は「取り消し」になり、もう一度請求できる', r.invoices.length===0&&r.cancelled.length===1&&r.items.some(x=>x.id==='RP1'&&x.st==='承認'), r);
   ok('支払の一覧は「支払明細書がまだ」に戻る', (await T('tr[data-pwho="長沼俊介"]')).includes('支払明細書がまだ'));
   // だれが取り消せるか
   await q("insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000bb','b@example.com') on conflict do nothing"); await q("insert into profiles(id,email,name,org,role) values ('00000000-0000-0000-0000-0000000000bb','b@example.com','B太郎','fc_b','staff') on conflict (id) do update set org='fc_b',role='staff'");

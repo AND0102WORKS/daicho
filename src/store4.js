@@ -40,12 +40,12 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 const TABLES={
   cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles','st_why','done_check','work_start','from_order','from_org'],
           map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind',doneChk:'done_check',workStart:'work_start',fromOrder:'from_order',fromOrg:'from_org'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date','work_start'], bools:['live','plan_manual']},
-  procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at'],
-          map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
+  procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at','ask_prev'],
+          map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at',askPrev:'ask_prev'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
   lines: {cols:['id','org','case_id','no','name','spec','qty','unit','sell','price','kind','who','memo','cut','src','order_id','cost_qty','cost_unit','budget'],
           map:{case:'case_id',order:'order_id',cqty:'cost_qty',cunit:'cost_unit'}, dates:[], bools:['cut']},
-  orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token','to_org'],
-          map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id',toOrg:'to_org'}, dates:['start_date','end_date','due','sent'], bools:['taxable']},
+  orders:{cols:['id','org','no','case_id','who','kind','start_date','end_date','due','naiyo','memo','st','sent','proc_id','taxable','token','to_org','cancel_info','talk_done_at'],
+          map:{case:'case_id',start:'start_date',end:'end_date',proc:'proc_id',toOrg:'to_org',cancelInfo:'cancel_info',talkDone:'talk_done_at'}, dates:['start_date','end_date','due','sent'], bools:['taxable'], ts:['talk_done_at']},
   /* seen_at・first_seen_at（業者が業者ページを開いた日時）は DB が入れる。画面は読むだけ */
   vendors:{cols:['id','org','name','full_name','type','def_kind','inv','close_day','site','phone','email','taxable','kinds','active','src','contact','addr','invited_at','pay_m','pay_d','sched','bill_whole','pay_by','teams','sched_org'],
           map:{full:'full_name',defKind:'def_kind',close:'close_day',invitedAt:'invited_at',payM:'pay_m',payD:'pay_d',billWhole:'bill_whole',payBy:'pay_by',schedOrg:'sched_org'}, dates:[], bools:['active','taxable','sched','bill_whole'], ts:['invited_at']},
@@ -97,6 +97,7 @@ function recToRow(t,rec){
     else if(c==='troubles') v=Array.isArray(v)?v:[];
     else if(c==='done_check') v=(v&&typeof v==='object'&&!Array.isArray(v))?v:{};   /* 完工の窓のチェック {k:{項目id:日付},note:申し送り}。空は {} */   /* 事故・苦情の記録。空は [] */
     else if(c==='budget') v=(v===''||v==null)?null:Math.round(+v||0);   /* 実行予算の単価。空＝実際原価と同じ */
+    else if(c==='cancel_info'||c==='ask_prev') v=(v&&typeof v==='object')?v:null;   /* 取り消したときの控え・打診し直す前の日程（jsonb）。空は null */
     else if(c==='read_rule') v=(v&&typeof v==='object')?v:null;   /* 発注書の読み方（jsonb）。空は null */
     else if(c==='pay_m'||c==='pay_d') v=(v===''||v==null)?null:Math.round(+v||0);   /* 支払日（何か月後の何日）。空＝サイトから決める */   /* 空＝販売の数量と同じ */
     else if(v===null) v='';
@@ -111,7 +112,20 @@ const orderLink=o=>o&&o.token?siteBase()+'order.html?t='+o.token:'';
 function copyText(t,msg){ navigator.clipboard.writeText(t).then(()=>toast(msg||'コピーした')).catch(()=>prompt('コピーできなかった。手で選んでコピー：',t)); }
 let recLast={};   /* 'table:id' → sig。変わった行を見つけるため */
 const COLS={cases:1,procs:1,lines:1,orders:1,vendors:1,clients:1,prices:1,reports:1,invoices:1,bills:1,afters:1,mats:1};
-function rememberAll(){ recLast={}; Object.keys(COLS).forEach(t=>(DB[t]||[]).forEach(r=>{ if(r.id)recLast[t+':'+r.id]=sig(r); })); kvSaved=kvFlat(); }
+/* ---- 取り消した発注・請求書は、消さずに印（状態＝取り消し）で残す ----
+   DB.orders・DB.invoices には生きている分だけを置き、取り消した分は DB.ordX・DB.invX に分けて持つ（合計・一覧・完工の判定などに混ざらないように）。
+   保存・受け取りでは、2つを合わせて1つの表として扱う */
+const XBOX={orders:'ordX',invoices:'invX'}, XST='取り消し';
+const boxOf=(t,r)=>XBOX[t]&&r&&r.st===XST?XBOX[t]:t;
+const allRecs=t=>(DB[t]||[]).concat(XBOX[t]?(DB[XBOX[t]]||[]):[]);
+const recFind=(t,id)=>allRecs(t).find(r=>r.id===id);
+function recDrop(t,id){ [t,XBOX[t]].forEach(b=>{ const a=b&&DB[b]; if(!a)return; const i=a.findIndex(r=>r.id===id); if(i>=0)a.splice(i,1); }); }
+/* 状態に合わせて、入れる場所を直す（生きている分 ⇄ 取り消した分） */
+function recPlace(t,rec){ const b=boxOf(t,rec), a=DB[b]||(DB[b]=[]); if(a.indexOf(rec)>=0)return; recDrop(t,rec.id); if(t==='cases')a.unshift(rec); else a.push(rec); }
+/* DB が入れる項目（画面は書かない）。いつも DB の値を受け取る */
+const DBONLY=['vendor_id','client_id','seen_at','first_seen_at','token'], DBONLY2=['cancelled_at','cancelled_by','cancel_ack_at','talk','ask_note','ask_days'];
+const dbSame=(a,b)=>a===b||(!!a&&!!b&&typeof a==='object'&&JSON.stringify(a)===JSON.stringify(b));
+function rememberAll(){ recLast={}; Object.keys(COLS).forEach(t=>allRecs(t).forEach(r=>{ if(r.id)recLast[t+':'+r.id]=sig(r); })); kvSaved=kvFlat(); }
 /* 入金・支払済・休み・計上基準・見送り：最後に保存した値（キーごと）。
    全件をまとめて書くと、古い画面の人が他の人の入力を古い値で上書きしてしまうので、変わったキーだけ書く */
 let kvSaved={recv:{},paid:{},off:{},skip:{},basis:'完工',pl:'null',co:'null',sts:'null',kinds:'null',reps:'null',ctypes:'null',vtypes:'null',afsts:'null',dchk:'null'};
@@ -178,6 +192,7 @@ async function dbLoad(){
       prices:prices.map(r=>rowToRec('prices',r)),
       reports:reports.map(r=>rowToRec('reports',r)),invoices:invoices.map(r=>rowToRec('invoices',r)),bills:bills.map(r=>rowToRec('bills',r)),afters:afters.map(r=>rowToRec('afters',r)),mats:mats.map(r=>rowToRec('mats',r)),
       recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0};
+  Object.keys(XBOX).forEach(t=>{ DB[XBOX[t]]=DB[t].filter(r=>r.st===XST); DB[t]=DB[t].filter(r=>r.st!==XST); });   /* 取り消した分を分ける */
   DB.pushN={}; pushRows.forEach(r=>{ DB.pushN[r.vendor_id]=(DB.pushN[r.vendor_id]||0)+1; }); DB.nlog=nlog;
   DB.bank={}; bankRows.forEach(r=>{ if(r.bank)DB.bank[r.vendor_id]=r.bank; });
   recv.forEach(r=>{ if(+r.amount)DB.recv[r.client+'|'+r.month]=r.amount; });      /* 0 は「消した」の意味 */
@@ -219,7 +234,7 @@ function migrate(){
     if(c.st==='新規案件')c.st='受付'; });   /* v4 の状態一覧に「新規案件」は無い */
 }
 function reset(){ toast('v4 では「元データに戻す」は無い（データベースが正）'); }
-function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],afters:[],mats:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
+function load(){ DB={cases:[],procs:[],lines:[],orders:[],vendors:[],clients:[],prices:[],reports:[],invoices:[],bills:[],afters:[],mats:[],ordX:[],invX:[],recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0}; }
 
 /* ---- 保存：変わった行だけ ---- */
 /* 予定を管理するチーム：1人の職人に1つだけ（空＝だれも管理していない。印だけでチームが空なら本部） */
@@ -242,7 +257,7 @@ async function dbSaveNow(){
        案件を消すと DB 側で工程・明細・発注も一緒に消え、その通知が自分の delete より先に届くことがある） */
     const plan={};
     for(const t of Object.keys(COLS)){
-      const arr=DB[t]||[], seen=new Set(), ups=[], dels=[], after=[];
+      const arr=allRecs(t), seen=new Set(), ups=[], dels=[], after=[];
       arr.forEach(r=>{ if(!r.id)return; seen.add(r.id); const k=t+':'+r.id, sg=sig(r); if(recLast[k]!==sg){ const row=recToRow(t,r); ups.push(row); after.push([k,sg]); sentRows[k]=row; } });
       Object.keys(recLast).forEach(k=>{ if(k.indexOf(t+':')!==0)return; const id=k.slice(t.length+1); if(!seen.has(id)){ dels.push(id); ownDel[k]=Date.now(); } });
       /* 業者を書けるのは本部の管理者だけ（DB の決まり）。ほかの人の画面からは送らない（1つ断られると、あとの表の保存まで止まるため） */
@@ -304,38 +319,38 @@ let remoteLog=[], remoteSeq=0;
 function logRemote(e){ if(!undoStack.length){ remoteLog.length=0; return; } e.seq=++remoteSeq; remoteLog.push(e); if(remoteLog.length>3000)remoteLog.splice(0,remoteLog.length-3000); }
 function remoteCanReplay(seq){ return !remoteLog.length || remoteLog[0].seq<=(seq||0)+1; }
 function remoteReplay(seq){
-  remoteLog.forEach(e=>{ if(e.seq<=(seq||0))return; const arr=DB[e.t]; if(!arr)return;
-    const id=e.del||e.rec.id, i=arr.findIndex(r=>r.id===id);
-    if(e.del){ if(i>=0)arr.splice(i,1); return; }
-    const rec=JSON.parse(JSON.stringify(e.rec));
-    if(i>=0)arr[i]=rec; else if(e.t==='cases')arr.unshift(rec); else arr.push(rec); });
+  remoteLog.forEach(e=>{ if(e.seq<=(seq||0))return; if(!DB[e.t])return;
+    const id=e.del||e.rec.id;
+    if(e.del){ recDrop(e.t,id); return; }
+    if(e.ack&&(DB[e.t]||[]).some(r=>r.id===id))return;   /* 取り消しを元に戻したときは、そのあとの「確認しました」で取り消しに戻さない */
+    const rec=JSON.parse(JSON.stringify(e.rec)), arr=DB[boxOf(e.t,rec)]||[], i=arr.findIndex(r=>r.id===id);
+    if(i>=0)arr[i]=rec; else recPlace(e.t,rec); });
 }
 function dbSubscribe(){
   if(!sb||rtChan)return;
   rtChan=sb.channel('ledger');
   Object.keys(COLS).forEach(t=>{
     rtChan.on('postgres_changes',{event:'*',schema:'public',table:t},payload=>{
-      const arr=DB[t]||[];
       if(t==='cases'||t==='procs'||t==='mats'||t==='orders')moneySoon();   /* 金額に関わる行が変わったら、DB の計算を読み直す */
       if(payload.eventType==='DELETE'){ const id=payload.old&&payload.old.id; if(!id)return; const dk=t+':'+id;
         const mine=ownDel[dk]&&Date.now()-ownDel[dk]<60000; delete ownDel[dk];
-        const i=arr.findIndex(r=>r.id===id);
-        if(mine&&i<0)return;                           /* 自分が消した行の反射 */
+        const had=!!recFind(t,id);
+        if(mine&&!had)return;                          /* 自分が消した行の反射 */
         logRemote({t,del:id});
-        if(i>=0){arr.splice(i,1); delete recLast[dk]; renderIdle();} return; }
+        if(had){recDrop(t,id); delete recLast[dk]; renderIdle();} return; }
       if(!orgOk(t,payload.new))return;   /* ほかのチームの行 */
       const rec=rowToRec(t,payload.new); const k=t+':'+rec.id, sg=sig(rec);
       if(recLast[k]===sg)return;                       /* 自分の書き込みの反射 */
-      const i=arr.findIndex(r=>r.id===rec.id);
-      if(i>=0&&isOwnEcho(t,k,rec)){                    /* 自分の書き込みの反射（DB が足した項目だけ受け取る。token など） */
-        const l=arr[i]; let added=false; Object.keys(rec).forEach(x=>{ if(l[x]===undefined){ l[x]=rec[x]; added=true; } });
-        ['vendor_id','client_id','seen_at','first_seen_at','token'].forEach(x=>{ if(rec[x]!==undefined&&l[x]!==rec[x])l[x]=rec[x]; });   /* 番号は DB が名前から埋める。画面は書かないので、いつも DB の値を受け取る */
-        ['st_at','st_by','st_why'].forEach(x=>{ if(rec[x]!==undefined&&l[x]!==rec[x]){ l[x]=rec[x]; added=true; } });   /* ステータスを最後に変えた人・日時は、データベースが入れる */
+      const l=recFind(t,rec.id);
+      if(l&&isOwnEcho(t,k,rec)){                    /* 自分の書き込みの反射（DB が足した項目だけ受け取る。token など） */
+        let added=false; Object.keys(rec).forEach(x=>{ if(l[x]===undefined){ l[x]=rec[x]; added=true; } });
+        DBONLY.forEach(x=>{ if(rec[x]!==undefined&&l[x]!==rec[x])l[x]=rec[x]; });   /* 番号は DB が名前から埋める。画面は書かないので、いつも DB の値を受け取る */
+        ['st_at','st_by','st_why',...DBONLY2].forEach(x=>{ if(rec[x]!==undefined&&!dbSame(l[x],rec[x])){ l[x]=rec[x]; added=true; } });   /* ステータスを最後に変えた人・日時は、データベースが入れる */
         delete sentRows[k]; if(recLast[k]!==undefined)recLast[k]=sig(l); if(added)renderIdle(); return; }
-      logRemote({t,rec:JSON.parse(JSON.stringify(rec))});
-      if(i>=0){ const l=arr[i]; Object.keys(l).forEach(x=>delete l[x]); Object.assign(l,rec); } else { if(t==='cases')arr.unshift(rec); else arr.push(rec); }
+      logRemote({t,rec:JSON.parse(JSON.stringify(rec)),ack:!!(l&&l.st===XST&&rec.st===XST)});   /* ack＝もう取り消してあった発注への動き（業者の「確認しました」など） */
+      if(l){ Object.keys(l).forEach(x=>delete l[x]); Object.assign(l,rec); recPlace(t,l); } else recPlace(t,rec);
       recLast[k]=sg;
-      if(t==='orders'&&typeof onOrderRemote==='function'){ try{ onOrderRemote(arr.find(r=>r.id===rec.id)); }catch(e){ alog('onOrderRemote',e&&e.message); } }
+      if(t==='orders'&&typeof onOrderRemote==='function'){ try{ const x=DB.orders.find(r=>r.id===rec.id); if(x)onOrderRemote(x); }catch(e){ alog('onOrderRemote',e&&e.message); } }
       renderIdle();
     });
   });
@@ -357,22 +372,21 @@ async function dbResync(why){
     try{ const pr=await fetchAll('vendor_push','vendor_id'); DB.pushN={}; pr.forEach(r=>{ DB.pushN[r.vendor_id]=(DB.pushN[r.vendor_id]||0)+1; }); }catch(e){}
     const same=(t,a,b)=>JSON.stringify(recToRow(t,a))===JSON.stringify(recToRow(t,b));
     let n=0;
-    ts.forEach((t,ix)=>{ const rows=got[ix]; if(!rows)return; const arr=DB[t]||(DB[t]=[]), seen=new Set();
+    ts.forEach((t,ix)=>{ const rows=got[ix]; if(!rows)return; if(!DB[t])DB[t]=[]; const seen=new Set();
       rows.forEach(row=>{ const rec=rowToRec(t,row), k=t+':'+rec.id; seen.add(rec.id);
-        const i=arr.findIndex(r=>r.id===rec.id);
-        if(i<0){ if(recLast[k]!==undefined)return;                       /* 手元で消して、まだ保存していない */
-          logRemote({t,rec:JSON.parse(JSON.stringify(rec))}); if(t==='cases')arr.unshift(rec); else arr.push(rec); recLast[k]=sig(rec); n++; return; }
-        const l=arr[i];
+        const l=recFind(t,rec.id);
+        if(!l){ if(recLast[k]!==undefined)return;                       /* 手元で消して、まだ保存していない */
+          logRemote({t,rec:JSON.parse(JSON.stringify(rec))}); recPlace(t,rec); recLast[k]=sig(rec); n++; return; }
         if(recLast[k]===undefined||sig(l)!==recLast[k])return;           /* 手元で作った・直した行で、まだ保存していない */
         if(same(t,l,rec)){   /* 画面が書かない項目（DB が入れる番号・業者ページを開いた日時・リンク）だけ変わっていることがある */
-          let ch=false; ['vendor_id','client_id','seen_at','first_seen_at','token'].forEach(x=>{ if(rec[x]!==undefined&&l[x]!==rec[x]){ l[x]=rec[x]; ch=true; } });
+          let ch=false; DBONLY.concat(DBONLY2).forEach(x=>{ if(rec[x]!==undefined&&!dbSame(l[x],rec[x])){ l[x]=rec[x]; ch=true; } });
           if(ch){ recLast[k]=sig(l); n++; } return; }
-        logRemote({t,rec:JSON.parse(JSON.stringify(rec))});
-        Object.keys(l).forEach(x=>delete l[x]); Object.assign(l,rec); recLast[k]=sig(l); n++;
-        if(t==='orders'&&typeof onOrderRemote==='function'){ try{ onOrderRemote(l); }catch(e){} } });
-      for(let i=arr.length-1;i>=0;i--){ const r=arr[i], k=t+':'+r.id;     /* 向こうで消えた行 */
-        if(!r.id||seen.has(r.id)||recLast[k]===undefined||sig(r)!==recLast[k])continue;
-        logRemote({t,del:r.id}); arr.splice(i,1); delete recLast[k]; n++; } });
+        logRemote({t,rec:JSON.parse(JSON.stringify(rec)),ack:l.st===XST&&rec.st===XST});
+        Object.keys(l).forEach(x=>delete l[x]); Object.assign(l,rec); recPlace(t,l); recLast[k]=sig(l); n++;
+        if(t==='orders'&&l.st!==XST&&typeof onOrderRemote==='function'){ try{ onOrderRemote(l); }catch(e){} } });
+      allRecs(t).forEach(r=>{ const k=t+':'+r.id;     /* 向こうで消えた行 */
+        if(!r.id||seen.has(r.id)||recLast[k]===undefined||sig(r)!==recLast[k])return;
+        logRemote({t,del:r.id}); recDrop(t,r.id); delete recLast[k]; n++; }); });
     /* 休み：業者ページから出た予定・希望を取り込む（手元で直して、まだ保存していない月は触らない） */
     try{ const rows=await fetchAll('days_off'), cur=kvFlat().off, was=JSON.stringify(DB.offx||{}); DB.offx={};
       rows.forEach(r=>{ offxSet(r); const k=r.who+'|'+r.month, rv=(r.days||[]).map(Number).join(',');
