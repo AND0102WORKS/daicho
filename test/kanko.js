@@ -21,7 +21,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('鍵交換「有」の案件には「鍵交換をした」が出る・設備保証の項目は出ない', dt.includes('鍵交換をした')&&!dt.includes('設備保証の書類'));
   ok('チェックが残っていると知らせる（6項目中5つ出る）', dt.includes('チェックしていない項目が 5つある'), dt);
   const plan=await p.evaluate(()=>DB.cases.find(x=>x.id==='CK1').plan);
-  ok('完了日は最初に完工予定日・請求月はその月', (await p.inputValue('#dkDone'))===plan&&(await p.inputValue('#dkBill'))===plan.slice(0,7));
+  ok('完了日は、業者が報告した完了日が最初に入る（まだ来ていない完工予定日は入れない）・請求月はその月', plan>await p.evaluate(()=>fmtD(new Date()))&&(await p.inputValue('#dkDone'))===await p.evaluate(()=>fmtD(new Date()))&&(await p.inputValue('#dkBill'))===(await p.inputValue('#dkDone')).slice(0,7)&&(await T('#dkDoneN')).includes('業者が報告した完了日'));
   await p.check('[data-dkc="keyx"]'); await p.check('[data-dkc="report"]'); await p.fill('#dkAddAmt','3000'); await p.fill('#dkNote','扉の傷は報告済み'); await w();
   ok('チェックすると残りの数が減る', (await T('#dkLeft')).includes('3つ'));
   await p.click('#dkGo'); await saved();

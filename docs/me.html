@@ -307,7 +307,7 @@ body.ctaon main{padding-bottom:170px}
   <button type="button" data-m="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>使い方<span class="dot" id="nbHelp" hidden></span></button>
 </nav>
 <div class="modal" id="rm" hidden><div class="msheet">
-  <h3>完了報告</h3><div class="meta" id="rProp"></div>
+  <h3>完了報告</h3><div class="meta" id="rProp"></div><div id="rBack"></div>
   <label>完了日<input type="date" id="rDone"></label>
   <label>コメント（任意）<textarea id="rNote" rows="3" placeholder="作業の内容、気づいたことなど"></textarea></label>
   <div class="rphoto" id="rPhotoNote"></div>
@@ -410,7 +410,9 @@ let MEM=[];
 const tabOf=k=>CTABS.find(t=>t[2].indexOf(k)>=0)[0];
 /* 発注元：会社の名前と、発注書ごとのチームの名前（チームが2つ以上ある会社だけ）。読めなければ今までどおり */
 let ISS=null;
-async function loadIss(){ try{ const r=await sb.rpc('my_issuer',{p_token:token}); ISS=r&&r.data&&typeof r.data==='object'?r.data:{}; }catch(e){ ISS={}; } }
+let PAYHOL='';   /* 支払予定日が土日のとき：prev＝前の平日・next＝次の平日・空＝そのまま（会社の設定） */
+async function loadIss(){ try{ const h=await sb.rpc('my_pay_rule',{p_token:token}); PAYHOL=h&&h.data&&h.data.hol||''; }catch(e){}
+  try{ const r=await sb.rpc('my_issuer',{p_token:token}); ISS=r&&r.data&&typeof r.data==='object'?r.data:{}; }catch(e){ ISS={}; } }
 const teamOf=tok=>tok&&ISS&&ISS.teams&&ISS.teams[tok]||'';
 const teamTag=tok=>{ const t=teamOf(tok); return t?`<span class="otm" title="どのチームからの発注か">発注：${esc(t)}</span>`:''; };
 /* 日程を変えて打診し直された分：前の日程と金額（変わった所だけ出す） */
@@ -477,8 +479,8 @@ function jcard(x){
     back:'直して、もう一度報告してください',chk:'会社の確認を待っています',okd:'請求できます',billed:x.iv?(x.iv.kind||'請求書')+'に載りました':'請求書に載りました',paid:x.iv&&x.iv.paid_date?md(x.iv.paid_date)+' に支払い':'',done:'',tent:'まだ確定していない予定です'}[x.k]||'';
   let act='';
   if(x.k==='ask'){ const its=AIT[p.proc_id]||[];
-    act=chgBox(p.proc_id,p.s,p.e)+(its.length?`<div class="aits"><b>内容（${its.length}件）</b>${its.slice(0,6).map(i=>`<div>・${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}</div>`).join('')}${its.length>6?`<div>ほか ${its.length-6}件</div>`:''}</div>`:'')
-      +`<div class="row">${info}</div><div class="askb"><button type="button" class="ok" data-ans="${pid}|1">${chg?'変更でよい':'受けられる'}</button><button type="button" class="ng" data-ans="${pid}|0">都合が悪い</button></div>`; }
+    act=(p.addr?`<div class="addr">${esc(p.addr)}</div>`:'')+chgBox(p.proc_id,p.s,p.e)+(its.length?`<div class="aits"><b>内容（${its.length}件）</b>${its.slice(0,6).map(i=>`<div>・${esc((i.spec?i.spec+' ':'')+i.name)}　${esc(String(+i.qty))}${esc(i.unit||'')}</div>`).join('')}${its.length>6?`<div>ほか ${its.length-6}件</div>`:''}</div>`:'')
+      +`<div class="row">${info}${map}</div><div class="askb"><button type="button" class="ok" data-ans="${pid}|1">${chg?'変更でよい':'受けられる'}</button><button type="button" class="ng" data-ans="${pid}|0">都合が悪い</button></div>`; }
   else if(x.k==='pend') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+`<div class="onote">日程は入っていますが、まだ確定ではありません。会社から発注書が届くと「返事する」に移り、承諾すると確定します。</div><div class="row">${info}${map}</div>`;
   else if(x.k==='wait') act=ordLink(p)+`<div class="row">${info}${map}</div>`;
   else if(x.k==='soon'||x.k==='tent') act=(p.key_info?`<div class="key"><b>鍵</b>${esc(p.key_info)}</div>`:'')+ordLink(p)+`<div class="row">${info}${map}${repOk(x)?`<button class="sub" type="button" data-photo="1">写真</button>${repBox(p)}`:''}</div>`+(repOk(x)?'<p class="rhint">作業日より早く終わったときも、ここから出せます</p>':'');
@@ -799,6 +801,7 @@ async function openReport(pid){
   const p=ROWS[pid]; if(!p)return; const r=p.rep||{};
   RP={pid,keep:(r.photos||[]).slice(),ups:[]};
   document.getElementById('rProp').textContent=`${p.prop}　${p.kind||''}`;
+  document.getElementById('rBack').innerHTML=r.st==='差し戻し'?`<div class="rst ng">差し戻しの理由：${esc(r.reply||'内容を確認してください')}</div>`:'';
   const e=String(p.end_date||p.start_date||'').slice(0,10);
   document.getElementById('rDone').value=String(r.done_date||'').slice(0,10)||(e&&e<today()?e:today());
   document.getElementById('rNote').value=r.note||'';
@@ -904,7 +907,7 @@ const bAmt=x=>(+x.base||0)+(+x.extra||0);
 const bTax=sub=>BILL&&BILL.vendor.taxable?Math.round(sub*0.1):0;
 /* 支払予定日：締めの月から pay_m か月後の pay_d 日（31＝月末）。会社が決めていなければ翌月末 */
 function payDue(mon){ const V=(BILL||{}).vendor||{}; if(!mon)return ''; const pm=(V.pay_m==null||V.pay_m==='')?((+V.site||30)>45?2:1):+V.pay_m, pd=+V.pay_d||31;
-  let y=+mon.slice(0,4), m=+mon.slice(5,7)+pm; while(m>12){ m-=12; y++; } const last=new Date(y,m,0).getDate(); return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(pd,last)).padStart(2,'0')}`; }
+  let y=+mon.slice(0,4), m=+mon.slice(5,7)+pm; while(m>12){ m-=12; y++; } const last=new Date(y,m,0).getDate(); const d=new Date(y,m-1,Math.min(pd,last)), w=d.getDay(); if(PAYHOL&&(w===0||w===6))d.setDate(d.getDate()+(PAYHOL==='prev'?(w===6?-1:-2):(w===6?2:1))); return fmt(d); }
 function billLastEnded(){ const V=BILL.vendor, today=fmt(new Date()); const cur=closeMonth(today,V.close);
   const y=+cur.slice(0,4), m=+cur.slice(5,7), pm=m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`; return closePeriod(pm,V.close); }
 /* 最初の期間：終わった締めの期間（前回の締め）。その日までに請求できる物件が無く、今の期間にだけあるときは今の期間 */

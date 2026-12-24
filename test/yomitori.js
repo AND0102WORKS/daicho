@@ -12,7 +12,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   const cands=()=>p.$$eval('.ncr',a=>a.map(x=>[x.querySelector('.ncl').textContent,(x.querySelector('[data-ncv]')||{}).value])).then(Object.fromEntries);
   const shot=async n=>{ if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-'+n+'.png'}); };
   await p.goto('http://localhost:8787/'); await p.waitForTimeout(2200);
-  await p.click('#addCase'); await w();
+  await p.evaluate(()=>{ if(tab!=='ledger'){ tab='ledger'; render(); } }); await w(200); await p.click('#addCase'); await w();
   ok('新しい案件の窓の上に「書類から読み取る」', (await T('#ncDrop')).includes('書類から読み取る')&&(await T('#ncDrop')).includes('どこにも送らない'));
   await shot(0);
   await p.setInputFiles('#ncFile',__dirname+'/samples/irai-sample.pdf'); await p.waitForSelector('.nccand',{timeout:20000}); await p.waitForTimeout(800);
@@ -33,7 +33,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   // 同じ物件をもう一度：台帳にある・届いた依頼にある
   await q(`insert into inbox(key,client,prop,room,prop_code,net,recv_date,mail_only) values ('NZX','日本財託','見本パークワンズ','1201','053151-1201',0,current_date,true)`);
   await p.evaluate(()=>reloadInbox()); await p.waitForTimeout(800);
-  await p.click('#addCase'); await w();
+  await p.evaluate(()=>{ if(tab!=='ledger'){ tab='ledger'; render(); } }); await w(200); await p.click('#addCase'); await w();
   await p.click('#ncPasteOpen'); await p.fill('#ncPasteTx','お世話になっております。\n下記、立会のご依頼です。\n\n物件コード：053151-1201\n物件名：見本パークワンズ　号室：1201\n住所：東京都江東区見本町3-4-5\n立会日：12月21日 10時\n'); await p.click('#ncPasteGo'); await p.waitForSelector('.nccand'); await w();
   const vm2=await cands();
   ok('メールの文も読める', vm2['物件名・号室']==='見本パークワンズ 1201'&&vm2['依頼元の物件コード']==='053151-1201'&&vm2['立会日']==='2026-12-21'&&vm2['立会の時刻']==='10:00', vm2);
@@ -43,13 +43,13 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await shot(4);
   await p.click('#askNo'); await w();
   // 写真（OCR）
-  await p.click('#addCase'); await w();
+  await p.evaluate(()=>{ if(tab!=='ledger'){ tab='ledger'; render(); } }); await w(200); await p.click('#addCase'); await w();
   await p.setInputFiles('#ncFile',__dirname+'/samples/irai-sample.png'); await p.waitForSelector('.nccand',{timeout:120000}); await w();
   const vm3=await cands();
   ok('写真（OCR）でも物件名・日付が候補に出る。読み違いの注意つき', /ークワンズ/.test(vm3['物件名・号室']||'')&&vm3['解約日']==='2026-12-20'&&(await T('.nccand')).includes('読み違い'), vm3);
   await p.click('#askNo'); await w();
   // 明細のある発注書：明細も取り込む（チェックしたときだけ）
-  await p.click('#addCase'); await w();
+  await p.evaluate(()=>{ if(tab!=='ledger'){ tab='ledger'; render(); } }); await w(200); await p.click('#addCase'); await w();
   await p.setInputFiles('#ncFile',__dirname+'/samples/po-sample.pdf'); await p.waitForSelector('.nccand',{timeout:20000}); await w();
   ok('発注書：明細の行があれば「明細も取り込む」（最初はチェックなし）', (await T('#ncLinesBox')).includes('明細')&&!(await p.isChecked('#ncLines')), await T('#ncLinesBox'));
   await shot(3);
@@ -59,15 +59,15 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.check('#ncLines'); await p.click('#askYes'); await p.waitForSelector('.dlg.ested'); await w();
   ok('案件を作ったあと、読み取りの確認の画面に進む', (await T('.dlg.ested')).includes('読み取った明細'));
   await p.click('.dlg.ested #askYes'); await saved();
-  const nl=await one("select count(*)::int n from lines where case_id=$1",[await p.evaluate(()=>selCase)]);
+  const nl=await one("select count(*)::int n from lines where case_id=$1",[await p.evaluate(()=>cpCase||selCase)]);
   ok('明細が案件に入る', nl.n>0, nl);
   // 業務の画面を印刷した PDF（欄の名前が上・値が真下。右にコメントの囲み）。見本は mkweb.js が作る
-  await p.click('#addCase'); await w();
+  await p.evaluate(()=>{ if(tab!=='ledger'){ tab='ledger'; render(); } }); await w(200); await p.click('#addCase'); await w();
   await p.setInputFiles('#ncFile',__dirname+'/samples/web-sample-t.pdf'); await p.waitForSelector('.nccand',{timeout:20000}); await w();
   const vw=await cands();
   ok('画面の印刷（文字入り）：名前の真下の値を読む。右のコメントを号室にしない', vw['物件名・号室']==='見本テラス東 405'&&vw['依頼元の物件コード']==='054321-0405'&&vw['立会日']==='2026-12-14'&&vw['解約日']==='2026-12-12'&&/キーボックス/.test(vw['鍵情報']||'')&&!vw['立会の時刻'], vw);
   await p.click('#askNo'); await w();
-  await p.click('#addCase'); await w();
+  await p.evaluate(()=>{ if(tab!=='ledger'){ tab='ledger'; render(); } }); await w(200); await p.click('#addCase'); await w();
   await p.setInputFiles('#ncFile',__dirname+'/samples/web-sample.pdf'); await p.waitForSelector('.nccand',{timeout:120000}); await w();
   const vw2=await cands();
   ok('画面の印刷（文字の無い PDF → 絵として読む）：物件名・号室・物件コード・日付', /テラス東 405$/.test(vw2['物件名・号室']||'')&&vw2['依頼元の物件コード']==='054321-0405'&&vw2['立会日']==='2026-12-14'&&vw2['解約日']==='2026-12-12'&&(await T('.nccand')).includes('読み違い'), vw2);

@@ -40,8 +40,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   ok('営業担当が空のままステータスを変えようとすると、止まって「営業担当が入っていません」の窓が出る', (await one("select st from cases where id='C1302'")).st===st0&&(await T('#repAsk')).includes('営業担当が入っていません'));
   await p.selectOption('#repPick','見本太郎'); await p.click('#repOk'); await saved();
   ok('窓で営業担当を選ぶと、案件に入る', (await one("select sales_rep from cases where id='C1302'")).sales_rep==='見本太郎');
-  await p.selectOption('.cphead .stsel',other); await saved();
-  ok('営業担当を入れたあとは、ステータスを変えられる', (await one("select st from cases where id='C1302'")).st===other);
+  ok('営業担当を入れると、そのままステータスの変更に進む', (await one("select st from cases where id='C1302'")).st===other);
   // 発注：営業担当が空だと作れない／作ると、施工管理に発注した人が入る
   await q("insert into cases(id,client,prop,kind,st,live,sales) values ('CT9','日本財託','担当見本 109','工事一式','受注',true,30000)");
   await q("insert into lines(id,case_id,no,name,qty,unit,sell,price,kind) values ('LT9','CT9',1,'クロス貼替',10,'㎡',1500,1000,'内装')");
@@ -50,7 +49,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.check('tr[data-l="LT9"] .lchk'); await w(); await p.click('#mkOrder'); await w();
   ok('営業担当が空だと、発注の窓は開かず、営業担当を聞く窓が出る', !!(await p.$('#repAsk'))&&!(await p.$('#oqWho')));
   await p.selectOption('#repPick','hq'); await p.click('#repOk'); await saved();
-  await p.check('tr[data-l="LT9"] .lchk').catch(()=>{}); await w(); await p.click('#mkOrder'); await w(); await p.click('.ask #askYes'); await saved();
+  ok('営業担当を入れると、そのまま発注の窓が開く', !!(await p.$('#oqWho')));
+  await p.click('.ask #askYes'); await saved();
   const c9=await one("select sales_rep,site_mgr from cases where id='CT9'");
   ok('発注を作ると、施工管理が空なら、発注した人（hq）が入る', c9.sales_rep==='hq'&&c9.site_mgr==='hq'&&(await q("select 1 from orders where case_id='CT9'")).length===1, c9);
   const sh=await T('.ob');
