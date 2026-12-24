@@ -65,10 +65,10 @@ const VT='aa11bb22cc33dd44ee55ff66';
   await p.click('[data-vptab="休み"]'); await p.waitForTimeout(300);
   ok('予定を管理する人には休みのタブがある', (await T('.cpbody')).includes('休みを入れる'));
   await p.click('[data-vptab="基本情報"]'); await p.waitForTimeout(300);
-  ok('基本情報に「予定を管理する」の印があり、区分に「専属」は無い', await p.$eval('[data-vf="sched"]',x=>x.checked)&&!(await p.$$eval('[data-vf="type"] option',a=>a.map(o=>o.value))).includes('専属'));
-  await p.uncheck('[data-vf="sched"]'); await p.waitForTimeout(1900);
+  ok('基本情報に「予定を管理するチーム」があり（印だけの人は本部）、区分に「専属」は無い', await p.$eval('[data-vf="schedOrg"]',x=>x.value==='hq')&&!(await p.$$eval('[data-vf="type"] option',a=>a.map(o=>o.value))).includes('専属'));
+  await p.selectOption('[data-vf="schedOrg"]',''); await p.waitForTimeout(1900);
   ok('印を外すと、休みのタブが消え、手配ボードの「いつも出る人」から外れる', !(await p.$('[data-vptab="休み"]'))&&(await q("select sched from vendors where id='V1'"))[0].sched===false&&await p.evaluate(()=>SEN.indexOf('長沼俊介')<0));
-  await p.check('[data-vf="sched"]'); await p.waitForTimeout(1900);
+  await p.selectOption('[data-vf="schedOrg"]','hq'); await p.waitForTimeout(1900);
   ok('印を付け直すと、休みのタブが戻る', !!(await p.$('[data-vptab="休み"]'))&&(await q("select sched from vendors where id='V1'"))[0].sched===true&&await p.evaluate(()=>SEN.indexOf('長沼俊介')>=0));
   // 記録のある業者は消せない → 使用停止
   await p.click('[data-vptab="基本情報"]'); await p.waitForTimeout(300);
