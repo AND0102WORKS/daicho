@@ -372,6 +372,17 @@ small.tx{display:block;font-size:12.5px;font-weight:400;color:var(--sub);font-va
 .dkfg input,.dkfg textarea{width:100%;box-sizing:border-box}.dkfg textarea{height:54px}
 .dkrow{grid-template-columns:90px 1fr 280px 60px}
 .ck.ck1{display:flex;align-items:center;gap:8px;padding:7px 11px;flex-wrap:wrap}.ck.ck1 .d{margin:0}
+.vvl{display:block;margin:6px 0;font-size:13.5px}.vvl input{width:auto;margin-right:6px;vertical-align:-2px}.vvl .note{display:block;margin:2px 0 0 22px}
+.stel{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px;margin-top:4px}.stel label{display:flex;align-items:center;gap:8px;font-size:13px}.stel label span{min-width:5.5em}.stel input{flex:1;min-width:0}
+.ckdf{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 16px}.ckdf label{font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}.ckdf input{width:64px;text-align:right}
+.vchg{border-left:3px solid var(--warn);margin-bottom:12px}.vchgr{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.vchgl{font-size:13px;margin-top:3px}.vchgl span{display:inline-block;min-width:4.5em;color:var(--sub)}.vchgl s{color:var(--sub)}.vchgl small{display:block;color:var(--sub);margin-left:4.5em}.vchgb{display:flex;gap:6px;flex:none}
+.ckcats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.ckcats button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:4px 13px;font-size:13px;font-family:inherit;color:var(--ink);cursor:pointer}.ckcats button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ckw td{vertical-align:middle}.ckt{display:inline-block;border-radius:7px;padding:2px 9px;font-weight:700;font-size:12.5px;white-space:nowrap}.ckt.rd{background:#F7DDD6;color:#8A2A16}.ckt.am{background:#FBF1D3}
+.ckn{display:block;font-weight:400;color:var(--sub);font-size:12px}.ckact{text-align:right;white-space:nowrap}.ckact .btn{margin-left:5px}
+.cklt{position:relative;display:inline-block;margin-left:5px}.ckltm{position:absolute;right:0;top:100%;z-index:30;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.14);padding:5px;display:flex;flex-direction:column;min-width:250px}
+.ckltm button{border:0;background:none;text-align:left;padding:8px 10px;font-size:13px;font-family:inherit;color:var(--ink);border-radius:7px;cursor:pointer}.ckltm button:hover{background:#F1EFEA}
+.stopt{display:inline-block;background:#E6E4DE;color:#55616B;border-radius:7px;padding:2px 10px;font-weight:700;font-size:12.5px;white-space:nowrap}
 .ckh{font-size:15px;margin:16px 0 7px;cursor:pointer;user-select:none;display:flex;align-items:baseline;gap:4px}
 .ckh .ckar{display:inline-block;width:16px;color:var(--sub)}
 .ckh small{font-size:12.5px;font-weight:400;color:var(--sub);margin-left:10px}
@@ -838,9 +849,46 @@ table.ln.fs-l th.nmcol,table.ln.fs-l td.nmcol,table.ln.m-発注.fs-l th.nmcol,ta
 body.slim .orgbtn span:not(.orgdot),body.slim .orgbtn small{display:none}
 body.slim .orgbtn{justify-content:center;padding:8px 0}
 @media (max-width:980px){ #orgsw{order:2} }
+/* スマホの幅（700px 以下）：メニューは左上の ☰ に畳む。案件台帳は1件1枚のカード。案件ページのタブは横に送る1列。表は横に送る。パソコンの幅では今までどおり */
+#mnav,#mnavT{display:none}
+@media (max-width:700px){
+  body{--gut:10px}
+  .top{flex-wrap:nowrap;gap:10px;padding:7px 10px}
+  #mnav{display:block;border:0;background:transparent;font-size:23px;line-height:1;padding:6px 8px;margin:-2px 0 -2px -6px;color:var(--ink);cursor:pointer;font-family:inherit}
+  #mnavT{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:900;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #mnavT .bdg{font-style:normal;background:var(--warn);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;line-height:1.6}
+  .top .brand,.top .src,#menuFold,.tabs{display:none}
+  #orgsw{order:0;flex:none}
+  body.mopen{overflow:hidden}
+  body.mopen .top{position:fixed;inset:0;flex-direction:column;align-items:stretch;flex-wrap:nowrap;overflow-y:auto;z-index:200;gap:4px}
+  body.mopen #mnav{align-self:flex-start}body.mopen #mnavT{display:none}
+  body.mopen .tabs{display:flex;flex-direction:column;flex-wrap:nowrap;gap:0}
+  body.mopen .tabs button{font-size:16.5px;padding:14px 10px;text-align:left;gap:12px;border-bottom:1px solid var(--line);border-radius:0}
+  body.mopen .tabs button svg{width:22px;height:22px}body.mopen .tabs button .bdg{margin-left:auto}
+  body.mopen .top .src{display:block;padding:10px}
+  .bar{gap:6px}.bar input[type=search]{flex:1 1 100%;min-width:0!important}
+  .tw{max-height:none;-webkit-overflow-scrolling:touch}
+  .ledw{border:0;background:transparent;overflow:visible}
+  table.led,table.led tbody{display:block;width:100%}table.led thead{display:none}
+  table.led tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin-bottom:8px}
+  table.led td{display:none;border:0!important;padding:0!important;max-width:none!important;white-space:normal!important;position:static!important;background:transparent!important}
+  table.led td.lc-pr{display:block;grid-column:1;grid-row:1;font-size:15.5px;font-weight:800}
+  table.led td.lc-st{display:block;grid-column:2;grid-row:1;text-align:right}
+  table.led td.lc-cl{display:block;grid-column:1;grid-row:2}
+  table.led td.lc-sl{display:block;grid-column:2;grid-row:2;font-weight:800;text-align:right}
+  table.led td.lc-pl{display:block;grid-column:1/3;grid-row:3;font-size:12.5px;color:var(--sub)}table.led td.lc-pl::before{content:"完了予定 "}
+  .cphead{padding:8px 10px 0;border-radius:10px 10px 0 0}.cphead h2{font-size:18px;display:block;margin-bottom:4px}
+  .cptabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}.cptabs::-webkit-scrollbar{display:none}.cptabs button{flex:none;padding:9px 12px;white-space:nowrap}
+  .cpgrid,.cpgrid4,.cpform,.cincols,.fg{grid-template-columns:1fr!important}
+  .card{padding:12px}.kpi{gap:6px}.kpi .k{flex:1 1 44%}
+  .dlg,.askbox{max-width:calc(100vw - 16px)!important;width:calc(100vw - 16px)}
+  #main{max-width:100vw;overflow-x:hidden}
+  .ckw table,.ckw tbody,.ckw tr,.ckw td{display:block}.ckw thead{display:none}.ckw tr{border-bottom:1px solid var(--line);padding:8px 10px}.ckw td{border:0!important;padding:2px 0!important}.ckact{text-align:left;white-space:normal}.ckact .btn{margin:4px 6px 0 0}
+}
 .hpnav{display:flex;justify-content:space-between;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line2)}
 </style>
 <div class="top">
+  <button type="button" id="mnav" aria-label="メニューを開く">☰</button><b id="mnavT"></b>
   <div class="brand">ワークス台帳 <small>案件管理 ＋ 完工予定 ＋ スケジュール管理 を1つに</small></div>
   <div id="orgsw"></div>
   <div class="tabs" id="tabs"></div>
@@ -1536,7 +1584,7 @@ function stConfirm(cid,nv,el){ const c=DB.cases.find(x=>x.id===cid); if(!c||c.st
   if(confirm(`「${c.prop||'（物件未入力）'}」のステータスを変えますか？\n\n　${c.st||'（なし）'}　→　${nv}`))return true;
   if(el)el.value=c.st; return false; }
 /* 一覧の中で、その場でステータスを変える（見るだけの人には、ただの札を出す） */
-const stPick=c=>(ME&&ME.role==='viewer')?stBadge(c.st)
+const stPick=c=>c.stopAt?`<span class="stopt" title="${esc('中止：'+(c.stopWhy||'')+(c.stopBy?'（'+c.stopBy+'）':''))}">中止</span>`:(ME&&ME.role==='viewer')?stBadge(c.st)
   :`<span class="ns pick p${stPh(c.st)}"><b><i></i><select class="stsel" data-stc="${esc(c.id)}" title="押すと、ステータスを変えられる">${(STATUS.indexOf(c.st)<0&&c.st?[c.st,...STATUS]:STATUS).map(x=>`<option${x===c.st?' selected':''}>${esc(x)}</option>`).join('')}</select>${stNo(c.st)}</b>${stBar(c.st)}</span>`;
 /* 工程の区分（職種）：会社ごとに、設定で足す・名前を変える・並べ替えることができる（settings の kinds＝[{n:名前,k:役目,c:色}]）。
    台帳が中で特別に扱う区分には「役目」が付く。名前は変えてよいが、消せないものがある（K_FIXED）：
@@ -2172,7 +2220,7 @@ const mdw=d=>d?`${md(d)}（${WD[new Date(String(d).slice(0,10)+'T00:00:00').getD
 /* 期間と日数（例：12/28（月）〜12/29（火）・2日間） */
 const spanDay=(p,n)=>p.date?(endOf(p)>p.date?`${mdw(p.date)}〜${mdw(endOf(p))}${n?`・${spanLen(p)}日間`:''}`:mdw(p.date)):'';
 /* 承諾する前の、業者からの相談（発注書のページの「日程・内容を相談する」）。「返事をした」を押すか、承諾されると消える */
-const talkOf=o=>{ const t=o&&o.st==='送付済'&&o.talk; if(!t||!t.at)return null; return o.talkDone&&new Date(o.talkDone)>=new Date(t.at)?null:t; };
+const talkOf=o=>{ const t=o&&(o.st==='送付済'||o.st==='承諾')&&o.talk; if(!t||!t.at)return null; return o.talkDone&&new Date(o.talkDone)>=new Date(t.at)?null:t; };
 const talkText=t=>[t.note?`「${t.note}」`:'',(t.days||[]).length?`行ける日 ${t.days.map(mdw).join('・')}`:''].filter(Boolean).join('　')||'日程・内容を相談したい（ひとことは無し）';
 function talkReplied(oid){ const o=DB.orders.find(x=>x.id===oid); if(!o||!talkOf(o))return; snap(); o.talkDone=new Date().toISOString(); save(); render(); toast(`${o.no} の相談を「返事をした」にした`,undo); }
 /* 完了報告の業者のコメント（社内で完了にしたときの自動の文は除く） */
@@ -3663,10 +3711,13 @@ const orgBand=()=>typeof ORGS!=='undefined'&&orgAll()?`<div class="orgband"><b>�
 function renderTabs(){
   /* タブの数字は運用中の案件ぶんだけ（案件単位で数える）。過去データの件数は要確認タブの中で見る */
   const B=byId(); const seen=new Set();
-  issues().forEach(i=>{const c=B[i.c]; if(c&&c.live)seen.add(i.k+'|'+i.c);});
+  const cnt={}; issues().forEach(i=>{const c=B[i.c]; if(c&&c.live){ const k=i.k+'|'+i.c; cnt[k]=(cnt[k]||0)+1; }});
+  Object.keys(cnt).forEach(k=>{ if(!ckLater('iss|'+k,String(cnt[k])))seen.add(k); });   /* 「あとで」にした分は数えない */
+  waits().forEach(w=>{ const c=B[w.c]; if(c&&c.live&&!ckLater(w.key,w.sig))seen.add(w.key); });
   const n=seen.size;
   document.getElementById('tabs').innerHTML=TABS.filter(([k])=>k!=='seisan'||orgMulti()).map(([k,l])=>
     `${k==='bill'||k==='vendor'?'<div class="sep"></div>':''}<button class="${tab===k||(tab==='case'&&k==='ledger')?'on':''}" data-t="${k}" title="${l}">${tabIcon(k)}<span>${l}</span>${k==='check'&&n?`<i class="bdg">${n}</i>`:''}${k==='ledger'&&INBOX&&!inboxOff()&&pendingInbox().length?`<i class="bdg" title="依頼元の発注書が届いている（まだ取り込んでいない件数）">${pendingInbox().length}</i>`:''}${k==='after'&&afOpen().length?`<i class="bdg">${afOpen().length}</i>`:''}</button>`).join('');
+  { const t=document.getElementById('mnavT'), cur=TABS.find(([k])=>k===tab||(tab==='case'&&k==='ledger')); if(t)t.innerHTML=esc(cur?cur[1]:'')+(n?` <i class="bdg">${n}</i>`:''); }
   renderOrgSw();
   const slim=document.body.classList.contains('slim'), mf=document.getElementById('menuFold'); if(mf){ mf.textContent=slim?'≫':'≪ メニューをたたむ'; mf.title=slim?'メニューを開く':'メニューをたたんで、画面を広く使う'; }
   document.getElementById('src').innerHTML=(HIDE?'':`<button class="btn small" id="hideOn" title="押した時点にある案件をすべて画面から隠す。データは消えない。このブラウザだけ">今までの案件を隠す</button><br>`)+
@@ -3719,7 +3770,7 @@ function vLedger(){
       <div class="k"><small>粗利（税抜）</small><b>${dual(sales-cost,inc(sales)-costI)}</b></div>
       <div class="k"><small>粗利率</small><b>${sales?((sales-cost)/sales*100).toFixed(1):'0.0'}%</b></div>
     </div>
-    <div class="layout"><div class="main"><div class="tw"><table>
+    <div class="layout"><div class="main"><div class="tw ledw"><table class="led">
       <thead><tr>${orgAll()?'<th>チーム</th>':''}<th>顧客</th><th>物件</th><th>案件タイプ</th><th>ステータス</th><th>変えた</th>
         <th class="r">売上 <small style="font-weight:400">税抜</small></th><th class="r">原価 <small style="font-weight:400">税抜</small></th><th class="r">粗利率</th>
         <th>起算</th><th>希望<br><small>依頼元</small></th><th>完了予定<br><small>弊社</small></th>
@@ -3727,19 +3778,19 @@ function vLedger(){
       <tbody>${list.slice(0,400).map(c=>{
         const s=salesEx(c), k=costOf(c.id);
         return `<tr class=""${selCase===c.id?'on':''}" data-c="${c.id}">${orgAll()?`<td style="white-space:nowrap"><span class="orgdot" style="display:inline-block;background:${esc(orgCol(c.org))};margin-right:6px"></span>${esc(orgName(c.org))}</td>`:''}
-          <td><span class="cl" style="background:${col(c.client)}">${esc(c.client||'（未設定）')}</span></td>
-          <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis"><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a>${
+          <td class="lc-cl"><span class="cl" style="background:${col(c.client)}">${esc(c.client||'（未設定）')}</span></td>
+          <td class="lc-pr" style="max-width:260px;overflow:hidden;text-overflow:ellipsis"><a class="cplink" data-cpage="${c.id}" title="案件ページを開く">${esc(c.prop||'（物件未入力）')}</a>${
             c.keyx==='有'?'<span class="st" style="margin-left:5px;background:#DCDCD2">鍵</span>':''}${
             c.warr==='有'?'<span class="st" style="margin-left:3px;background:#F7E3A8">保証</span>':''}</td>
           <td>${esc(c.kind)}</td>
-          <td>${stPick(c)}${
+          <td class="lc-st">${stPick(c)}${
             ordBadge(c,' style="margin-left:4px"')}</td>
           <td class="stlast" title="${c.st_at?stLast(c)+(c.st_why?'：'+esc(c.st_why):''):'記録なし'}">${c.st_at?`${stWhen(c.st_at).split(' ')[0]}　${esc(c.st_by||'')}`:'—'}</td>
-          <td class="r">${yen(s)}</td><td class="r">${k?yen(k):'<span class="flag">なし</span>'}</td>
+          <td class="r lc-sl">${yen(s)}</td><td class="r">${k?yen(k):'<span class="flag">なし</span>'}</td>
           <td class="r">${s?((s-k)/s*100).toFixed(0)+'%':'—'}</td>
           <td>${c.kisan?md(c.kisan):'—'}</td>
           <td>${c.want?md(c.want):'—'}</td>
-          <td>${c.plan?`<span${c.want&&c.plan>c.want?' class="flag"':''}>${md(c.plan)}</span>`:'—'}</td>
+          <td class="lc-pl">${c.plan?`<span${c.want&&c.plan>c.want?' class="flag"':''}>${md(c.plan)}</span>`:'—'}</td>
           <td>${c.done?md(c.done):'<span class="flag">未</span>'}</td>
           <td>${c.bill?mlabel(c.bill):'<span class="flag">未</span>'}</td></tr>`;}).join('')}
       </tbody></table></div>
@@ -4204,6 +4255,7 @@ function drawer(){
     </div>
     <div class="pl" style="display:flex;gap:7px">
       <button class="btn small danger" id="delCase">この案件を削除</button>
+      ${c.stopAt?'<button class="btn small" id="stopUndo" title="中止を取り消して、運用中の案件に戻す">中止を取り消す</button>':'<button class="btn small" id="stopCase" title="工事が取りやめになった案件。消さずに「中止」の印で残す">この案件を中止にする…</button>'}
       ${vIsHq()&&orgMulti()&&!orgAll()&&!c.fromOrder?'<button class="btn small" id="mvCase" title="間違えて本部や別のチームに立てた案件を、正しいチームへ移す（本部の管理者だけ）">チームを移す…</button>':''}
       <button class="btn small" id="closeDw">閉じる</button>
     </div></div>`;
@@ -5141,6 +5193,11 @@ function vHelp(){
       ${ch.tip?`<div class="hptip">${ch.tip}</div>`:''}
       <div class="hpnav">${pv?`<button class="btn small" data-hpch="${pv.id}">← ${esc(pv.t)}</button>`:'<span></span>'}${nx?`<button class="btn small" data-hpch="${nx.id}">${esc(nx.t)} →</button>`:''}</div></div></div>`;
 }
+/* 業者ページに出すもの（設定 vendor_view）：client＝依頼元の名前（初めは出さない）、tel＝現場の担当の電話（初めは出す） */
+const vvOn=k=>{ const v=(DB.vview||{})[k]; return k==='tel'?v!==false:v===true; };
+/* 要確認に出すまでの日数（設定 check_days）。入っていなければ、この初めの値 */
+const CKD_F=[['ask','打診の返事','日'],['ord','発注書の承諾','日'],['rep','完了報告（作業の最終日から）','日'],['est','見積の返事（顧客）','日']], CKD_DEF={ask:2,ord:3,rep:2,est:14};
+const ckDays=k=>{ const v=(DB.ckd||{})[k]; return v==null||v===''||isNaN(+v)?CKD_DEF[k]:Math.max(0,+v); };
 /* ---- 設定：事業者情報（請求書などに載せる自社の情報。settings の co に保存） ---- */
 const CO_F=[['name','会社名（事業者名）',''],['addr','住所','〒・住所'],['tel','電話',''],['inv','登録番号（インボイス）','T＋13桁'],['bank','お振込先（顧客に案内する自社の口座）','銀行・支店・種別・口座番号・名義',1],['note','請求書の下に入れる一言','例：振込手数料はご負担をお願いいたします。',1]];
 let coBack='';
@@ -5150,7 +5207,17 @@ function vCo(){
     <p class="note" style="margin:0 0 10px">ここに入れた内容が、請求書に載る。全員の画面に反映される。${ed?'':'<b>変えられるのは管理者だけ。</b>'}</p>
     <div class="fg cpform" style="grid-template-columns:1fr">${CO_F.map(([k,l,ph,ta])=>`<div class="full"><label class="fl">${l}</label>${ta?`<textarea id="co_${k}" ${ed?'':'disabled'} style="width:100%;height:58px;font-family:inherit;font-size:13px" placeholder="${ph}">${esc(co[k]||'')}</textarea>`:`<input type="text" id="co_${k}" ${ed?'':'disabled'} value="${esc(co[k]||'')}" placeholder="${ph}">`}</div>`).join('')}</div>
     <div class="fg cpform" style="grid-template-columns:1fr;margin-top:10px"><div class="full"><label class="fl">業者への支払予定日が土日のとき</label><select id="coHol" ${ed?'':'disabled'}>${[['','そのまま（土日の日付で出す）'],['prev','前の平日にする'],['next','次の平日にする']].map(([v,l])=>`<option value="${v}"${(co.payHol||'')===v?' selected':''}>${l}</option>`).join('')}</select><span class="note" style="margin:3px 0 0;display:block">支払の画面と、業者ページの支払予定日に効く。祝日は見ない。</span></div></div>
-    <div class="askbtn" style="margin-top:12px">${coBack?`<button class="btn small" data-gotab="${coBack}">← ${coBack==='bill'?'請求':'戻る'}</button>`:''}${ed?'<button class="btn small primary" id="coSave">保存する</button>':''}</div></div>`;
+    <div class="askbtn" style="margin-top:12px">${coBack?`<button class="btn small" data-gotab="${coBack}">← ${coBack==='bill'?'請求':'戻る'}</button>`:''}${ed?'<button class="btn small primary" id="coSave">保存する</button>':''}</div></div>
+    <div class="card" style="max-width:720px;margin-top:14px"><h3 class="cph">業者ページ・発注書に出すもの</h3>
+      <label class="vvl"><input type="checkbox" id="vvClient" ${vvOn('client')?'checked':''} ${ed?'':'disabled'}> 依頼元（顧客の名前）を出す<span class="note">初めは「出さない」。現場の名前・住所・鍵情報は、どちらでも今までどおり出る。</span></label>
+      <label class="vvl"><input type="checkbox" id="vvTel" ${vvOn('tel')?'checked':''} ${ed?'':'disabled'}> 現場の担当（施工管理）の名前と電話を出す<span class="note">業者ページの案件の詳細に「電話する」のボタンが出る。電話が空の人は、上の会社の電話になる。</span></label>
+      <div class="fl" style="margin-top:10px">担当者の電話</div>
+      <div class="stel">${[...new Set([...REPS(),...DB.cases.filter(c=>c.live&&c.mgr).map(c=>c.mgr),...Object.keys(DB.stel||{})])].map(n=>`<label><span>${esc(n)}</span><input type="text" data-stel="${esc(n)}" value="${esc((DB.stel||{})[n]||'')}" placeholder="090-0000-0000" inputmode="tel" ${ed?'':'disabled'}></label>`).join('')||'<span class="note">利用者がまだいない。</span>'}</div>
+      ${ed?'<div class="askbtn" style="margin-top:12px"><button class="btn small primary" id="vvSave">保存する</button></div>':''}</div>
+    <div class="card" style="max-width:720px;margin-top:14px"><h3 class="cph">要確認に出すまでの日数</h3>
+      <p class="note" style="margin:0 0 8px">業者や顧客の返事が無いまま、この日数が過ぎたら「要確認」に出す。作業日の前日になっても承諾が無い発注書は、日数に関わらず出す。</p>
+      <div class="ckdf">${CKD_F.map(([k,l,u])=>`<label>${l}<span><input type="number" min="0" max="365" id="ckd_${k}" value="${ckDays(k)}" ${ed?'':'disabled'}> ${u}</span></label>`).join('')}</div>
+      ${ed?'<div class="askbtn" style="margin-top:12px"><button class="btn small primary" id="ckdSave">保存する</button></div>':''}</div>`;
 }
 /* ---- 設定：ステータス（案件の状態の一覧）。足す・名前を変える・並べ替える・消す。管理者だけ。
    「保存する」を押すまでは何も変わらない。名前を変えると、その状態の案件も一緒に変わる ---- */
@@ -6114,7 +6181,7 @@ function vVendors(){
       <select id="vKind" title="職種で絞る"><option value="">職種：すべて</option>${opts(PKINDS,vKind)}</select>
       <select id="vSt" title="業者ページの状態で絞る">${optsL(['','non','inv','use','stop'],vSt,{'':'状態：すべて','non':'未招待','inv':'招待済み（まだ開いていない）','use':'利用中','stop':'使用停止'})}</select>
       <span class="grow"></span>${tm?`<button class="btn" id="vTeamSet"${orgAll()?' disabled title="「全チーム」は見るだけ。左上で本部かチームを選ぶと決められる"':''}>使えるチームを決める</button>`:''}${vIsHq()?'<button class="btn primary" id="vAdd">＋ 協力業者を登録</button>':'<button class="btn primary" id="vReq" title="協力業者の登録は、管理者が確かめてから行う。ここから申請を出す">＋ 業者の追加を申請</button>'}</div>
-    ${vreqBand()}
+    ${vreqBand()}${vchgBand()}
     <div class="kpi"><div class="k"><small>登録</small><b>${live.length}</b></div><div class="k"><small>利用中</small><b style="color:var(--ok)">${cnt('use')}</b></div>
       <div class="k"><small>招待済み・まだ開いていない</small><b style="color:#7A5200">${cnt('inv')}</b></div><div class="k"><small>未招待</small><b>${cnt('non')}</b></div>
       <div class="k"><small>登録番号が未入力</small><b style="color:${live.filter(v=>!v.inv&&v.taxable!==false).length?'var(--warn)':'inherit'}">${live.filter(v=>!v.inv&&v.taxable!==false).length}</b></div></div>
@@ -6129,6 +6196,23 @@ function vVendors(){
       ||`<tr><td colspan="${tm?10:9}" class="note" style="padding:14px">${mine.length?'当てはまる協力業者はいない。':vIsHq()?'このチームで使える協力業者は、まだいない。「使えるチームを決める」で付ける。':'このチームで使える協力業者は、まだいない。「業者の追加を申請」から、管理者に頼む。'}</td></tr>`}</tbody></table></div>
     <p class="note">行を押すと、その業者のページが開く（基本情報・手配中の現場・支払・単価・休み）。${vIsHq()?'名前や取引条件は、業者のページで直す。':'名前や取引条件を直したいときは、本部に連絡する。'}</p>`;
 }
+/* 業者が業者ページから出した「登録の内容の変更の申請」。管理者が確かめて、反映する（電話・メール・住所・登録番号は DB が業者の登録に写す）か、差し戻す。
+   振込先は「変えたい」の知らせだけが届く（口座番号は業者ページでは受け取らない）。担当者が本人に電話で確かめてから、業者のページの振込先を直す */
+const VCHG_L={phone:'電話',email:'メール',addr:'住所',inv:'登録番号',bank_note:'振込先'};
+const vchgOpen=()=>(DB.vchg||[]).filter(r=>r.st==='申請中'&&DB.vendors.some(v=>v.id===r.vendor_id));
+function vchgBand(){ const rs=vchgOpen(); if(!rs.length)return '';
+  return `<div class="card vchg"><b>業者から、登録の内容の変更の申請が ${rs.length}件 来ています</b>${rs.map(r=>{ const v=DB.vendors.find(x=>x.id===r.vendor_id), b=r.body||{};
+    return `<div class="vchgr" data-vchg="${esc(r.id)}"><div><a class="cplink" data-vchgsee="${esc(v.id)}">${esc(v.name)}</a><span class="note" style="margin:0 0 0 8px">${dts(r.created_at)}</span>
+      ${Object.keys(VCHG_L).filter(k=>b[k]).map(k=>`<div class="vchgl"><span>${VCHG_L[k]}</span>${k==='bank_note'?`${esc(b[k])}<small>本人に電話で確かめてから、業者のページの「振込先」を直す（ここでは変わらない）</small>`:`<s>${esc(v[k]||'未登録')}</s> → <b>${esc(b[k])}</b>`}</div>`).join('')}</div>
+      ${vIsHq()?`<span class="vchgb"><button class="btn small primary" data-vchgok="${esc(r.id)}">反映する</button><button class="btn small" data-vchgng="${esc(r.id)}">差し戻す</button></span>`:'<span class="note" style="margin:0">管理者が確かめる</span>'}</div>`; }).join('')}</div>`; }
+async function vchgAct(id,ok){ const r=(DB.vchg||[]).find(x=>x.id===id); if(!r)return; const v=DB.vendors.find(x=>x.id===r.vendor_id)||{}, b=r.body||{};
+  let note='';
+  if(ok){ const ks=['phone','email','addr','inv'].filter(k=>b[k]);
+    if(!confirm(`${v.name} さんの申請を反映しますか？\n${ks.map(k=>`・${VCHG_L[k]}：${v[k]||'未登録'} → ${b[k]}`).join('\n')||'（書き換わる欄はありません）'}${b.bank_note?'\n\n※ 振込先はここでは変わりません。本人に電話で確かめてから、業者のページで直してください。':''}`))return; }
+  else { note=prompt(`${v.name} さんの申請を差し戻します。理由（業者ページに出ます。空でもよい）`,''); if(note===null)return; }
+  const done=await vchgDone(id,ok?'反映':'差し戻し',note);
+  if(!done){ toast('できなかった（管理者だけができます。通信も確かめてください）'); return; }
+  await dbLoad(); render(); toast(ok?`${v.name} さんの登録に反映した`:`${v.name} さんの申請を差し戻した`); }
 function vVendorPage(v){
   if(VPTABS.indexOf(vpTab)<0)vpTab='基本情報';
   const nm=v.name, open=vOpenProcs(nm,vLive()).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')), B=byId(), reps=(DB.reports||[]).filter(r=>r.who===nm);
@@ -8066,11 +8150,73 @@ function fixDone(cid){
     <button class="btn small" data-open="${cid}">案件台帳で開く</button></div>`;
 }
 
+/* 案件の中止：工事が取りやめになった案件を、消さずに「中止」の印で残す（理由は必ず入れる）。運用中の一覧からは外れ、「過去データ込み」で見える。
+   業者に出した発注・完了報告・顧客への請求書が残っている案件は、先にそれを取り消してから（お金の話が残ったまま中止にしない）。あとで取り消せる */
+function stopAsk(cid){
+  const c=DB.cases.find(x=>x.id===cid); if(!c)return;
+  const os=ordersOf(cid).filter(o=>o.st!=='下書き'), rp=(DB.reports||[]).filter(r=>r.case===cid).length, bl=liveBills().filter(b=>(b.items||[]).some(i=>i.case_id===cid));
+  const tl=tlOfCase(c), block=[os.length?`業者に出した発注が ${os.length}件（${os.map(o=>o.no+' '+o.who).join('、')}）`:'',rp?`完了報告が ${rp}件`:'',bl.length?`顧客への請求書が ${bl.length}枚（${bl.map(b=>b.no).join('、')}）`:'',c.fromOrder&&!(tl&&tl.st==='取り消し')?`${orgName(c.fromOrg)}から頼まれた案件（受けられないときは、案件ページの上の「受けられない…」で知らせる）`:''].filter(Boolean);
+  const el=document.createElement('div'); el.className='ask'; el.id='stopM';
+  el.innerHTML=`<div class="dlg" style="max-width:560px"><h4>${esc(c.prop||'この案件')} を中止にします</h4>
+    ${block.length?`<div class="askline ng" style="display:block"><b>このままでは中止にできません。</b>先に、下のものを取り消してください。<ul style="margin:6px 0 0 18px;padding:0">${block.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+      <div class="askbtn" style="margin-top:14px;justify-content:flex-end"><button class="btn small" id="stopNo">閉じる</button></div>`
+    :`<p class="note" style="margin:0 0 8px">案件は消えません。一覧に「中止」の印が付き、運用中の一覧からは外れます（「過去データ込み」で見られます）。売上・原価・月次には入りません。あとで取り消せます。${ordersOf(cid).length?`<br>下書きの発注書 ${ordersOf(cid).length}件は、そのまま残ります（業者には出ていません）。`:''}</p>
+      <label class="fl">理由（必ず入れる）</label><input type="text" id="stopWhy" maxlength="120" placeholder="例：オーナーの都合で工事が取りやめ" style="width:100%">
+      <div class="askbtn" style="margin-top:14px;justify-content:flex-end"><button class="btn small" id="stopNo">やめる</button><button class="btn small primary" id="stopGo">中止にする</button></div>`}</div>`;
+  document.body.appendChild(el);
+  el.querySelector('#stopNo').onclick=()=>el.remove();
+  const go=el.querySelector('#stopGo'); if(go)go.onclick=()=>{ const why=el.querySelector('#stopWhy').value.trim(); if(!why){ toast('理由を入れてください'); el.querySelector('#stopWhy').focus(); return; }
+    snap(); c.stopAt=new Date().toISOString(); c.stopWhy=why; c.stopBy=(ME&&ME.name)||''; c.live=false; el.remove(); save(); render(); toast(`${c.prop} を中止にした`,undo); };
+  const w=el.querySelector('#stopWhy'); if(w)w.focus();
+}
 /* ================= 要確認 ================= */
 let ckScope='運用中';
 let ckFold={};   /* 要確認：畳んだ種類（この画面を開いている間だけ覚える） */
+let ckCat='', ckLaterShow=false, ckMenu='';   /* 種類の絞り込み・「あとで」にした分を見るか・開いている「あとで」の選ぶ所 */
+/* 種類の分け方（上の絞り込み）。当てはまらないものは「そのほか」 */
+const CK_CATS=[['wait','業者の返事待ち'],['talk','業者からの相談'],['date','日付'],['money','お金'],['etc','そのほか']];
+const CK_KCAT={'承諾された・発注書まだ':'wait','打診を断られた':'talk','チームからの発注':'talk','チームへの発注':'talk',
+  '希望日に遅れる':'date','希望日なし':'date','予定日なし':'date','完工日なし':'date','完工日が壊れている':'date','順序':'date','休みに手配':'date','まだ出していない発注':'date',
+  '売上なし':'money','原価なし':'money','赤字':'money','請求月なし':'money','請求書と金額が違う':'money','金額なし':'money','発注書なし':'money'};
+const ckDd=d=>{ const a=new Date(fmtD(new Date())+'T00:00:00'), b=new Date(String(d).slice(0,10)+'T00:00:00'); return isNaN(b)?0:Math.round((a-b)/864e5); };
+/* 返事待ち・相談：業者や顧客の返事が無いまま日が過ぎたもの（日数は設定）と、業者からの相談。急ぐもの（lv 0＝赤）が先 */
+function waits(){
+  const out=[], B=byId(), today=fmtD(new Date()), tom=addDays(today,1);
+  const near=d=>d&&d<=tom, nearT=d=>d<today?'作業日を過ぎた':d===today?'作業日が今日':'作業日が明日';
+  (DB.orders||[]).forEach(o=>{ const c=B[o.case]; if(!c||o.toOrg)return; const t=talkOf(o);
+    if(t)out.push({g:'talk',lv:o.st==='承諾'?0:1,tag:o.st==='承諾'?'承諾済みに相談':'発注書に相談',t:`${talkText(t)}`,who:o.who,c:c.id,sub:`${o.kind||''} ${o.start?md(o.start)+'〜':''}`,key:'talk|'+o.id,sig:String(t.at),open:'order'});
+    else if(o.st==='送付済'){ const n=o.sent?ckDd(o.sent):0, soon=near(o.start);
+      if(soon||n>=ckDays('ord'))out.push({g:'wait',lv:soon?0:1,tag:soon?nearT(o.start):`返事待ち ${n}日`,t:`発注書 ${o.no} を送って ${n}日、承諾がありません`,who:o.who,c:c.id,sub:`${o.kind||''} ${o.start?md(o.start)+'〜':''}`,key:'ord|'+o.id,sig:o.st+'|'+(o.start||''),nudge:'ord|'+o.id}); } });
+  (DB.procs||[]).forEach(p=>{ const c=B[p.case]; if(!c)return;
+    if(p.ask==='打診中'&&p.askAt&&p.who){ const n=ckDd(p.askAt), soon=near(p.date);
+      if(soon||n>=ckDays('ask'))out.push({g:'wait',lv:soon?0:1,tag:soon?nearT(p.date):`返事待ち ${n}日`,t:'打診の返事がありません',who:p.who,c:c.id,sub:`${p.kind||''} ${p.date?md(p.date)+'〜':''}`,key:'ask|'+p.id,sig:String(p.askAt),nudge:'ask|'+p.id}); }
+    const o=p.order?DB.orders.find(x=>x.id===p.order):null;
+    if(o&&o.st==='承諾'&&p.prog!=='完了'&&p.date&&!(DB.reports||[]).some(r=>r.proc===p.id)){ const n=ckDd(endOf(p));
+      if(n>0&&n>=ckDays('rep'))out.push({g:'wait',lv:1,tag:`作業の最終日から ${n}日`,t:'完了報告がありません',who:p.who,c:c.id,sub:`${p.kind||''} ${md(endOf(p))}`,key:'rep|'+p.id,sig:o.st}); } });
+  DB.cases.forEach(c=>{ if(c.live&&c.estDate&&c.st===SK.quote&&!c.stopAt){ const n=ckDd(c.estDate);
+    if(n>=ckDays('est'))out.push({g:'wait',lv:1,tag:`見積から ${n}日`,t:'見積の返事がありません（顧客）',who:c.client||'',c:c.id,sub:'',key:'est|'+c.id,sig:String(c.estDate)}); } });
+  return out.sort((a,b)=>a.lv-b.lv||(a.g==='talk'?0:1)-(b.g==='talk'?0:1)||a.key.localeCompare(b.key));
+}
+/* 「あとで」の印：until（その日まで出さない）。until が空のときは、状態（sig）が変わるまで出さない */
+const ckMarkOf=(key,kind)=>(DB.ckm||[]).find(m=>m.key===key&&m.kind===(kind||'later'));
+function ckLater(key,sig){ const m=ckMarkOf(key); if(!m||m.sig==='-')return false; return m.until?String(m.until).slice(0,10)>=fmtD(new Date()):String(m.sig||'')===String(sig||''); }
+const ckOrgOf=cid=>{ const c=byId()[cid]; return (c&&c.org)||(typeof ORG!=='undefined'&&ORG&&ORG!==ORG_ALL?ORG:'hq'); };
+async function ckLaterSet(key,sig,cid,days){
+  const ok=await ckMarkSave({org:ckOrgOf(cid),key,kind:'later',until:days==null?null:addDays(fmtD(new Date()),days),sig:String(sig||'')});
+  ckMenu=''; render(); toast(ok?(days==null?'確かめた、にした（状態が変わるまで出さない）':days===0?'今日は出さないようにした':`${md(addDays(fmtD(new Date()),days))} まで出さないようにした`):'保存できなかった（通信を確かめてください）'); }
+async function ckLaterOff(key,cid){ const ok=await ckMarkDel(ckOrgOf(cid),key,'later'); render(); if(!ok)toast('保存できなかった（通信を確かめてください）'); }
+/* もう一度知らせる：人が押したときだけ、業者に通知・メールを送り直す（自動では送らない）。いつ・だれが知らせたかを残す */
+async function ckNudge(nk,key,cid){ const [k,id]=nk.split('|'); if(typeof notifyOrder!=='function'){ toast('この画面からは知らせられない'); return; }
+  const who=k==='ord'?(DB.orders.find(o=>o.id===id)||{}).who:(DB.procs.find(p=>p.id===id)||{}).who; toast(`${who||''} さんに知らせています…`);
+  const r=k==='ord'?await notifyOrder(id,2):await notifyAsk(id,2);
+  if(!r||!r.ok){ toast(`${who||''} さんに知らせられなかった（通知もメールも登録が無いか、通信の失敗）。電話で確かめてください`); return; }
+  const got=[]; if(r.push)got.push(`携帯の通知（${r.push}台）`); if(r.mail==='sent')got.push('メール');
+  if(!got.length){ toast(`${who||''} さんには、通知もメールも届く先が登録されていない。電話で確かめてください`); return; }
+  await ckMarkSave({org:ckOrgOf(cid),key,kind:'nudge',sig:got.join('・')}); render(); toast(`${who||''} さんに ${got.join('・')} でもう一度知らせた`); }
+function ckLaterBtn(key,sig,cid){ const open=ckMenu===key;
+  return `<span class="cklt"><button class="btn small" data-cklater="${esc(key)}">あとで ▾</button>${open?`<span class="ckltm" data-ckm="${esc(key)}" data-sig="${esc(String(sig||''))}" data-c="${esc(cid||'')}"><button data-ckd="0">今日は出さない</button><button data-ckd="3">3日後まで出さない</button><button data-ckd="7">1週間後まで出さない</button><button data-ckd="">確かめた（状態が変わるまで出さない）</button></span>`:''}</span>`; }
 function vCheck(){
-  const B=byId();
+  const B=byId(), ro=ME&&ME.role==='viewer';
   let all=issues();
   const total=all.length;
   if(ckScope==='運用中')all=all.filter(i=>{const c=B[i.c]; return c&&c.live;});
@@ -8078,21 +8224,37 @@ function vCheck(){
   const g={};
   all.forEach(i=>{ const arr=(g[i.k]=g[i.k]||[]); const hit=arr.find(x=>x.c===i.c);
     if(hit){hit.n=(hit.n||1)+1; if(i.t&&hit.t.indexOf(i.t)<0&&hit.t.length<80)hit.t+='／'+i.t;} else arr.push(Object.assign({n:1},i)); });
-  const order=Object.keys(g).sort((a,b)=>g[b].length-g[a].length);
-  const shown=order.reduce((a,k)=>a+g[k].length,0);
+  /* 返事待ち・相談（運用中だけ）と、今までの確かめ。「あとで」にした分は分けて数える */
+  const W=waits().filter(w=>{ const c=B[w.c]; return c&&(c.live||ckScope!=='運用中'); });
+  const keyOf=(k,i)=>'iss|'+k+'|'+i.c, sigOf=i=>String(i.n||1);
+  let later=0; const wOn=W.filter(w=>{ const l=ckLater(w.key,w.sig); if(l)later++; return ckLaterShow?l:!l; });
+  Object.keys(g).forEach(k=>{ g[k]=g[k].filter(i=>{ const l=ckLater(keyOf(k,i),sigOf(i)); if(l)later++; return ckLaterShow?l:!l; }); if(!g[k].length)delete g[k]; });
+  const catOf=k=>CK_KCAT[k]||'etc', cnt={}; CK_CATS.forEach(([c])=>cnt[c]=0);
+  wOn.forEach(w=>cnt[w.g]++); Object.keys(g).forEach(k=>{ cnt[catOf(k)]+=g[k].length; });
+  const shown=Object.values(cnt).reduce((a,b)=>a+b,0);
+  if(ckCat&&!cnt[ckCat])ckCat='';
+  const order=Object.keys(g).filter(k=>!ckCat||catOf(k)===ckCat).sort((a,b)=>g[b].length-g[a].length);
+  const wRows=wOn.filter(w=>!ckCat||w.g===ckCat);
+  const tel=n=>{ const v=DB.vendors.find(x=>x.name===n); return v&&v.phone?`<a class="btn small" href="tel:${esc(String(v.phone).replace(/[^0-9+]/g,''))}" title="${esc(n)} さんに電話する">☎ ${esc(v.phone)}</a>`:''; };
+  const wHtml=wRows.length?`<div class="tw ckw" style="max-height:none"><table><thead><tr><th>どのくらい</th><th>何が</th><th>だれ</th><th>現場</th><th></th></tr></thead><tbody>${wRows.map(w=>{ const c=B[w.c]||{}, nd=ckMarkOf(w.key,'nudge'), lm=ckLaterShow?ckMarkOf(w.key):null;
+      return `<tr data-ckrow="${esc(w.key)}"><td><span class="ckt ${w.lv?'am':'rd'}">${esc(w.tag)}</span></td><td><b>${esc(w.t)}</b>${nd&&nd.sig!=='-'?`<small class="ckn">${dts(nd.at)} ${esc(nd.by||'')} が ${esc(nd.sig||'')} でもう一度知らせた</small>`:''}${lm?`<small class="ckn">${dts(lm.at)} ${esc(lm.by||'')} が「あとで」にした${lm.until?`（${md(String(lm.until).slice(0,10))} まで）`:'（状態が変わるまで）'}</small>`:''}</td>
+        <td>${esc(w.who||'')}</td><td><a class="cplink" data-cpage="${esc(w.c)}" title="案件ページを開く">${esc(c.prop||'')}</a>　<span class="note" style="margin:0">${esc(w.sub||'')}</span></td>
+        <td class="ckact">${ro?'':w.nudge?`<button class="btn small primary" data-cknudge="${esc(w.nudge)}" data-key="${esc(w.key)}" data-c="${esc(w.c)}">もう一度知らせる</button>`:''}${w.g==='talk'||w.who===c.client?'':tel(w.who)}${w.open==='order'?`<button class="btn small primary" data-pcopen="${esc(w.c)}">工程を開く</button>`:w.nudge?'':`<button class="btn small" data-cpage="${esc(w.c)}">案件を開く</button>`}${ro?'':ckLaterShow?`<button class="btn small" data-ckback="${esc(w.key)}" data-c="${esc(w.c)}">一覧に戻す</button>`:ckLaterBtn(w.key,w.sig,w.c)}</td></tr>`; }).join('')}</tbody></table></div>`:'';
   return `<div class="bar"><h2>要確認 <span style="color:var(--warn)">${shown}</span></h2>
       <div class="seg"><button data-ck="運用中" class="${ckScope==='運用中'?'on':''}">運用中だけ</button><button data-ck="すべて" class="${ckScope==='すべて'?'on':''}">過去データも</button></div>
-      <span class="help" title="入力を直すと、この一覧は自動で減る。案件ごとにまとめて数えている。${ckScope==='運用中'?`過去データを含めると ${total} 件。過去分は「マスタ」の一括置き換えや「完工日なし」の予定日ボタンでまとめて減らせる。`:''}見出しを押すと、その種類を畳める。">？</span></div>
-    ${shown?`<div class="kpi">${order.map(k=>`<div class="k"><small>${esc(k)}</small><b>${g[k].length}</b></div>`).join('')}</div>`
-      :'<div class="card empty">運用中の案件に、直すところは無い。</div>'}
+      <span class="help" title="入力を直すと、この一覧は自動で減る。案件ごとにまとめて数えている。${ckScope==='運用中'?`過去データを含めると ${total} 件。過去分は「マスタ」の一括置き換えや「完工日なし」の予定日ボタンでまとめて減らせる。`:''}見出しを押すと、その種類を畳める。返事待ちに出すまでの日数は、設定の「事業者情報」で変えられる。">？</span>
+      <span class="grow"></span>${later||ckLaterShow?`<button class="btn small${ckLaterShow?' primary':''}" id="ckLaterT">${ckLaterShow?'← ふつうの一覧に戻る':`「あとで」にした ${later}件を見る`}</button>`:''}</div>
+    <div class="ckcats"><button data-ckcat="" class="${ckCat?'':'on'}">すべて ${shown}</button>${CK_CATS.filter(([c])=>cnt[c]).map(([c,l])=>`<button data-ckcat="${c}" class="${ckCat===c?'on':''}">${l} ${cnt[c]}</button>`).join('')}</div>
+    ${shown?'':`<div class="card empty">${ckLaterShow?'「あとで」にしたものは無い。':'運用中の案件に、直すところは無い。'}</div>`}
+    ${wHtml}
     ${order.map(k=>{ const shut=!!ckFold[k], d1=g[k].every(i=>i.d===g[k][0].d)?g[k][0].d:'';
       return `<h3 class="ckh" data-ckfold="${esc(k)}" aria-expanded="${!shut}"><span class="ckar">${shut?'▸':'▾'}</span>${esc(k)}　${g[k].length}件${shut||!d1?'':`<small>${esc(d1)}</small>`}</h3>
-      ${shut?'':g[k].slice(0,25).map(i=>{ const fx=k==='原価なし'||k==='完工日なし', nm=(B[i.c]||{}).prop;
+      ${shut?'':g[k].slice(0,25).map(i=>{ const fx=k==='原価なし'||k==='完工日なし', nm=(B[i.c]||{}).prop, lt=ro?'':ckLaterShow?`<button class="btn small" data-ckback="${esc(keyOf(k,i))}" data-c="${esc(i.c)}">一覧に戻す</button>`:ckLaterBtn(keyOf(k,i),sigOf(i),i.c);
         return `<div class="ck${fx?'':' ck1'}"><b>${esc(nm||i.t)}${i.n>1?`<span class="note" style="margin:0 0 0 6px">×${i.n}</span>`:''}</b>${nm&&i.t!==nm?`<span class="note" style="margin:0 0 0 8px">${esc(i.t)}</span>`:''}
         ${d1?'':`<div class="d">${esc(i.d)}</div>`}
-        ${k==='原価なし'?fixCost(i.c):
-          k==='完工日なし'?fixDone(i.c):
-          `<span class="grow"></span><button class="btn small" data-open="${i.c}">開く</button>`}</div>`;}).join('')}
+        ${k==='原価なし'?fixCost(i.c)+`<div style="margin-top:6px">${lt}</div>`:
+          k==='完工日なし'?fixDone(i.c)+`<div style="margin-top:6px">${lt}</div>`:
+          `<span class="grow"></span><button class="btn small" data-open="${i.c}">開く</button>${lt}`}</div>`;}).join('')}
       ${!shut&&g[k].length>25?`<p class="note">ほか ${g[k].length-25} 件。上から直していくと減る。</p>`:''}`;}).join('')}`;
 }
 
@@ -8628,6 +8790,11 @@ document.addEventListener('click',e=>{
     if(n){ toast(`「${x.o}」の案件が ${n}件ある。先に案件の状態を変えてから消す`); return; } stEd.splice(i,1); render(); return; }
   if(e.target.id==='ntSend'){ const to=document.getElementById('ntTo').value.trim(); if(!to){ toast('送り先のメールアドレスを入れてください'); return; } e.target.disabled=true;
     sb.functions.invoke('notify-order',{body:{test_mail:to}}).then(x=>{ const r=(x&&x.data)||{}; toast(r.ok?`${to} にテストのメールを送った。届いているか確かめてください`:`送れなかった（${r.reason==='bad_address'?'メールアドレスの形が正しくない':r.detail||r.reason||'原因不明'}）`); if(tab==='master'&&mTab==='通知')render(); },()=>{ toast('送れなかった（通信の失敗）'); render(); }); return; }
+  if(e.target.id==='vvSave'){ const tel={}; let bad='';
+    document.querySelectorAll('[data-stel]').forEach(x=>{ const v=x.value.trim().normalize('NFKC'); if(!v)return; if(!/^[0-9+()\- ]{9,16}$/.test(v)){ bad=bad||x.dataset.stel; return; } tel[x.dataset.stel]=v; });
+    if(bad){ toast(`${bad} さんの電話番号は、数字とハイフンで入れてください`); return; }
+    DB.vview={client:document.getElementById('vvClient').checked,tel:document.getElementById('vvTel').checked}; DB.stel=tel; save(); render(); toast('業者ページに出すものを保存した'); return; }
+  if(e.target.id==='ckdSave'){ const o={}; CKD_F.forEach(([k])=>{ const v=Math.round(+document.getElementById('ckd_'+k).value); o[k]=isNaN(v)||v<0?CKD_DEF[k]:Math.min(365,v); }); DB.ckd=o; save(); render(); toast('要確認に出すまでの日数を保存した'); return; }
   if(e.target.id==='coSave'){ const o={}; CO_F.forEach(([k])=>{ o[k]=document.getElementById('co_'+k).value.trim(); }); { const h=document.getElementById('coHol'), v=h?h.value:(DB.co||{}).payHol; if(v)o.payHol=v; } DB.co=o; save(); render(); toast('事業者情報を保存した'); return; }
   if(e.target.id==='omGo2'){ const ids=Object.keys(omSel), t=document.getElementById('omTo2').value; if(!ids.length){ toast('移す顧客を選ぶ'); return; } orgMoveMany(ids,t); return; }
   if(e.target.id==='omGo'){ const f=document.getElementById('omFrom').value, t=document.getElementById('omTo').value; if(f===t){ toast('同じところへは移せない'); return; }
@@ -8655,6 +8822,8 @@ document.addEventListener('click',e=>{
   if(e.target.id==='watchBtn'){ watchDialog(); return; }
   if(e.target.id==='vTeamSet'){ vTeamDialog(); return; }
   if(e.target.id==='vReq'){ vReqDialog(); return; }
+  { const b=e.target.closest&&e.target.closest('[data-vchgsee]'); if(b){ vpId=b.dataset.vchgsee; vpTab='基本情報'; render(); return; } }
+  { const b=e.target.closest&&e.target.closest('[data-vchgok],[data-vchgng]'); if(b){ vchgAct(b.dataset.vchgok||b.dataset.vchgng,!!b.dataset.vchgok); return; } }
   { const b=e.target.closest&&e.target.closest('[data-vreqsee],[data-vreqdel],[data-vreqagain]'); if(b){ if(b.dataset.vreqsee)vReqSee(b.dataset.vreqsee); else if(b.dataset.vreqdel)vReqDel(b.dataset.vreqdel); else vReqDialog(VREQ.find(x=>x.id===b.dataset.vreqagain)); return; } }
   if(e.target.id==='vpBack'){ vpId=''; render(); return; }
   { const vm=e.target.closest&&e.target.closest('[data-vkmain]'); if(vm&&tab==='vendor'&&vpId){ e.preventDefault(); const v=DB.vendors.find(x=>x.id===vpId), k=vm.dataset.vkmain; if(v&&v.defKind!==k){ snap('vendor:'+v.id+':main'); const ks=vendorKinds(v); v.defKind=k; v.kinds=ks.filter(x=>x!==k).join(','); save(); render(); } return; } }
@@ -8687,7 +8856,7 @@ document.addEventListener('click',e=>{
   { const os=e.target.closest&&e.target.closest('[data-orgsw]'); if(os){ orgMenuOpen=false; if(os.dataset.orgsw!==ORG){ if(dbDirty){ clearTimeout(dbSaveTimer); dbSaveNow(); } orgSwitch(os.dataset.orgsw); } else renderOrgSw(); return; } }
   if(orgMenuOpen&&!(e.target.closest&&e.target.closest('.orgsw'))){ orgMenuOpen=false; renderOrgSw(); }
   if(e.target.id==='menuFold'){ const on=document.body.classList.toggle('slim'); try{ localStorage.setItem('aw-slim',on?'1':''); }catch(x){} render(); return; }
-  const t=e.target.closest('#tabs button'); if(t){ if(t.dataset.t==='bill'){ bOpen=''; bSel=''; } tab=t.dataset.t;pendStart=null;render();return;}   /* 左の「請求」を押したら、開いている請求書を閉じて一覧へ */
+  const t=e.target.closest('#tabs button'); if(t){ if(document.body.classList.contains('mopen')){ document.body.classList.remove('mopen'); const mb=document.getElementById('mnav'); if(mb)mb.textContent='☰'; } if(t.dataset.t==='bill'){ bOpen=''; bSel=''; } tab=t.dataset.t;pendStart=null;render();return;}   /* 左の「請求」を押したら、開いている請求書を閉じて一覧へ */
   const cpl=e.target.closest('[data-cpage]'); if(cpl){ openCasePage(cpl.dataset.cpage); return; }
   const acl=e.target.closest('[data-askclr]'); if(acl){ e.stopPropagation(); clearAsk(acl.dataset.askclr); return; }
   const ady=e.target.closest('[data-askday]'); if(ady){ const [pid,d]=ady.dataset.askday.split('|'), p=DB.procs.find(x=>x.id===pid); if(!p)return; const n=spanLen(p); askSheet(p.case,p.ask.slice(3),d,n>1?addDays(d,n-1):d,isInsp(p.kind)?KK.insp:p.kind,pid); return; }
@@ -8870,7 +9039,14 @@ document.addEventListener('click',e=>{
   { const dc=e.target.closest('[data-offok],[data-offng]'); if(dc){ const ok=dc.dataset.offok!==undefined, k=ok?dc.dataset.offok:dc.dataset.offng, i=k.lastIndexOf('|'), who=k.slice(0,i), mm=k.slice(i+1); dc.disabled=true;
       offDecide(who,mm,ok).then(()=>{ render(); toast(ok?`${who} さんの休みの希望を認めた（${mlab(mm)}の休みに入れた）`:`${who} さんの休みの希望を認めなかった`); },err=>{ toast('保存できなかった：'+((err&&err.message)||err)); render(); }); return; } }
   const ofb=e.target.closest('[data-off]'); if(ofb){askOff(ofb.dataset.off,bMonth);return;}
+  if(e.target.id==='mnav'){ document.body.classList.toggle('mopen'); e.target.textContent=document.body.classList.contains('mopen')?'✕':'☰'; return; }
   const ckb=e.target.closest('[data-ck]'); if(ckb){ckScope=ckb.dataset.ck;render();return;}
+  { const b=e.target.closest('[data-ckcat]'); if(b){ ckCat=b.dataset.ckcat; ckMenu=''; render(); return; } }
+  if(e.target.id==='ckLaterT'){ ckLaterShow=!ckLaterShow; ckMenu=''; ckCat=''; render(); return; }
+  { const b=e.target.closest('[data-ckd]'); if(b){ const m=b.closest('[data-ckm]'); ckLaterSet(m.dataset.ckm,m.dataset.sig,m.dataset.c,b.dataset.ckd===''?null:+b.dataset.ckd); return; } }
+  { const b=e.target.closest('[data-cklater]'); if(b){ ckMenu=ckMenu===b.dataset.cklater?'':b.dataset.cklater; render(); return; } }
+  { const b=e.target.closest('[data-ckback]'); if(b){ ckLaterOff(b.dataset.ckback,b.dataset.c); return; } }
+  { const b=e.target.closest('[data-cknudge]'); if(b){ b.disabled=true; ckNudge(b.dataset.cknudge,b.dataset.key,b.dataset.c); return; } }
   if(e.target.id==='pPrev'){pShift--;render();return;}
   if(e.target.id==='pNext'){pShift++;render();return;}
   const pj=e.target.closest('[data-pjump]');
@@ -8924,6 +9100,9 @@ document.addEventListener('click',e=>{
     if(dp)recalcPlan(DB.cases.find(x=>x.id===dp.case));
     save(); render();
     toast('工程を削除した',undo); return;}
+  if(e.target.id==='stopCase'&&selCase){ stopAsk(selCase); return; }
+  if(e.target.id==='stopUndo'&&selCase){ const c=DB.cases.find(x=>x.id===selCase); if(!c||!confirm(`${c.prop} の中止を取り消して、運用中の案件に戻しますか？`))return;
+    snap(); c.stopAt=null; c.stopWhy=''; c.stopBy=''; c.live=true; save(); render(); toast('中止を取り消した',undo); return; }
   if(e.target.id==='delCase'&&selCase&&!e.target.dataset.sure){
     { const c0=DB.cases.find(x=>x.id===selCase), x0=tlOfCase(c0);   /* ほかのチームから頼まれた案件：頼んだ側が取り消すまで消せない（片方だけ消えると、精算から金額が消える） */
       if(c0&&c0.fromOrder&&!(x0&&x0.st==='取り消し')){ toast(`${orgName(c0.fromOrg)}から頼まれた案件は消せない。受けられないときは、案件ページの上の「受けられない…」で知らせてください。${orgName(c0.fromOrg)}が発注を取り消すと、消せるようになります`); return; } }

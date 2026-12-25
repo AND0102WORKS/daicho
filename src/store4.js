@@ -42,8 +42,8 @@ function alog(ev,x){ try{ AWLOG.push([new Date().toISOString().slice(5,19),DEV,e
 
 /* ---- 表と JS 項目の対応 ---- */
 const TABLES={
-  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles','st_why','done_check','work_start','from_order','from_org'],
-          map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind',doneChk:'done_check',workStart:'work_start',fromOrder:'from_order',fromOrg:'from_org'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date','work_start'], bools:['live','plan_manual']},
+  cases: {cols:['id','org','client','prop','kind','st','live','ord','ord_by','sales','add_amt','bill','kisan','want','plan','plan_manual','done','keyx','warr','recv','case_no','src','memo','items','report','photo','addr','key_info','madori','est_amt','est_date','est_file','recv_add','prop_code','cancel_date','out_date','meet_date','meet_time','meet_kind','sales_rep','site_mgr','troubles','st_why','done_check','work_start','from_order','from_org','stop_at','stop_why','stop_by'],
+          map:{rep:'sales_rep',mgr:'site_mgr',add:'add_amt',planManual:'plan_manual',caseNo:'case_no',ordBy:'ord_by',keyInfo:'key_info',estAmt:'est_amt',estDate:'est_date',estFile:'est_file',recvAdd:'recv_add',propCode:'prop_code',cancelDate:'cancel_date',outDate:'out_date',meetDate:'meet_date',meetTime:'meet_time',meetKind:'meet_kind',doneChk:'done_check',workStart:'work_start',fromOrder:'from_order',fromOrg:'from_org',stopAt:'stop_at',stopWhy:'stop_why',stopBy:'stop_by'}, dates:['kisan','want','plan','done','est_date','cancel_date','out_date','meet_date','work_start'], bools:['live','plan_manual'], ts:['stop_at']},
   procs: {cols:['id','org','case_id','kind','who','start_date','end_date','amt','month','prog','order_id','auto','memo','ask','ask_at','ask_prev'],
           map:{case:'case_id',date:'start_date',end:'end_date',order:'order_id',askAt:'ask_at',askPrev:'ask_prev'}, dates:['start_date','end_date'], bools:['auto'], ts:['ask_at']},
   lines: {cols:['id','org','case_id','no','name','spec','qty','unit','sell','price','kind','who','memo','cut','src','order_id','cost_qty','cost_unit','budget'],
@@ -138,7 +138,7 @@ function kvFlat(){
   const num=o=>{ const r={}; Object.entries(o||{}).forEach(([k,v])=>{ const n=Math.round(+v||0); if(n)r[k]=n; }); return r; };
   const off={}; Object.entries(DB.off||{}).forEach(([who,m])=>Object.entries(m||{}).forEach(([month,days])=>{ const d=(days||[]).map(Number).join(','); if(d)off[who+'|'+month]=d; }));
   const skip={}; Object.keys(DB.skip||{}).forEach(k=>{ if(DB.skip[k])skip[k]=1; });
-  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null),ibx:JSON.stringify(DB.ibx||null),ctypes:JSON.stringify(DB.ctypes||null),vtypes:JSON.stringify(DB.vtypes||null),afsts:JSON.stringify(DB.afsts||null),dchk:JSON.stringify(DB.dchk||null)};
+  return {recv:num(DB.recv),paid:num(DB.paid),off,skip,basis:DB.basis||'完工',pl:JSON.stringify(DB.plItems||null),co:JSON.stringify(DB.co||null),sts:JSON.stringify(DB.sts||null),kinds:JSON.stringify(DB.kinds||null),reps:JSON.stringify(DB.reps||null),ibx:JSON.stringify(DB.ibx||null),vview:JSON.stringify(DB.vview||null),ckd:JSON.stringify(DB.ckd||null),stel:JSON.stringify(DB.stel||null),ctypes:JSON.stringify(DB.ctypes||null),vtypes:JSON.stringify(DB.vtypes||null),afsts:JSON.stringify(DB.afsts||null),dchk:JSON.stringify(DB.dchk||null)};
 }
 const kvChanged=(cur,old)=>[...new Set([...Object.keys(cur),...Object.keys(old)])].filter(k=>cur[k]!==old[k]);
 /* 業者・顧客の名前を変えたとき：支払済み・休み・入金の「保存済みの控え」も新しい名前に付け替える。
@@ -205,6 +205,7 @@ async function dbLoad(){
     fetchAll('receipts'),fetchAll('payments'),fetchAll('days_off'),fetchAll('settings'),
     fetchAll('reports').catch(()=>[]),fetchAll('invoices').catch(()=>[]),fetchAll('bills').catch(()=>[]),fetchAll('afters').catch(()=>[]),fetchAll('mats').catch(()=>[])]);   /* 表がまだ無い DB でも台帳は開けるように */
   /* 業者への通知：通知を受け取る端末の数（業者ごと）と、知らせた記録。表がまだ無い DB でも台帳は開けるように */
+  let ckm=[], vchg=[]; try{ ckm=await fetchAll('check_marks'); }catch(e){} try{ vchg=await fetchAll('vendor_changes'); }catch(e){}   /* 表がまだ無い DB でも台帳は開けるように */
   let pushRows=[], nlog=[]; try{ pushRows=await fetchAll('vendor_push','vendor_id'); }catch(e){} try{ nlog=await fetchAll('notify_log'); }catch(e){}
   /* 振込先：経理の印（profiles.fin）のある人だけが読める表。印が無ければ DB が1行も返さない */
   let bankRows=[]; if(ME&&ME.fin){ try{ bankRows=await fetchAll('vendor_bank'); }catch(e){ alog('bank',(e&&e.message)||e); } }   /* 表がまだ無い DB でも台帳は開けるように */
@@ -214,7 +215,7 @@ async function dbLoad(){
       reports:reports.map(r=>rowToRec('reports',r)),invoices:invoices.map(r=>rowToRec('invoices',r)),bills:bills.map(r=>rowToRec('bills',r)),afters:afters.map(r=>rowToRec('afters',r)),mats:mats.map(r=>rowToRec('mats',r)),
       recv:{},paid:{},off:{},skip:{},basis:'完工',seed:'db',seq:0,pseq:0,lseq:0,oseq:0,prseq:0};
   Object.keys(XBOX).forEach(t=>{ DB[XBOX[t]]=DB[t].filter(r=>r.st===XST); DB[t]=DB[t].filter(r=>r.st!==XST); });   /* 取り消した分を分ける */
-  DB.pushN={}; pushRows.forEach(r=>{ DB.pushN[r.vendor_id]=(DB.pushN[r.vendor_id]||0)+1; }); DB.nlog=nlog;
+  DB.pushN={}; pushRows.forEach(r=>{ DB.pushN[r.vendor_id]=(DB.pushN[r.vendor_id]||0)+1; }); DB.nlog=nlog; DB.ckm=ckm; DB.vchg=vchg;
   DB.bank={}; bankRows.forEach(r=>{ if(r.bank)DB.bank[r.vendor_id]=r.bank; });
   recv.forEach(r=>{ if(+r.amount)DB.recv[r.client+'|'+r.month]=r.amount; });      /* 0 は「消した」の意味 */
   paid.forEach(r=>{ if(+r.amount)DB.paid[r.who+'|'+r.month]=r.amount; });
@@ -233,6 +234,9 @@ async function dbLoad(){
     else if(r.key==='after_sts'&&Array.isArray(r.value)&&r.value.length)DB.afsts=r.value;
     else if(r.key==='done_checks'&&Array.isArray(r.value)&&r.value.length)DB.dchk=r.value;   /* 完工にするときの確認の項目（会社ごと）。無ければ画面の既定 */   /* アフター対応のステータス */
     else if(r.key==='reps'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.reps=r.value;
+    else if(r.key==='vendor_view'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.vview=r.value;   /* 業者ページに出すもの {client:依頼元の名前, tel:現場の担当の電話} */
+    else if(r.key==='check_days'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.ckd=r.value;   /* 要確認に出すまでの日数 {ask,ord,rep,est} */
+    else if(r.key==='staff_tel'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.stel=r.value;   /* 担当者の電話 {名前: 電話} */
     else if(r.key==='inbox'&&r.value&&typeof r.value==='object'&&!Array.isArray(r.value))DB.ibx=r.value;   /* {off:届いた依頼の帯・印を出さないか}（自動の読み込みを止めている間など） */   /* {req:営業担当が空の案件を止めるか} */
     else if(r.key==='co'&&r.value&&typeof r.value==='object')DB.co=r.value;   /* 請求書に載せる自社の情報 */
     else if(r.key==='pl_items'&&r.value&&typeof r.value==='object')DB.plItems=r.value;   /* 月次の科目（売上原価の内訳・販管費）。無ければ画面の既定 */   /* 会社ごとの設定（ボリュームの点数など）。無ければ画面の既定 */
@@ -321,7 +325,7 @@ async function dbSaveNow(){
     if(bad.length)await dbGiveBack(bad);
     /* 入金・支払済・休み・計上基準・見送り：変わったキーだけ書く。消したものは 0（休みは空）で上書きする */
     const cur=kvFlat();
-    if(all){ ['recv','off','skip'].forEach(k=>{ if(kvChanged(cur[k],kvSaved[k]).length)allSkip=true; }); if(['basis','pl','co','sts','kinds','reps','ibx','ctypes','vtypes','afsts','dchk'].some(k=>cur[k]!==kvSaved[k]))allSkip=true;
+    if(all){ ['recv','off','skip'].forEach(k=>{ if(kvChanged(cur[k],kvSaved[k]).length)allSkip=true; }); if(['basis','pl','co','sts','kinds','reps','ibx','vview','ckd','stel','ctypes','vtypes','afsts','dchk'].some(k=>cur[k]!==kvSaved[k]))allSkip=true;
       const pd=kvChanged(cur.paid,kvSaved.paid).map(k=>{const [who,month]=kvSplit(k); return {org:'hq',who,month,amount:cur.paid[k]||0};});
       if(pd.length){ const {error}=await sb.from('payments').upsert(pd); if(error)throw error; kvSaved.paid=cur.paid; }
       dbState='保存した '+new Date().toTimeString().slice(0,5); saveFailN=0; saveBar();
@@ -340,6 +344,9 @@ async function dbSaveNow(){
     if(cur.kinds!==kvSaved.kinds&&DB.kinds)sets.push({org:so,key:'kinds',value:DB.kinds});
     if(cur.reps!==kvSaved.reps&&DB.reps)sets.push({org:so,key:'reps',value:DB.reps});
     if(cur.ibx!==kvSaved.ibx&&DB.ibx)sets.push({org:so,key:'inbox',value:DB.ibx});
+    if(cur.vview!==kvSaved.vview&&DB.vview)sets.push({org:so,key:'vendor_view',value:DB.vview});
+    if(cur.ckd!==kvSaved.ckd&&DB.ckd)sets.push({org:so,key:'check_days',value:DB.ckd});
+    if(cur.stel!==kvSaved.stel&&DB.stel)sets.push({org:'hq',key:'staff_tel',value:DB.stel});
     if(cur.ctypes!==kvSaved.ctypes&&DB.ctypes)sets.push({org:so,key:'case_types',value:DB.ctypes});
     if(cur.vtypes!==kvSaved.vtypes&&DB.vtypes)sets.push({org:so,key:'vendor_types',value:DB.vtypes});
     if(cur.afsts!==kvSaved.afsts&&DB.afsts)sets.push({org:so,key:'after_sts',value:DB.afsts});
@@ -349,7 +356,7 @@ async function dbSaveNow(){
     if(paid.length){const {error}=await sb.from('payments').upsert(paid);   /* 業者への支払は会社で1つ（本部の行）。チームの人の画面からは書けないので、断られたら元に戻して、あとの保存は続ける */
       if(error){ if(!dbRefused(error))throw error; DB.paid=Object.assign({},kvSaved.paid); setTimeout(()=>{ render(); toast('支払済みの記録は、本部の人だけが付けられます（元に戻しました）'); },0); } else kvSaved.paid=cur.paid;}
     if(off.length){const {error}=await sb.from('days_off').upsert(off); if(error)throw error; kvSaved.off=cur.off;}
-    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ibx=cur.ibx; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
+    if(sets.length){const {error}=await sb.from('settings').upsert(sets); if(error)throw error; kvSaved.skip=cur.skip; kvSaved.basis=cur.basis; kvSaved.pl=cur.pl; kvSaved.co=cur.co; kvSaved.sts=cur.sts; kvSaved.kinds=cur.kinds; kvSaved.reps=cur.reps; kvSaved.ibx=cur.ibx; kvSaved.vview=cur.vview; kvSaved.ckd=cur.ckd; kvSaved.stel=cur.stel; kvSaved.ctypes=cur.ctypes; kvSaved.vtypes=cur.vtypes; kvSaved.afsts=cur.afsts; kvSaved.dchk=cur.dchk;}
     dbState='保存した '+new Date().toTimeString().slice(0,5); moneySoon();
     if(saveFailN){ saveFailN=0; savePerm=false; clearTimeout(saveRetryT); toast('保存できました'); }
   }catch(e){
@@ -593,3 +600,14 @@ async function sendMagicLink(email){
   toast('ログイン用のリンクをメールで送った。メールのリンクを開くと入れます'); return true;
 }
 async function signOut(){ await sb.auth.signOut(); ME=null; SESSION=null; location.reload(); }
+
+/* 要確認の印（あとで／もう一度知らせた）。変えるたびにその場で書く（ほかの保存とは別。失敗したら元に戻す） */
+async function ckMarkSave(row){ if(!sb||(ME&&ME.role==='viewer'))return false;
+  const r=Object.assign({kind:'later',until:null,sig:'',by:(ME&&ME.name)||'',at:new Date().toISOString()},row);
+  const {error}=await sb.from('check_marks').upsert(r,{onConflict:'org,key,kind'}); if(error){ alog('check_marks',error.message||error); return false; }
+  DB.ckm=(DB.ckm||[]).filter(x=>!(x.org===r.org&&x.key===r.key&&x.kind===r.kind)).concat([r]); return true; }
+async function ckMarkDel(org,key,kind){ return ckMarkSave({org,key,kind,until:'2000-01-01',sig:'-'}); }   /* 消さずに、期限の切れた印にする */
+/* 業者の登録の内容の変更の申請：反映（DB が vendors に写す）・差し戻し。管理者だけ（DB が断る） */
+async function vchgDone(id,st,note){ if(!sb)return false;
+  const {data,error}=await sb.rpc('vendor_change_done',{p_id:id,p_st:st,p_note:note||''}); if(error||data!==true){ alog('vendor_changes',(error&&error.message)||'no'); return false; }
+  return true; }

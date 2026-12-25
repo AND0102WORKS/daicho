@@ -99,7 +99,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await p.evaluate(()=>dbResync('test')); await w(1200); t=await T('.talkrow'); ok('「この案件の発注」に相談が出る', t.includes('見本内装 さんから相談')&&t.includes('床の色')&&t.includes(mdw(D(9))), t); await shot('8-soudan-daicho',p,'#oList + .tw');
   t=await p.evaluate(()=>caseTodos(DB.cases.find(c=>c.id==='C1503')).map(x=>x.m).join('/')+issues().filter(x=>x.k==='発注の相談が届いた').length).catch(e=>String(e)); ok('「次にやること」と「要確認」に出る', t.includes('相談が届いている')&&t.endsWith('1'), t);
   await p.click('[data-talkok="O4"]'); await saved(); ok('「返事をした」で消える（発注書は承諾待ちのまま）', !(await p.$('.talkrow'))&&(await one("select st from orders where id='O4'")).st==='送付済');
-  await v.reload(); await v.waitForTimeout(900); ok('業者の発注書からも「相談を送りました」が消える', !(await v.$('#talked'))); await v.click('#accept'); await v.waitForTimeout(900); ok('承諾できる', (await one("select st from orders where id='O4'")).st==='承諾'&&!(await v.$('#talk')));
+  await v.reload(); await v.waitForTimeout(900); ok('業者の発注書からも「相談を送りました」が消える', !(await v.$('#talked'))); await v.click('#accept'); await v.waitForTimeout(900); ok('承諾できる（承諾のあとも「相談する」は残る）', (await one("select st from orders where id='O4'")).st==='承諾'&&!!(await v.$('#talk')));
 
   // ---- 完了報告・コメント
   await vend(); await v.click('#homeView [data-rep]'); await v.waitForTimeout(400); await v.fill('#rNote','浴室の換気扇から異音がします'); await v.click('#rSend'); await v.waitForTimeout(2500);

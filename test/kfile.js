@@ -40,7 +40,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
   await v.goto('http://localhost:8787/me.html?t='+VT); await v.waitForTimeout(1800);
   await v.evaluate(()=>{ const b=document.querySelector('[data-info="PK1"]'); if(b)b.click(); }); await v.waitForTimeout(1800);
   const vt=((await v.textContent('#docBody'))||'').replace(/\s+/g,' ');
-  ok('業者ページの詳細に「図面（日本財託の共通）」として出る。社内だけのものは出ない', vt.includes('図面（日本財託の共通）')&&vt.includes('施工の決まり.txt')&&!vt.includes('社内のメモ'), vt.slice(0,300));
+  ok('業者ページの詳細に「図面（管理会社の共通）」として出る（依頼元の名前は、初めは業者に出さない）。社内だけのものは出ない', vt.includes('図面（管理会社の共通）')&&!vt.includes('日本財託')&&vt.includes('施工の決まり.txt')&&!vt.includes('社内のメモ'), vt.slice(0,300));
   const get=async(t,pr,f)=>v.evaluate(async u=>{ const r=await fetch(u); return {st:r.status,tx:r.ok?await r.text():''}; },`http://localhost:8787/functions/v1/case-photos?t=${t}&p=${pr}&f=${f}`);
   const g1=await get(VT,'PK1',pub.id), g2=await get(VT,'PK1',sec.id), g3=await get(VO,'PK9',pub.id);
   ok('業者：見えるものは開ける。社内だけは開けない。ほかの顧客の現場の業者も開けない', g1.st===200&&g1.tx==='kimari'&&g2.st===404&&g3.st===404, {g1:g1.st,g2:g2.st,g3:g3.st});

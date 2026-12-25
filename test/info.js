@@ -5,6 +5,7 @@ const fs=require('fs'), path=require('path'), STORE=path.join(require('os').tmpd
   const c=new Client({host:'localhost',user:'postgres',password:'pw',database:'aw'}); await c.connect(); const q=(s,p)=>c.query(s,p);
   const VT='tokinfo0000000000000001';
   await q("update vendors set token=$1, active=true where id='V1'",[VT]);
+  await q("insert into settings(org,key,value) values ('hq','vendor_view','{\"client\":true}') on conflict (org,key) do update set value=excluded.value");   // 依頼元の名前を「出す」にした会社（初めは出さない。出さないほうは chu2.js で確かめる）
   await q("update cases set addr='東京都中央区日本橋本町1-1-1', key_info='キーボックス 1234', madori='1LDK' where id='C1302'");
   await q("update procs set who='長沼俊介', start_date=current_date+2, ask='打診中', ask_at=now(), amt=20000 where id='P1'");
   await q("insert into procs(id,case_id,kind,who,start_date) values ('PX','C1302','内装','FORCE-ONE',current_date+1) on conflict do nothing");
