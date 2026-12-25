@@ -1,12 +1,12 @@
 // ページ側に差し込む supabase-js もどき。from().select().range() / upsert / delete().in() / rpc / auth / channel
 (function(){
-  const call=async(body)=>{ const r=await fetch('http://localhost:8787/',{method:'POST',body:JSON.stringify(body)}); return r.json(); };
+  const call=async(body)=>{ const r=await fetch('http://localhost:8787/',{method:'POST',body:JSON.stringify({...body,uid:(window.__FAKEME||{}).id})}); return r.json(); };
   const listeners=[];
   function from(table){
     return {
-      select:()=>({ range:(a,b)=>call({op:'select',table,range:[a,b]}), eq:()=>{ const me=async()=>({data:window.__FAKEME||{id:'u1',role:'hq',org:'hq',name:'テスト',fin:true},error:null}); return {single:me,maybeSingle:me}; } }),
-      upsert:(rows,opt)=>call({op:'upsert',table,rows:Array.isArray(rows)?rows:[rows],conflict:(opt&&opt.onConflict)||({settings:'org,key',receipts:'org,client,month',payments:'org,who,month',days_off:'org,who,month',vendor_bank:'vendor_id'}[table])||'id'}).then(r=>{ (Array.isArray(rows)?rows:[rows]).forEach(row=>listeners.forEach(l=>l(table,'UPDATE',row))); return r; }),
-      delete:()=>({ in:(col,ids)=>call({op:'delete',table,ids}).then(r=>{ ids.forEach(id=>listeners.forEach(l=>l(table,'DELETE',{id}))); return r; }) }),
+      select:()=>({ in:(col,ids)=>call({op:'selectIn',table,ids}), range:(a,b)=>call({op:'select',table,range:[a,b]}), eq:()=>{ const me=async()=>({data:window.__FAKEME||{id:'u1',role:'hq',org:'hq',name:'テスト',fin:true},error:null}); return {single:me,maybeSingle:me}; } }),
+      upsert:(rows,opt)=>call({op:'upsert',table,rows:Array.isArray(rows)?rows:[rows],conflict:(opt&&opt.onConflict)||({settings:'org,key',receipts:'org,client,month',payments:'org,who,month',days_off:'org,who,month',vendor_bank:'vendor_id'}[table])||'id'}).then(r=>{ (Array.isArray(rows)?rows:[rows]).forEach(row=>(r&&r.error?0:listeners.forEach(l=>l(table,'UPDATE',row)))); return r; }),
+      delete:()=>({ in:(col,ids)=>call({op:'delete',table,ids}).then(r=>{ if(!(r&&r.error))ids.forEach(id=>listeners.forEach(l=>l(table,'DELETE',{id}))); return r; }) }),
     };
   }
   window.supabase={createClient:()=>({
