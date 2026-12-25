@@ -1609,6 +1609,13 @@ const vtIds=v=>String((v&&v.teams)||'').split(',').map(x=>x.trim()).filter(Boole
 const vUse=(v,o)=>{ o=o||ORG; if(!orgMulti()||o==='hq'||o===ORG_ALL)return true; const t=vtIds(v); return t.indexOf('*')>=0||t.indexOf(o)>=0; };
 const useVendors=()=>DB.vendors.filter(v=>vUse(v));
 const clientOf=nm=>DB.clients.find(c=>c.name===nm);
+/* 顧客は番号（clients.id）でつなぐ：案件・請求書がどの顧客のものかは、DB が付けた顧客の番号で見る。
+   まだ保存していない行（番号が付く前）だけ、同じチームの同じ名前で探す。名前は表示用（別のチームに同じ名前の顧客がいても混ざらない） */
+const cOrg=x=>(x&&x.org)||'hq';
+const clientIdOf=x=>{ if(!x)return ''; const id=x.client_id||x.clientId||''; if(id&&DB.clients.some(c=>c.id===id))return id;
+  const nm=x.client||''; if(!nm)return ''; const c=DB.clients.find(c=>c.name===nm&&cOrg(c)===cOrg(x))||(x.org?null:clientOf(nm)); return c?c.id||'':''; };
+const clientOfCase=x=>{ const id=clientIdOf(x); return (id&&DB.clients.find(c=>c.id===id))||(x&&!x.org?clientOf(x.client):undefined); };
+const ofClient=(x,cl)=>{ if(!x||!cl)return false; const id=clientIdOf(x); return id?id===cl.id:(!cl.id&&x.client===cl.name); };
 const vendorOf=nm=>DB.vendors.find(v=>v.name===nm);
 /* 同名を作らない。「新しい発注先」「新しい発注先 2」… */
 const uniqName=(base,list)=>{let n=base,i=2; while(list.some(x=>x.name===n))n=base+' '+(i++); return n;};
@@ -1929,7 +1936,7 @@ function dueOf(client,m){
 function cycMonth(c){
   if(DB.basis==='請求') return ym(c.bill);
   const d=c.done||c.plan||''; if(!d||d<'2020')return '';
-  const t=termOf(c.client); if(isEom(t)) return d.slice(0,7);
+  const t=clientOfCase(c)||termOf(c.client); if(isEom(t)) return d.slice(0,7);
   let y=+d.slice(0,4), mo=+d.slice(5,7);
   if(+d.slice(8,10)>+t.close){mo++; if(mo>12){mo=1;y++;}}
   return `${y}-${String(mo).padStart(2,'0')}`;
@@ -6379,7 +6386,7 @@ function vMaster0(){
     <div class="tw"><table><thead><tr>
       <th>入力名</th><th>正式名称</th><th title="依頼元の管理画面などで見積を作るか、この台帳で見積書を作るか。見積・発注タブの「① 見積」が切り替わる">見積の作り方</th><th>請求方法</th><th class="r">締日</th><th class="r">サイト</th>
       <th>送付先</th><th class="r">案件</th><th></th></tr></thead>
-    <tbody>${list.map(c=>{const used=DB.cases.filter(x=>x.client===c.name).length;
+    <tbody>${list.map(c=>{const used=DB.cases.filter(x=>ofClient(x,c)).length;
       return `<tr data-cm="${esc(c.name)}">
       <td><input type="text" class="mc" data-f="name" value="${esc(c.name)}" style="width:158px;height:28px;font-size:12.5px">
         ${c.src&&c.src!=='マスタ'?`<span class="flag" style="display:block;margin-top:2px">${esc(c.src)}</span>`:''}</td>
@@ -6792,11 +6799,11 @@ function vRenameAsk(v){
 /* ================= 顧客 =================
    一覧 → 顧客のページ（基本情報・取引条件／案件／請求・入金／発注書の備考テンプレート） */
 const KLTABS=['基本情報','案件','請求・入金','発注書の備考','ファイル'];
-const klTerm=nm=>{ const t=termOf(nm); return `${isEom(t)?'月末':t.close+'日'}締め・${(t.payM!==''&&t.payM!=null)?(['当月','翌月','翌々月','3か月後'][+t.payM]||t.payM+'か月後')+((+t.payD||31)>=28?'末':t.payD+'日')+'入金':'サイト'+(t.site||30)+'日'}`; };
-const klOpen=nm=>DB.cases.filter(c=>c.client===nm&&c.live!==false&&!c.done);
-const klUnpaid=nm=>liveBills().filter(b=>b.client===nm&&b.st!=='入金済');
+const klTerm=nm=>{ const t=(nm&&typeof nm==='object')?nm:termOf(nm); return `${isEom(t)?'月末':t.close+'日'}締め・${(t.payM!==''&&t.payM!=null)?(['当月','翌月','翌々月','3か月後'][+t.payM]||t.payM+'か月後')+((+t.payD||31)>=28?'末':t.payD+'日')+'入金':'サイト'+(t.site||30)+'日'}`; };
+const klOpen=cl=>DB.cases.filter(c=>ofClient(c,cl)&&c.live!==false&&!c.done);
+const klUnpaid=cl=>liveBills().filter(b=>ofClient(b,cl)&&b.st!=='入金済');
 /* ---- 発注書の備考テンプレート（顧客ごと。clients.tpls＝[{id,title,body,always}]） ---- */
-const tplsOf=cid=>{ const c=DB.cases.find(x=>x.id===cid), cl=c&&clientOf(c.client); return (cl&&Array.isArray(cl.tpls))?cl.tpls:[]; };
+const tplsOf=cid=>{ const c=DB.cases.find(x=>x.id===cid), cl=c&&clientOfCase(c); return (cl&&Array.isArray(cl.tpls))?cl.tpls:[]; };
 const tplBlock=t=>`【${t.title}】\n${t.body}`;
 /* テンプレートは「どの工事で出すか」（kind。空＝すべての工事）を持つ。発注書の工事区分に合うものだけを前に出す */
 const tplHit=(t,kind)=>!t.kind||!kind||t.kind===kind;
@@ -6861,27 +6868,27 @@ function klMove(id,org){ const c=DB.clients.find(x=>x.id===id); if(!c)return;
 function vClients(){
   const c0=klId?DB.clients.find(x=>x.id===klId):null; if(c0)return vClientPage(c0); klId='';
   const q=klQ.toLowerCase(), list=DB.clients.filter(c=>!q||(c.name+(c.full||'')+(c.contact||'')).toLowerCase().includes(q));
-  const mAmt=nm=>DB.cases.filter(c=>c.client===nm&&cycMonth(c)===THIS_M).reduce((a,c)=>a+inc(salesEx(c)),0);
-  const rows=list.map(c=>{ const ub=klUnpaid(c.name), late=ub.filter(b=>billState(b)[0]==='late');
-    return {c,open:klOpen(c.name).length,m:mAmt(c.name),un:ub.reduce((a,b)=>a+(+b.total||0),0),late:late.reduce((a,b)=>a+(+b.total||0),0)}; }).sort((a,b)=>b.open-a.open||b.m-a.m||a.c.name.localeCompare(b.c.name,'ja'));
+  const mAmt=cl=>DB.cases.filter(c=>ofClient(c,cl)&&cycMonth(c)===THIS_M).reduce((a,c)=>a+inc(salesEx(c)),0);
+  const rows=list.map(c=>{ const ub=klUnpaid(c), late=ub.filter(b=>billState(b)[0]==='late');
+    return {c,open:klOpen(c).length,m:mAmt(c),un:ub.reduce((a,b)=>a+(+b.total||0),0),late:late.reduce((a,b)=>a+(+b.total||0),0)}; }).sort((a,b)=>b.open-a.open||b.m-a.m||a.c.name.localeCompare(b.c.name,'ja'));
   const S=k=>rows.reduce((a,r)=>a+r[k],0);
   return `<div class="bar"><h2>顧客</h2><input type="search" id="klQ" placeholder="名前で探す" value="${esc(klQ)}" style="min-width:170px"><span class="grow"></span><button class="btn primary" id="klAdd">＋ 顧客を登録</button></div>
     <div class="kpi"><div class="k"><small>登録</small><b>${DB.clients.length}</b></div><div class="k"><small>進行中の案件</small><b>${S('open')}件</b></div><div class="k"><small>今月の請求（税込）</small><b>${yen(S('m'))}</b></div>
       <div class="k"><small>未入金（請求済み）</small><b style="color:#2B4C7E">${yen(S('un'))}</b></div><div class="k"><small>うち入金が遅れている</small><b style="color:${S('late')?'#A32A1E':'inherit'}">${yen(S('late'))}</b></div></div>
     <div class="tw" style="max-height:calc(100vh - 230px)"><table><thead><tr><th>顧客</th>${klOrgCol()?'<th>チーム</th>':''}<th>締め・入金</th><th class="r">進行中の案件</th><th class="r">今月の請求（税込）</th><th class="r">未入金</th><th>発注書の備考テンプレート</th></tr></thead><tbody>
     ${rows.map(r=>`<tr class="vrow" data-kl="${esc(r.c.id||'')}" data-kn="${esc(r.c.name)}" style="cursor:pointer"><td class="nm"><b>${esc(r.c.name)}</b>${r.c.full&&r.c.full!==r.c.name?`<small>${esc(r.c.full)}</small>`:''}</td>${klOrgCol()?`<td style="white-space:nowrap"><span class="orgdot" style="display:inline-block;background:${esc(orgCol(r.c.org||'hq'))};margin-right:6px"></span>${esc(orgName(r.c.org||'hq'))}</td>`:''}
-      <td style="font-size:12.5px;color:var(--sub)">${klTerm(r.c.name)}</td><td class="r">${r.open?r.open+'件':'—'}</td><td class="r">${r.m?yen(r.m):'—'}</td>
+      <td style="font-size:12.5px;color:var(--sub)">${klTerm(r.c)}</td><td class="r">${r.open?r.open+'件':'—'}</td><td class="r">${r.m?yen(r.m):'—'}</td>
       <td class="r">${r.un?yen(r.un):'—'}${r.late?`<small class="sub2" style="color:#A32A1E">うち遅れ ${yen(r.late)}</small>`:''}</td><td>${(r.c.tpls||[]).length?(r.c.tpls||[]).length+'件':'<span style="color:var(--sub)">—</span>'}</td></tr>`).join('')
       ||`<tr><td colspan="${klOrgCol()?7:6}" class="note" style="padding:14px">当てはまる顧客はいない。</td></tr>`}</tbody></table></div>
     <p class="note">行を押すと、その顧客のページが開く（基本情報・取引条件・案件・請求と入金・発注書の備考テンプレート）。</p>`;
 }
 function vClientPage(c){
   if(KLTABS.indexOf(klTab)<0)klTab='基本情報';
-  const nm=c.name, open=klOpen(nm), ub=klUnpaid(nm), un=ub.reduce((a,b)=>a+(+b.total||0),0), tp=Array.isArray(c.tpls)?c.tpls:[];
+  const nm=c.name, open=klOpen(c), ub=klUnpaid(c), un=ub.reduce((a,b)=>a+(+b.total||0),0), tp=Array.isArray(c.tpls)?c.tpls:[];
   const F=(l,h,full)=>`<div${full?' class="full"':''}><label class="fl">${l}</label>${h}</div>`, T=(f,ph)=>`<input type="text" data-klf="${f}" value="${esc(c[f]==null?'':c[f])}" placeholder="${ph||''}">`;
-  const t=termOf(nm), pm=(t.payM!==''&&t.payM!=null)?String(+t.payM):'', lateB=ub.some(b=>billState(b)[0]==='late');
+  const t=c, pm=(t.payM!==''&&t.payM!=null)?String(+t.payM):'', lateB=ub.some(b=>billState(b)[0]==='late');
   const head=`<div class="cphead"><a id="klBack" class="cpback" title="顧客の一覧にもどる">← 顧客</a><h2>${esc(nm)}</h2>${un?`<span class="vst ${lateB?'late':'wait'}" style="vertical-align:3px"><i></i>${lateB?'入金が遅れている':'入金待ち'}</span>`:''}
-      <div class="cpsub">${[c.full&&c.full!==nm?esc(c.full):'',klTerm(nm),'進行中の案件 '+open.length+'件',un?'未入金 '+yen(un):''].filter(Boolean).join('　／　')}</div>
+      <div class="cpsub">${[c.full&&c.full!==nm?esc(c.full):'',klTerm(c),'進行中の案件 '+open.length+'件',un?'未入金 '+yen(un):''].filter(Boolean).join('　／　')}</div>
       <div class="cptabs">${KLTABS.map(x=>`<button class="${x===klTab?'on':''}" data-kltab="${x}">${x}${x==='案件'&&open.length?`<i>${open.length}</i>`:x==='発注書の備考'&&tp.length?`<i>${tp.length}</i>`:''}</button>`).join('')}</div></div>`;
   let body='';
   if(klTab==='基本情報'){
@@ -6896,17 +6903,17 @@ function vClientPage(c){
           ${pm===''?`<input type="number" data-klf="site" value="${c.site||30}" min="0" max="120" style="width:70px" title="支払サイト（日）"><small style="white-space:nowrap;color:var(--sub)">日</small>`:`<input type="number" data-klf="payD" value="${+t.payD||31}" min="1" max="31" style="width:70px"><small style="white-space:nowrap;color:var(--sub)">日（月末は31）</small>`}</span>`)}
         ${F('自社（社内の仕事）',`<label class="chk" style="font-size:13px"><input type="checkbox" data-klf="own" ${c.own?'checked':''}> この顧客は自社。社内の仕事として扱う</label><small style="display:block;color:var(--sub);font-size:12.5px;margin-top:2px">月次の「担当ごと」の件数・売上に数えない</small>`,1)}${F('請求書の様式',`<select data-klf="method">${opts(['先方規定','弊社仕様'],c.method||'弊社仕様')}</select>`)}${F('見積の作り方',`<select data-klf="estMode">${opts(EST_MODES,c.estMode||EST_MODES[0])}</select>`)}
         ${F('メモ',T('note'),1)}
-        <div class="full note" style="margin:0">${klTerm(nm)}。例：今月（${mlab(THIS_M)}）締めの入金予定日は ${md(dueOf(nm,THIS_M))}。</div></div>
+        <div class="full note" style="margin:0">${klTerm(c)}。例：今月（${mlab(THIS_M)}）締めの入金予定日は ${md(dueOf(nm,THIS_M))}。</div></div>
         <div class="bar" style="margin:12px 0 0"><span class="grow"></span>${clientRefs(nm)?'<span class="note" style="margin:0">案件・単価のある顧客は消せない</span>':`<button class="btn small danger" data-delc="${esc(nm)}">削除</button>`}</div></div></div>`;
   } else if(klTab==='案件'){
     const tbl=(cs,empty)=>cs.length?`<div class="tw" style="max-height:none"><table><thead><tr><th>物件</th><th>区分</th><th>状態</th><th>完工（予定）</th><th class="r">受注額（税抜）</th></tr></thead><tbody>
       ${cs.map(x=>`<tr><td><a class="cplink" data-cpage="${x.id}" title="案件ページを開く">${esc(x.prop||'（物件未入力）')}</a></td><td>${esc(x.kind||'')}</td><td><span class="st">${esc(x.st||'')}</span></td><td>${md(x.done||x.plan)||'—'}${x.done?'':'<small style="color:var(--sub)"> 予定</small>'}</td><td class="r">${salesEx(x)?yen(salesEx(x)):'—'}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note" style="margin:0">${empty}</p>`;
-    const done=DB.cases.filter(x=>x.client===nm&&x.done).sort((a,b)=>String(b.done).localeCompare(String(a.done))).slice(0,30);
+    const done=DB.cases.filter(x=>ofClient(x,c)&&x.done).sort((a,b)=>String(b.done).localeCompare(String(a.done))).slice(0,30);
     body=`<div class="card"><h3 class="cph">進行中（${open.length}件）</h3>${tbl(open.slice().sort((a,b)=>String(a.plan||'9').localeCompare(String(b.plan||'9'))),'進行中の案件は無い。')}</div>
       <div class="card" style="margin-top:12px"><h3 class="cph">完工した案件（新しい順・30件まで）</h3>${tbl(done,'完工した案件はまだ無い。')}</div>`;
   } else if(klTab==='請求・入金'){
-    const bcs=billOfCase(), ms={}; DB.cases.filter(x=>x.client===nm&&!bcs[x.id]).forEach(x=>{ const m=cycMonth(x); if(!m)return; (ms[m]=ms[m]||{n:0,a:0}); ms[m].n++; ms[m].a+=salesEx(x); });
-    liveBills().filter(b=>b.client===nm).forEach(b=>{ ms[b.month]=ms[b.month]||{n:0,a:0}; });
+    const bcs=billOfCase(), ms={}; DB.cases.filter(x=>ofClient(x,c)&&!bcs[x.id]).forEach(x=>{ const m=cycMonth(x); if(!m)return; (ms[m]=ms[m]||{n:0,a:0}); ms[m].n++; ms[m].a+=salesEx(x); });
+    liveBills().filter(b=>ofClient(b,c)).forEach(b=>{ ms[b.month]=ms[b.month]||{n:0,a:0}; });
     const keys=Object.keys(ms).sort().reverse().slice(0,12);
     body=`<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">月ごとの請求と入金</h3><span class="note" style="margin:0">新しい順・12か月まで</span><span class="grow"></span><button class="btn small" data-gotab="bill">請求のメニューへ</button></div>
       ${keys.length?`<div class="tw" style="max-height:none"><table><thead><tr><th>月</th><th class="r">案件</th><th class="r">金額（税込）</th><th>請求書</th><th>入金予定日</th><th>状態</th><th class="r">入金</th></tr></thead><tbody>
@@ -6988,7 +6995,7 @@ function billDraft(nm,m){
 }
 /* 請求書の紙面（画面でも印刷でも同じもの）。消費税は請求書の合計に対して1回だけ計算する */
 function billDoc(d){
-  const co=DB.co||{}, cl=clientOf(d.client), td='border-top:1px solid #ccc;padding:5px 6px';
+  const co=DB.co||{}, cl=clientOfCase(d)||clientOf(d.client), td='border-top:1px solid #ccc;padding:5px 6px';
   const jp=x=>x?`${+x.slice(0,4)}年${+x.slice(5,7)}月${+x.slice(8,10)}日`:'';
   return `<h2 style="text-align:center;letter-spacing:.5em;margin:0 0 16px;font-size:22px">請求書</h2>
     <div style="display:flex;justify-content:space-between;gap:20px;align-items:flex-start">
@@ -7648,7 +7655,7 @@ function caseFilePanel(c){
     ${KS.concat(lost?[NOF]:[]).map(folder).join('')}
     ${add}
     <p class="note" style="margin:8px 0 0">「業者・職人に見える」フォルダのファイルは、この案件に工程が入っている業者・職人の業者ページ（案件の詳細）に出ます。現地調査の写真は「写真」のタブに入れると、業者・職人も見られます。</p></div>
-    ${(()=>{ const kr=loadCaseClientFiles(c.id), kc=clientOf(c.client); if(!kr||!kr.length)return '';   /* 顧客の共通ファイル（顧客のページで入れたもの。ここでは見るだけ） */
+    ${(()=>{ const kr=loadCaseClientFiles(c.id), kc=clientOfCase(c); if(!kr||!kr.length)return '';   /* 顧客の共通ファイル（顧客のページで入れたもの。ここでは見るだけ） */
       return `<div class="card"><div class="bar" style="margin:0 0 8px"><h3 class="cph" style="margin:0">${esc(c.client||'顧客')}の共通ファイル</h3><span class="note" style="margin:0">${kr.length}個</span><span class="grow"></span>
         ${kc&&kc.id?`<button class="btn small" data-klgo="${esc(kc.id)}">顧客のページで直す</button>`:''}</div>
         <table class="cft"><tbody>${kr.map(r=>`<tr><td>📁 ${esc(r.kind)}　${esc(r.name)}</td><td style="width:220px"><span class="cfv ${r.share?'on':''}">${r.share?'業者・職人に見える':'社内だけ'}</span></td><td style="width:70px"><button class="btn small" data-kfview2="${esc(r.path)}">見る</button></td></tr>`).join('')}</tbody></table></div>`; })()}`;
